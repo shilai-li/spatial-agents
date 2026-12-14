@@ -1,0 +1,340 @@
+package com.spatialagents.app.backend
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Offline simulated multi-agent swarm for standalone demos, UI iteration, and review without a
+ * remote Linux host. Ships initial agents across all four lifecycle states:
+ * [AgentStatus.RUNNING], [AgentStatus.NEEDS_APPROVAL], [AgentStatus.ERROR], and [AgentStatus.IDLE].
+ */
+class DemoAgentBackend(
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    autoTick: Boolean = true,
+    private val tickIntervalMs: Long = 2_400L,
+    private val clock: () -> Long = { System.currentTimeMillis() },
+) : AgentBackend {
+
+    companion object {
+        private const val MAX_LOGS_PER_AGENT = 200
+    }
+
+    private val logIdSeq = AtomicLong(1L)
+    private val tickCounter = AtomicLong(0L)
+    private var tickJob: Job? = null
+
+    private val _connectionState = MutableStateFlow(
+        BackendConnectionState(
+            mode = BackendMode.DEMO,
+            connected = true,
+            hostLabel = "local-demo-swarm",
+            statusMessage = "Offline demo swarm active (4 simulated agents)",
+        )
+    )
+    override val connectionState: StateFlow<BackendConnectionState> = _connectionState.asStateFlow()
+
+    private val _agents = MutableStateFlow(initialAgents())
+    override val agents: StateFlow<List<AgentSession>> = _agents.asStateFlow()
+
+    private val logFlows = ConcurrentHashMap<String, MutableStateFlow<List<AgentLogEntry>>>()
+
+    private val runningLogScript = listOf(
+        LogLevel.TOOL to "rg --files src/spatial/window_manager",
+        LogLevel.STDOUT to "Found 14 source files across 3 modules",
+        LogLevel.INFO to "Diffing WindowContainer placement policy against 6.3.4 constraints",
+        LogLevel.TOOL to "./gradlew :core:testDebugUnitTest --tests '*Placement*'",
+        LogLevel.STDOUT to "PlacementPolicyTest > rightOfMainWindow PASSED (42ms)",
+        LogLevel.INFO to "Preparing next patch hunk for spatial focus handoff",
+    )
+
+    init {
+        seedInitialLogs()
+        if (autoTick) {
+            tickJob = scope.launch {
+                while (isActive) {
+                    delay(tickIntervalMs)
+                    tickOnce()
+                }
+            }
+        }
+    }
+
+    override fun observeLogs(agentId: String): StateFlow<List<AgentLogEntry>> {
+        return logFlows.computeIfAbsent(agentId) { MutableStateFlow(emptyList()) }.asStateFlow()
+    }
+
+    override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Prompt cannot be blank"))
+        }
+        val current = findAgent(agentId)
+            ?: return Result.failure(NoSuchElementException("Unknown agent: $agentId"))
+
+        appendLog(agentId, LogLevel.USER, "> $trimmed")
+
+        val lower = trimmed.lowercase()
+        val requiresApproval = lower.contains("deploy") ||
+            lower.contains("delete") ||
+            lower.contains("push") ||
+            lower.contains("migrate")
+
+        if (requiresApproval) {
+            val approval = PendingApproval(
+                id = "apr-${clock()}",
+                summary = "Confirm high-impact action requested by prompt",
+                command = trimmed,
+                riskLevel = "HIGH",
+            )
+            updateAgent(agentId) {
+                it.copy(
+                    status = AgentStatus.NEEDS_APPROVAL,
+                    currentTask = "Waiting for approval: $trimmed",
+                    pendingApproval = approval,
+                    lastError = null,
+                    updatedAtMs = clock(),
+                )
+            }
+            appendLog(agentId, LogLevel.WARN, "Paused for human approval: ${approval.summary}")
+        } else {
+            updateAgent(agentId) {
+                it.copy(
+                    status = AgentStatus.RUNNING,
+                    currentTask = trimmed,
+                    pendingApproval = null,
+                    lastError = null,
+                    updatedAtMs = clock(),
+                )
+            }
+            appendLog(
+                agentId,
+                LogLevel.INFO,
+                "Accepted prompt (${current.name}): planning execution steps..."
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun approve(agentId: String): Result<Unit> {
+        val agent = findAgent(agentId)
+            ?: return Result.failure(NoSuchElementException("Unknown agent: $agentId"))
+        val approval = agent.pendingApproval
+            ?: return Result.failure(IllegalStateException("Agent $agentId has no pending approval"))
+
+        appendLog(agentId, LogLevel.USER, "APPROVED: ${approval.command}")
+        appendLog(agentId, LogLevel.TOOL, "Executing: ${approval.command}")
+        appendLog(agentId, LogLevel.STDOUT, "Command exited with status 0")
+
+        updateAgent(agentId) {
+            it.copy(
+                status = AgentStatus.RUNNING,
+                currentTask = "Continuing after approval: ${approval.summary}",
+                pendingApproval = null,
+                lastError = null,
+                updatedAtMs = clock(),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun reject(agentId: String, reason: String?): Result<Unit> {
+        val agent = findAgent(agentId)
+            ?: return Result.failure(NoSuchElementException("Unknown agent: $agentId"))
+        val approval = agent.pendingApproval
+            ?: return Result.failure(IllegalStateException("Agent $agentId has no pending approval"))
+
+        val note = reason?.trim().takeUnless { it.isNullOrEmpty() } ?: "Rejected by operator"
+        appendLog(agentId, LogLevel.WARN, "REJECTED (${approval.command}): $note")
+        appendLog(agentId, LogLevel.INFO, "Rolled back pending action; returning to idle.")
+
+        updateAgent(agentId) {
+            it.copy(
+                status = AgentStatus.IDLE,
+                currentTask = "Standing by (last action rejected)",
+                pendingApproval = null,
+                lastError = null,
+                updatedAtMs = clock(),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun retry(agentId: String): Result<Unit> {
+        if (findAgent(agentId) == null) {
+            return Result.failure(NoSuchElementException("Unknown agent: $agentId"))
+        }
+        appendLog(agentId, LogLevel.USER, "RETRY requested by operator")
+        appendLog(agentId, LogLevel.INFO, "Clearing previous error state and re-running task...")
+
+        updateAgent(agentId) {
+            it.copy(
+                status = AgentStatus.RUNNING,
+                currentTask = "Retrying: ${it.currentTask.removePrefix("Failed: ")}",
+                pendingApproval = null,
+                lastError = null,
+                updatedAtMs = clock(),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun stop(agentId: String): Result<Unit> {
+        if (findAgent(agentId) == null) {
+            return Result.failure(NoSuchElementException("Unknown agent: $agentId"))
+        }
+        appendLog(agentId, LogLevel.WARN, "Agent paused by operator")
+        updateAgent(agentId) {
+            it.copy(
+                status = AgentStatus.IDLE,
+                currentTask = "Paused by operator",
+                pendingApproval = null,
+                updatedAtMs = clock(),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun start(agentId: String): Result<Unit> {
+        if (findAgent(agentId) == null) {
+            return Result.failure(NoSuchElementException("Unknown agent: $agentId"))
+        }
+        appendLog(agentId, LogLevel.INFO, "Resuming agent work loop")
+        updateAgent(agentId) {
+            it.copy(
+                status = AgentStatus.RUNNING,
+                currentTask = "Active: monitoring workspace changes",
+                lastError = null,
+                updatedAtMs = clock(),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    /**
+     * Advances simulated log output for all currently [AgentStatus.RUNNING] agents by one step.
+     * Exposed as internal for deterministic unit tests.
+     */
+    internal fun tickOnce() {
+        val step = tickCounter.getAndIncrement()
+        val runningAgents = _agents.value.filter { it.status == AgentStatus.RUNNING }
+        for ((index, agent) in runningAgents.withIndex()) {
+            val (level, text) = runningLogScript[((step + index) % runningLogScript.size).toInt()]
+            appendLog(agent.id, level, text)
+            updateAgent(agent.id) { it.copy(updatedAtMs = clock()) }
+        }
+    }
+
+    override fun close() {
+        tickJob?.cancel()
+        scope.cancel()
+    }
+
+    private fun findAgent(agentId: String): AgentSession? =
+        _agents.value.firstOrNull { it.id == agentId }
+
+    private fun updateAgent(agentId: String, transform: (AgentSession) -> AgentSession) {
+        _agents.update { list ->
+            list.map { if (it.id == agentId) transform(it) else it }
+        }
+    }
+
+    private fun appendLog(agentId: String, level: LogLevel, message: String) {
+        val flow = logFlows.computeIfAbsent(agentId) { MutableStateFlow(emptyList()) }
+        val entry = AgentLogEntry(
+            id = logIdSeq.getAndIncrement(),
+            timestampMs = clock(),
+            level = level,
+            message = message,
+        )
+        flow.update { existing ->
+            val next = existing + entry
+            if (next.size > MAX_LOGS_PER_AGENT) next.takeLast(MAX_LOGS_PER_AGENT) else next
+        }
+    }
+
+    private fun initialAgents(): List<AgentSession> {
+        val now = clock()
+        return listOf(
+            AgentSession(
+                id = "agent-refactor",
+                name = "Refactor Architect",
+                role = "Spatial UI & Core",
+                workspace = "~/Projects/spatial-agents",
+                branch = "feat/shared-space-hub",
+                model = "claude-sonnet-4",
+                status = AgentStatus.RUNNING,
+                currentTask = "Implementing multi-window placement & state sync",
+                updatedAtMs = now,
+            ),
+            AgentSession(
+                id = "agent-deploy",
+                name = "Release Engineer",
+                role = "Schema & Packaging",
+                workspace = "~/Projects/herdr-core",
+                branch = "release/v0.4",
+                model = "gemini-2.5-pro",
+                status = AgentStatus.NEEDS_APPROVAL,
+                currentTask = "Waiting to run database migration and tag release",
+                pendingApproval = PendingApproval(
+                    id = "apr-release-01",
+                    summary = "Run schema migration on staging SQLite store",
+                    command = "cargo run --bin herdr-core -- migrate --apply --backup",
+                    riskLevel = "HIGH",
+                ),
+                updatedAtMs = now - 15_000L,
+            ),
+            AgentSession(
+                id = "agent-tests",
+                name = "Integration QA",
+                role = "SSH & JNI Verification",
+                workspace = "~/Projects/spatial-agents",
+                branch = "feat/russh-bridge",
+                model = "codex-mini",
+                status = AgentStatus.ERROR,
+                currentTask = "Failed: russh handshake integration test timed out",
+                lastError = "TimeoutException: mock sshd did not respond within 5000ms on port 2222",
+                updatedAtMs = now - 42_000L,
+            ),
+            AgentSession(
+                id = "agent-docs",
+                name = "Docs & Reviewer",
+                role = "Architecture & PR Check",
+                workspace = "~/Projects/spatial-agents",
+                branch = "main",
+                model = "gemini-2.5-flash",
+                status = AgentStatus.IDLE,
+                currentTask = "Standing by — ready for code review or doc updates",
+                updatedAtMs = now - 120_000L,
+            ),
+        )
+    }
+
+    private fun seedInitialLogs() {
+        appendLog("agent-refactor", LogLevel.INFO, "Attached to workspace ~/Projects/spatial-agents (feat/shared-space-hub)")
+        appendLog("agent-refactor", LogLevel.TOOL, "Scanning WindowContainer DSL definitions for PICO OS 6.3.4")
+        appendLog("agent-refactor", LogLevel.STDOUT, "Verified Shared Space Planar containers: agent_hub, agent_detail")
+
+        appendLog("agent-deploy", LogLevel.INFO, "Prepared 2 pending schema migrations (v3 -> v4)")
+        appendLog("agent-deploy", LogLevel.STDOUT, "Dry-run succeeded with 0 destructive column drops")
+        appendLog("agent-deploy", LogLevel.WARN, "Approval required before executing: cargo run --bin herdr-core -- migrate --apply --backup")
+
+        appendLog("agent-tests", LogLevel.TOOL, "cargo test --workspace --test ssh_handshake")
+        appendLog("agent-tests", LogLevel.STDOUT, "running 3 tests: test_key_auth ... ok, test_channel_open ... ok")
+        appendLog("agent-tests", LogLevel.ERROR, "test_keepalive_reconnect FAILED: TimeoutException after 5000ms")
+
+        appendLog("agent-docs", LogLevel.INFO, "Completed README architecture check (0 broken links)")
+        appendLog("agent-docs", LogLevel.INFO, "Idle. Send a prompt to assign a new task.")
+    }
+}
