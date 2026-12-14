@@ -1,0 +1,318 @@
+package com.spatialagents.app.backend
+
+import com.spatialagents.app.ssh.HostProfile
+import com.spatialagents.app.ssh.SshClient
+import com.spatialagents.app.ssh.SshClientFactory
+import com.spatialagents.app.ssh.SshLineListener
+import com.spatialagents.app.ssh.SshStreamHandle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Live SSH [AgentBackend] talking to `herdr-core` (`hc`) on a remote Linux host.
+ *
+ * Uses a single persistent multiplexed `russh` session to:
+ * 1. Resolve `herdr-core` (`command -v herdr-core || $HOME/.local/bin/herdr-core`).
+ * 2. Refresh terminals via `herdr-core ls --json` + `herdr-core events --json` stream.
+ * 3. Read terminal output on demand via `herdr-core read <id> --lines 120 --json`.
+ * 4. Control agents via `send`, `keys`, and `interrupt`.
+ */
+class HerdrCoreBackend(
+    private val profile: HostProfile,
+    private val sshFactory: SshClientFactory,
+    private val onFingerprintObserved: (String) -> Unit = {},
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val pollIntervalMs: Long = 4_000L,
+    private val autoConnect: Boolean = true,
+) : AgentBackend {
+
+    companion object {
+        private const val RESOLVE_CMD =
+            "sh -lc 'if command -v herdr-core >/dev/null 2>&1; then command -v herdr-core; " +
+                "elif command -v hc >/dev/null 2>&1; then command -v hc; " +
+                "elif [ -x \"\$HOME/.local/bin/herdr-core\" ]; then echo \"\$HOME/.local/bin/herdr-core\"; " +
+                "else exit 127; fi'"
+    }
+
+    private val _connectionState = MutableStateFlow(
+        BackendConnectionState(
+            mode = BackendMode.HERDR_CORE,
+            connected = false,
+            hostLabel = profile.displayLabel(),
+            statusMessage = "Connecting to ${profile.endpointSummary()}...",
+        )
+    )
+    override val connectionState: StateFlow<BackendConnectionState> = _connectionState.asStateFlow()
+
+    private val _agents = MutableStateFlow<List<AgentSession>>(emptyList())
+    override val agents: StateFlow<List<AgentSession>> = _agents.asStateFlow()
+
+    private val logFlows = ConcurrentHashMap<String, MutableStateFlow<List<AgentLogEntry>>>()
+    private val refreshMutex = Mutex()
+
+    @Volatile
+    private var sshClient: SshClient? = null
+
+    @Volatile
+    private var herdrBin: String? = null
+
+    @Volatile
+    private var eventsStream: SshStreamHandle? = null
+
+    private var lifecycleJob: Job? = null
+
+    init {
+        if (autoConnect) {
+            lifecycleJob = scope.launch { connectAndLoop() }
+        }
+    }
+
+    internal suspend fun connectNow(): Result<Unit> {
+        _connectionState.value = BackendConnectionState(
+            mode = BackendMode.HERDR_CORE,
+            connected = false,
+            hostLabel = profile.displayLabel(),
+            statusMessage = "Connecting via SSH to ${profile.endpointSummary()}...",
+        )
+
+        val client = sshFactory.connect(profile).getOrElse { err ->
+            _connectionState.value = BackendConnectionState(
+                mode = BackendMode.HERDR_CORE,
+                connected = false,
+                hostLabel = profile.displayLabel(),
+                statusMessage = "SSH error: ${err.message ?: "connection failed"}",
+            )
+            return Result.failure(err)
+        }
+
+        sshClient = client
+        client.hostFingerprint?.let { fp -> onFingerprintObserved(fp) }
+
+        val resolveRes = client.exec(RESOLVE_CMD, timeoutMs = 8_000L).getOrElse { err ->
+            _connectionState.value = BackendConnectionState(
+                mode = BackendMode.HERDR_CORE,
+                connected = false,
+                hostLabel = profile.displayLabel(),
+                statusMessage = "Failed to locate herdr-core: ${err.message}",
+            )
+            return Result.failure(err)
+        }
+
+        val resolvedBin = resolveRes.stdout.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        if (resolveRes.exitCode != 0 || resolvedBin.isNullOrEmpty()) {
+            val err = IllegalStateException(
+                "herdr-core not found on ${profile.host} (checked PATH and ~/.local/bin/herdr-core)"
+            )
+            _connectionState.value = BackendConnectionState(
+                mode = BackendMode.HERDR_CORE,
+                connected = false,
+                hostLabel = profile.displayLabel(),
+                statusMessage = err.message ?: "herdr-core not found",
+            )
+            return Result.failure(err)
+        }
+
+        herdrBin = resolvedBin
+        _connectionState.value = BackendConnectionState(
+            mode = BackendMode.HERDR_CORE,
+            connected = true,
+            hostLabel = profile.displayLabel(),
+            statusMessage = "Connected to ${profile.endpointSummary()} ($resolvedBin)",
+        )
+
+        refreshAgents()
+        startEventsStream(client, resolvedBin)
+        return Result.success(Unit)
+    }
+
+    private suspend fun connectAndLoop() {
+        val connected = connectNow()
+        if (connected.isFailure) return
+
+        while (scope.isActive && sshClient != null) {
+            delay(pollIntervalMs)
+            refreshAgents()
+            for (agentId in logFlows.keys) {
+                refreshLogs(agentId)
+            }
+        }
+    }
+
+    private fun startEventsStream(client: SshClient, bin: String) {
+        eventsStream?.stop()
+        val cmd = "${HerdrCoreParser.shellQuote(bin)} events --json"
+        eventsStream = client.startStream(
+            command = cmd,
+            listener = object : SshLineListener {
+                override fun onLine(line: String) {
+                    if (line.isBlank()) return
+                    scope.launch {
+                        refreshAgents()
+                        for (agentId in logFlows.keys) {
+                            refreshLogs(agentId)
+                        }
+                    }
+                }
+
+                override fun onClosed(error: String?) {
+                    if (error != null && sshClient != null) {
+                        _connectionState.update {
+                            it.copy(statusMessage = "Events stream closed; polling (${error})")
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    internal suspend fun refreshAgents(): Result<List<AgentSession>> = refreshMutex.withLock {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("Not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path not resolved"))
+
+        val cmd = "${HerdrCoreParser.shellQuote(bin)} ls --json"
+        val res = client.exec(cmd, timeoutMs = 8_000L).getOrElse { err ->
+            _connectionState.update {
+                it.copy(connected = false, statusMessage = "SSH ls failed: ${err.message}")
+            }
+            return Result.failure(err)
+        }
+        if (res.exitCode != 0) {
+            val err = IllegalStateException(
+                "herdr-core ls failed (${res.exitCode}): ${res.stderr.ifBlank { res.stdout }}"
+            )
+            _connectionState.update {
+                it.copy(statusMessage = err.message ?: "herdr-core ls failed")
+            }
+            return Result.failure(err)
+        }
+
+        return runCatching {
+            val parsed = HerdrCoreParser.parseListJson(res.stdout)
+            _agents.value = parsed
+            _connectionState.update {
+                it.copy(
+                    connected = true,
+                    statusMessage = "Connected to ${profile.endpointSummary()} (${parsed.size} live terminals)",
+                )
+            }
+            parsed
+        }
+    }
+
+    internal suspend fun refreshLogs(agentId: String): Result<List<AgentLogEntry>> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("Not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path not resolved"))
+
+        val cmd = "${HerdrCoreParser.shellQuote(bin)} read ${HerdrCoreParser.shellQuote(agentId)} --lines 120 --json"
+        val res = client.exec(cmd, timeoutMs = 8_000L).getOrElse { return Result.failure(it) }
+        if (res.exitCode != 0) {
+            return Result.failure(IllegalStateException("herdr-core read failed: ${res.stderr}"))
+        }
+        val entries = HerdrCoreParser.parseReadOutput(res.stdout)
+        logFlows.computeIfAbsent(agentId) { MutableStateFlow(emptyList()) }.value = entries
+        return Result.success(entries)
+    }
+
+    override fun observeLogs(agentId: String): StateFlow<List<AgentLogEntry>> {
+        val flow = logFlows.computeIfAbsent(agentId) { MutableStateFlow(emptyList()) }
+        if (sshClient != null && herdrBin != null) {
+            scope.launch { refreshLogs(agentId) }
+        }
+        return flow.asStateFlow()
+    }
+
+    override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Prompt cannot be blank"))
+        }
+        val isBlocked = _agents.value.firstOrNull { it.id == agentId }?.status == AgentStatus.NEEDS_APPROVAL
+        val forceFlag = if (isBlocked) "--force " else ""
+        return execHerdr(
+            "send $forceFlag${HerdrCoreParser.shellQuote(agentId)} ${HerdrCoreParser.shellQuote(trimmed)} --json",
+            agentIdToRefresh = agentId,
+        )
+    }
+
+    override suspend fun approve(agentId: String): Result<Unit> {
+        return execHerdr(
+            "keys ${HerdrCoreParser.shellQuote(agentId)} y enter --json",
+            agentIdToRefresh = agentId,
+        )
+    }
+
+    override suspend fun reject(agentId: String, reason: String?): Result<Unit> {
+        val note = reason?.trim()
+        val cmd = if (!note.isNullOrEmpty()) {
+            "send --force ${HerdrCoreParser.shellQuote(agentId)} ${HerdrCoreParser.shellQuote(note)} --json"
+        } else {
+            "keys ${HerdrCoreParser.shellQuote(agentId)} n enter --json"
+        }
+        return execHerdr(cmd, agentIdToRefresh = agentId)
+    }
+
+    override suspend fun retry(agentId: String): Result<Unit> {
+        return execHerdr(
+            "send --force ${HerdrCoreParser.shellQuote(agentId)} 'retry' --json",
+            agentIdToRefresh = agentId,
+        )
+    }
+
+    override suspend fun stop(agentId: String): Result<Unit> {
+        return execHerdr(
+            "interrupt ${HerdrCoreParser.shellQuote(agentId)} --json",
+            agentIdToRefresh = agentId,
+        )
+    }
+
+    override suspend fun start(agentId: String): Result<Unit> {
+        return execHerdr(
+            "send ${HerdrCoreParser.shellQuote(agentId)} 'continue' --json",
+            agentIdToRefresh = agentId,
+        )
+    }
+
+    private suspend fun execHerdr(subcommand: String, agentIdToRefresh: String): Result<Unit> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("SSH session is not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path is not resolved"))
+
+        val res = client.exec("${HerdrCoreParser.shellQuote(bin)} $subcommand", timeoutMs = 10_000L)
+            .getOrElse { return Result.failure(it) }
+        if (res.exitCode != 0) {
+            return Result.failure(
+                IllegalStateException(res.stderr.ifBlank { res.stdout.ifBlank { "Command failed (${res.exitCode})" } })
+            )
+        }
+        refreshAgents()
+        refreshLogs(agentIdToRefresh)
+        return Result.success(Unit)
+    }
+
+    override fun close() {
+        lifecycleJob?.cancel()
+        eventsStream?.stop()
+        eventsStream = null
+        sshClient?.disconnect()
+        sshClient = null
+        scope.cancel()
+    }
+}

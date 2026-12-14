@@ -37,20 +37,25 @@ import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.Text
-import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentSession
 import com.spatialagents.app.backend.AgentStatus
+import com.spatialagents.app.backend.BackendMode
+import com.spatialagents.app.backend.SwitchableAgentBackend
 import kotlinx.coroutines.launch
 
 @Composable
 fun AgentHubScreen(
-    backend: AgentBackend,
+    backend: SwitchableAgentBackend,
     onPopOutAgent: (String) -> Unit,
 ) {
     val connectionState by backend.connectionState.collectAsState()
     val agents by backend.agents.collectAsState()
+    val savedProfiles by backend.savedProfiles.collectAsState()
+    val activeProfile by backend.activeProfile.collectAsState()
     val coroutineScope = rememberCoroutineScope()
+
     var selectedFilter by remember { mutableStateOf<AgentStatus?>(null) }
+    var showHostDialog by remember { mutableStateOf(false) }
 
     val filteredAgents = remember(agents, selectedFilter) {
         if (selectedFilter == null) agents else agents.filter { it.status == selectedFilter }
@@ -60,103 +65,228 @@ fun AgentHubScreen(
         AgentStatus.entries.associateWith { status -> agents.count { it.status == status } }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SpatialPalette.PanelBg)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Header Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Spatial Agents",
-                    color = SpatialPalette.TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = connectionState.statusMessage,
-                    color = SpatialPalette.TextSecondary,
-                    fontSize = 14.sp,
-                )
-            }
+    val isDemoMode = connectionState.mode == BackendMode.DEMO
 
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SpatialPalette.PanelBg)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Header Row with Mode Switcher
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(SpatialPalette.CardBg)
-                    .border(1.dp, SpatialPalette.CardBorder, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(9.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (connectionState.connected) SpatialPalette.StatusRunning
-                            else SpatialPalette.StatusError
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "Spatial Agents",
+                        color = SpatialPalette.TextPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (connectionState.connected) SpatialPalette.StatusRunning
+                                    else SpatialPalette.StatusApproval
+                                )
                         )
-                )
-                Text(
-                    text = "${connectionState.mode.displayName}  •  ${connectionState.hostLabel}",
-                    color = SpatialPalette.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
+                        Text(
+                            text = connectionState.statusMessage,
+                            color = SpatialPalette.TextSecondary,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
 
-        // Filter Chips Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterPill(
-                label = "All (${agents.size})",
-                selected = selectedFilter == null,
-                accent = SpatialPalette.Accent,
-                onClick = { selectedFilter = null },
-            )
-            for (status in AgentStatus.entries) {
+                // Mode Switcher: Demo Mode vs Live SSH (herdr-core)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SpatialPalette.CardBg)
+                        .border(1.dp, SpatialPalette.CardBorder, RoundedCornerShape(14.dp))
+                        .padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            if (!isDemoMode) {
+                                backend.switchToDemo()
+                            }
+                        },
+                        size = ButtonDefaults.Small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDemoMode) {
+                                SpatialPalette.PrimaryButtonBg
+                            } else {
+                                Color.Transparent
+                            },
+                            contentColor = if (isDemoMode) Color.White else SpatialPalette.TextSecondary,
+                        ),
+                    ) {
+                        Text("Demo Mode", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Button(
+                        onClick = {
+                            val profile = activeProfile
+                            if (profile != null && profile.isValid()) {
+                                if (isDemoMode) {
+                                    backend.connectLive(profile)
+                                }
+                            } else {
+                                showHostDialog = true
+                            }
+                        },
+                        size = ButtonDefaults.Small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (!isDemoMode) {
+                                SpatialPalette.ApproveButtonBg
+                            } else {
+                                Color.Transparent
+                            },
+                            contentColor = if (!isDemoMode) Color.White else SpatialPalette.TextSecondary,
+                        ),
+                    ) {
+                        Text("Live SSH", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Button(
+                        onClick = { showHostDialog = true },
+                        size = ButtonDefaults.Small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SpatialPalette.SecondaryButtonBg,
+                            contentColor = SpatialPalette.TextPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = activeProfile?.displayLabel()?.let { "Host: $it" } ?: "SSH Host…",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
+            // Filter Chips Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 FilterPill(
-                    label = "${status.label} (${counts[status] ?: 0})",
-                    selected = selectedFilter == status,
-                    accent = SpatialPalette.colorFor(status),
-                    onClick = {
-                        selectedFilter = if (selectedFilter == status) null else status
-                    },
+                    label = "All (${agents.size})",
+                    selected = selectedFilter == null,
+                    accent = SpatialPalette.Accent,
+                    onClick = { selectedFilter = null },
                 )
+                for (status in AgentStatus.entries) {
+                    FilterPill(
+                        label = "${status.label} (${counts[status] ?: 0})",
+                        selected = selectedFilter == status,
+                        accent = SpatialPalette.colorFor(status),
+                        onClick = {
+                            selectedFilter = if (selectedFilter == status) null else status
+                        },
+                    )
+                }
+            }
+
+            HorizontalDivider(color = SpatialPalette.CardBorder)
+
+            // Agent List or Empty State
+            if (filteredAgents.isEmpty()) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = if (agents.isEmpty()) {
+                                connectionState.statusMessage
+                            } else {
+                                "No agents match filter: ${selectedFilter?.label}"
+                            },
+                            color = SpatialPalette.TextSecondary,
+                            fontSize = 15.sp,
+                        )
+                        if (!isDemoMode && agents.isEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(
+                                    onClick = { showHostDialog = true },
+                                    size = ButtonDefaults.Small,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = SpatialPalette.PrimaryButtonBg,
+                                        contentColor = Color.White,
+                                    ),
+                                ) {
+                                    Text("Configure SSH Host", fontSize = 13.sp)
+                                }
+                                Button(
+                                    onClick = { backend.switchToDemo() },
+                                    size = ButtonDefaults.Small,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = SpatialPalette.SecondaryButtonBg,
+                                        contentColor = SpatialPalette.TextPrimary,
+                                    ),
+                                ) {
+                                    Text("Back to Demo Mode", fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                ) {
+                    items(filteredAgents, key = { it.id }) { agent ->
+                        AgentHubCard(
+                            agent = agent,
+                            onPopOut = { onPopOutAgent(agent.id) },
+                            onApprove = { coroutineScope.launch { backend.approve(agent.id) } },
+                            onReject = { coroutineScope.launch { backend.reject(agent.id) } },
+                            onRetry = { coroutineScope.launch { backend.retry(agent.id) } },
+                            onStart = { coroutineScope.launch { backend.start(agent.id) } },
+                            onStop = { coroutineScope.launch { backend.stop(agent.id) } },
+                        )
+                    }
+                }
             }
         }
 
-        HorizontalDivider(color = SpatialPalette.CardBorder)
-
-        // Agent List
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(bottom = 8.dp),
-        ) {
-            items(filteredAgents, key = { it.id }) { agent ->
-                AgentHubCard(
-                    agent = agent,
-                    onPopOut = { onPopOutAgent(agent.id) },
-                    onApprove = { coroutineScope.launch { backend.approve(agent.id) } },
-                    onReject = { coroutineScope.launch { backend.reject(agent.id) } },
-                    onRetry = { coroutineScope.launch { backend.retry(agent.id) } },
-                    onStart = { coroutineScope.launch { backend.start(agent.id) } },
-                    onStop = { coroutineScope.launch { backend.stop(agent.id) } },
-                )
-            }
+        if (showHostDialog) {
+            HostProfileDialog(
+                initialProfile = activeProfile,
+                savedProfiles = savedProfiles,
+                onDismiss = { showHostDialog = false },
+                onDelete = { backend.deleteProfile(it) },
+                onSaveAndConnect = { profile ->
+                    showHostDialog = false
+                    backend.saveAndConnectLive(profile)
+                },
+            )
         }
     }
 }

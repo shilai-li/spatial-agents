@@ -1,23 +1,27 @@
 package com.spatialagents.app.backend
 
+import android.content.Context
+import com.spatialagents.app.ssh.HostProfileStore
+
 /**
  * Process-wide registry so multiple PICO Spatial [WindowContainer] instances (Main Hub +
- * pop-out Agent Detail windows) share a single live [AgentBackend] and reactive StateFlows.
+ * pop-out Agent Detail windows) share a single live [SwitchableAgentBackend] and reactive StateFlows.
  */
 object AgentBackendRegistry {
     @Volatile
-    private var backendInstance: AgentBackend? = null
+    private var backendInstance: SwitchableAgentBackend? = null
 
-    fun current(): AgentBackend {
+    fun init(context: Context): SwitchableAgentBackend {
         return backendInstance ?: synchronized(this) {
-            backendInstance ?: DemoAgentBackend().also { backendInstance = it }
+            backendInstance ?: SwitchableAgentBackend(
+                profileStore = HostProfileStore(context.applicationContext),
+            ).also { backendInstance = it }
         }
     }
 
-    fun replace(backend: AgentBackend) {
-        synchronized(this) {
-            backendInstance?.close()
-            backendInstance = backend
+    fun current(): SwitchableAgentBackend {
+        return backendInstance ?: synchronized(this) {
+            backendInstance ?: SwitchableAgentBackend().also { backendInstance = it }
         }
     }
 }

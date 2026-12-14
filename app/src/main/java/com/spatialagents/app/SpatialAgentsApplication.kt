@@ -79,8 +79,8 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
 class SpatialAgentsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Initialize the default offline DemoAgentBackend before launching spatial windows.
-        AgentBackendRegistry.current()
+        // Initialize on-device HostProfileStore + default offline DemoAgentBackend.
+        AgentBackendRegistry.init(this)
         launch(::spatialAgentsApp)
     }
 }
