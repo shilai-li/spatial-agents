@@ -47,6 +47,8 @@ import kotlinx.coroutines.launch
 fun AgentHubScreen(
     backend: SwitchableAgentBackend,
     onPopOutAgent: (String) -> Unit,
+    onOpenPod: (String) -> Unit = {},
+    onEnterRoomMode: () -> Unit = {},
 ) {
     val connectionState by backend.connectionState.collectAsState()
     val agents by backend.agents.collectAsState()
@@ -181,6 +183,17 @@ fun AgentHubScreen(
                             fontWeight = FontWeight.Medium,
                         )
                     }
+
+                    Button(
+                        onClick = onEnterRoomMode,
+                        size = ButtonDefaults.Small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF7C3AED),
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text("Room Mode", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
 
@@ -265,6 +278,7 @@ fun AgentHubScreen(
                         AgentHubCard(
                             agent = agent,
                             onPopOut = { onPopOutAgent(agent.id) },
+                            onOpenPod = { onOpenPod(agent.id) },
                             onApprove = { coroutineScope.launch { backend.approve(agent.id) } },
                             onReject = { coroutineScope.launch { backend.reject(agent.id) } },
                             onRetry = { coroutineScope.launch { backend.retry(agent.id) } },
@@ -314,6 +328,7 @@ private fun FilterPill(
 private fun AgentHubCard(
     agent: AgentSession,
     onPopOut: () -> Unit,
+    onOpenPod: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onRetry: () -> Unit,
@@ -501,6 +516,17 @@ private fun AgentHubCard(
             }
 
             Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = onOpenPod,
+                size = ButtonDefaults.Small,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF4F46E5),
+                    contentColor = Color.White,
+                ),
+            ) {
+                Text("3D Pod", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
 
             Button(
                 onClick = onPopOut,
