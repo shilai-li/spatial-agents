@@ -74,6 +74,7 @@ fun AgentDetailScreen(
     isPinnedOpen: Boolean? = null,
     onTogglePinOpen: (() -> Unit)? = null,
     onPromptFocusChanged: (Boolean) -> Unit = {},
+    useWindowGlass: Boolean = true,
 ) {
     val agents by backend.agents.collectAsState()
     val connectionState by backend.connectionState.collectAsState()
@@ -258,7 +259,7 @@ fun AgentDetailScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SpatialPalette.PanelBg)
+            .background(if (useWindowGlass) SpatialPalette.WindowOverlayBg else SpatialPalette.PanelBg)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -334,18 +335,11 @@ fun AgentDetailScreen(
                     Button(
                         onClick = onTogglePinOpen,
                         size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isPinnedOpen) {
-                                SpatialPalette.Accent.copy(alpha = 0.22f)
-                            } else {
-                                SpatialPalette.SecondaryButtonBg
-                            },
-                            contentColor = if (isPinnedOpen) {
-                                SpatialPalette.Accent
-                            } else {
-                                SpatialPalette.TextSecondary
-                            },
-                        ),
+                        colors = if (isPinnedOpen) {
+                            CrystalButtons.tinted(SpatialPalette.Accent)
+                        } else {
+                            CrystalButtons.auxiliary()
+                        },
                     ) {
                         Text(if (isPinnedOpen) "Pinned" else "Pin", fontSize = 12.sp)
                     }
@@ -354,10 +348,7 @@ fun AgentDetailScreen(
                 Button(
                     onClick = onCloseWindow,
                     size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.SecondaryButtonBg,
-                        contentColor = SpatialPalette.TextSecondary,
-                    ),
+                    colors = CrystalButtons.borderless(),
                 ) {
                     Text("Close", fontSize = 12.sp)
                 }

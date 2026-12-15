@@ -43,6 +43,8 @@ import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.foundation.material.backgroundMaterial
+import com.pico.spatial.ui.platform.Material
 import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.spatial.AgentPod3D
@@ -168,9 +170,10 @@ fun AgentPodScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SpatialPalette.PanelBg)
-                            .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .backgroundMaterial(enable = true, style = Material.Regular)
+                            .background(SpatialPalette.WindowOverlayBg)
+                            .border(1.2.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
                             .hoverable(nameplateInteraction)
                             .trackPointerHover { nameplateHovered = it }
                             .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -222,34 +225,29 @@ fun AgentPodScreen(
                                 modifier = Modifier.trackPointerHover { inspectHoveredByPointer = it },
                                 interactionSource = inspectInteraction,
                                 size = ButtonDefaults.Small,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (gazeState.isOpen || gazeState.isGazingInspect) {
-                                        SpatialPalette.Accent
-                                    } else {
-                                        SpatialPalette.PrimaryButtonBg
-                                    },
-                                    contentColor = Color.White,
-                                ),
+                                colors = if (gazeState.isOpen || gazeState.isGazingInspect) {
+                                    CrystalButtons.primary()
+                                } else {
+                                    CrystalButtons.auxiliary()
+                                },
                             ) {
                                 Text(inspectLabel, fontWeight = FontWeight.SemiBold)
                             }
                             Button(
                                 onClick = { audioMuted = !audioMuted },
                                 size = ButtonDefaults.Small,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = SpatialPalette.SecondaryButtonBg,
-                                    contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
-                                ),
+                                colors = if (audioMuted) {
+                                    CrystalButtons.borderless()
+                                } else {
+                                    CrystalButtons.auxiliary()
+                                },
                             ) {
                                 Text(if (audioMuted) "Muted" else "Audio On")
                             }
                             Button(
                                 onClick = onClosePod,
                                 size = ButtonDefaults.Small,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = SpatialPalette.SecondaryButtonBg,
-                                    contentColor = SpatialPalette.TextSecondary,
-                                ),
+                                colors = CrystalButtons.borderless(),
                             ) {
                                 Text("Close")
                             }
@@ -281,11 +279,12 @@ fun AgentPodScreen(
                         agentId = resolvedId,
                         onCloseWindow = { gazeState = gazeState.closeManually() },
                         modifier = Modifier
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(24.dp))
+                            .backgroundMaterial(enable = true, style = Material.Thick)
                             .border(
-                                1.5.dp,
+                                1.2.dp,
                                 SpatialPalette.CardBorder,
-                                RoundedCornerShape(22.dp),
+                                RoundedCornerShape(24.dp),
                             )
                             .hoverable(inspectorInteraction)
                             .trackPointerHover { inspectorHovered = it },
@@ -293,6 +292,7 @@ fun AgentPodScreen(
                         isPinnedOpen = gazeState.isPinnedOpen,
                         onTogglePinOpen = { gazeState = gazeState.togglePinned() },
                         onPromptFocusChanged = { promptFocused = it },
+                        useWindowGlass = true,
                     )
                 }
             },

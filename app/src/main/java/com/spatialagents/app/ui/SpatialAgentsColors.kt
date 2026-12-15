@@ -1,6 +1,9 @@
 package com.spatialagents.app.ui
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -8,10 +11,18 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.ButtonColors
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.TextFieldColors
 import com.pico.spatial.ui.design.TextFieldDefaults
+import com.pico.spatial.ui.design.vibrantColorScheme
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.backend.LogLevel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,8 +37,13 @@ enum class UiThemeMode(val label: String) {
 @Immutable
 data class SpatialColorPalette(
     val isDark: Boolean,
+    /** Root overlay inside a WindowContainer with `materialbackground=1` (Transparent lets native Cloud Crystal shine through). */
+    val windowOverlayBg: Color,
+    /** Floating panel background for 3D attachments / overlays without window-level glass. */
     val panelBg: Color,
     val cardBg: Color,
+    val subCardBg: Color,
+    val stageBg: Color,
     val cardBorder: Color,
     val terminalBg: Color,
     val inputBg: Color,
@@ -79,28 +95,36 @@ data class SpatialColorPalette(
     }
 }
 
+/**
+ * Official PICO OS 6.3 Cloud Crystal Light Glass palette:
+ * Transparent root so the system `materialbackground=1` optical frosted glass shines through,
+ * paired with luminous translucent glass surfaces and crisp specular hairline edges.
+ */
 val DaySpatialPalette = SpatialColorPalette(
     isDark = false,
-    panelBg = Color(0xEAF4F7FC),
-    cardBg = Color(0xFFFFFFFF),
-    cardBorder = Color(0xFFD5E0EE),
-    terminalBg = Color(0xFFEEF3FA),
-    inputBg = Color(0xFFFFFFFF),
-    scrimBg = Color(0x880F172A),
+    windowOverlayBg = Color.Transparent,
+    panelBg = Color(0xCCF2F6FC),
+    cardBg = Color(0x52FFFFFF),
+    subCardBg = Color(0x3DFFFFFF),
+    stageBg = Color(0x2EF5F9FF),
+    cardBorder = Color(0x88FFFFFF),
+    terminalBg = Color(0x66EEF3FA),
+    inputBg = Color(0x75FFFFFF),
+    scrimBg = Color(0x660F172A),
     textPrimary = Color(0xFF0F172A),
-    textSecondary = Color(0xFF475569),
+    textSecondary = Color(0xFF334155),
     textMuted = Color(0xFF64748B),
-    accent = Color(0xFF0284C7),
+    accent = Color(0xFF0A7AFF),
     statusRunning = Color(0xFF059669),
     statusIdle = Color(0xFF64748B),
     statusApproval = Color(0xFFD97706),
     statusError = Color(0xFFDC2626),
     approveButtonBg = Color(0xFF16A34A),
-    rejectButtonBg = Color(0xFFDC2626),
-    secondaryButtonBg = Color(0xFFE2E8F0),
-    primaryButtonBg = Color(0xFF0284C7),
-    podButtonBg = Color(0xFF4F46E5),
-    roomModeButtonBg = Color(0xFF7C3AED),
+    rejectButtonBg = Color(0xFFE53935),
+    secondaryButtonBg = Color(0x6BFFFFFF),
+    primaryButtonBg = Color(0xFF0A7AFF),
+    podButtonBg = Color(0xFF0A7AFF),
+    roomModeButtonBg = Color(0xFF0A7AFF),
     logInfo = Color(0xFF1E293B),
     logTool = Color(0xFF0369A1),
     logStdout = Color(0xFF15803D),
@@ -109,28 +133,34 @@ val DaySpatialPalette = SpatialColorPalette(
     logUser = Color(0xFF7E22CE),
 )
 
+/**
+ * Cloud Crystal Dark Obsidian Glass palette for low-light spatial environments.
+ */
 val NightSpatialPalette = SpatialColorPalette(
     isDark = true,
-    panelBg = Color(0xCC0D131F),
-    cardBg = Color(0xFF151E2E),
-    cardBorder = Color(0xFF26344B),
-    terminalBg = Color(0xFF090E17),
-    inputBg = Color(0xFF101827),
-    scrimBg = Color(0xB305080F),
-    textPrimary = Color(0xFFF1F5F9),
-    textSecondary = Color(0xFF94A3B8),
-    textMuted = Color(0xFF64748B),
+    windowOverlayBg = Color(0x8A0A101D),
+    panelBg = Color(0xB80C1322),
+    cardBg = Color(0x4D172236),
+    subCardBg = Color(0x3D111A2B),
+    stageBg = Color(0x3A080E1C),
+    cardBorder = Color(0x2EFFFFFF),
+    terminalBg = Color(0x99070B14),
+    inputBg = Color(0x5C141E30),
+    scrimBg = Color(0xA605080F),
+    textPrimary = Color(0xFFF8FAFC),
+    textSecondary = Color(0xFFCBD5E1),
+    textMuted = Color(0xFF94A3B8),
     accent = Color(0xFF38BDF8),
     statusRunning = Color(0xFF34D399),
     statusIdle = Color(0xFF94A3B8),
     statusApproval = Color(0xFFFBBF24),
     statusError = Color(0xFFF87171),
-    approveButtonBg = Color(0xFF15803D),
-    rejectButtonBg = Color(0xFFB91C1C),
-    secondaryButtonBg = Color(0xFF243247),
-    primaryButtonBg = Color(0xFF0284C7),
-    podButtonBg = Color(0xFF4F46E5),
-    roomModeButtonBg = Color(0xFF7C3AED),
+    approveButtonBg = Color(0xFF16A34A),
+    rejectButtonBg = Color(0xFFDC2626),
+    secondaryButtonBg = Color(0x2EFFFFFF),
+    primaryButtonBg = Color(0xFF2B8CFF),
+    podButtonBg = Color(0xFF2B8CFF),
+    roomModeButtonBg = Color(0xFF2B8CFF),
     logInfo = Color(0xFFCBD5E1),
     logTool = Color(0xFF38BDF8),
     logStdout = Color(0xFF86EFAC),
@@ -185,8 +215,78 @@ object UiThemeController {
 val LocalSpatialPalette = staticCompositionLocalOf { DaySpatialPalette }
 
 /**
- * Convenience accessor matching the existing `SpatialPalette.*` call sites while dynamically
- * resolving to either [DaySpatialPalette] or [NightSpatialPalette] inside Compose.
+ * Official PICO OS 6.3 Cloud Crystal Button Role factory:
+ * 1. [primary] — Prominent default CTA (use at most 1-2 per operation area)
+ * 2. [auxiliary] — Translucent Cloud Crystal frosted glass pill for secondary actions
+ * 3. [positive] — Accessible / Start / Approve action (PICO semantic Passable green)
+ * 4. [danger] — Destructive / Reject action (PICO semantic Error red)
+ * 5. [borderless] — Plain transparent button for infrequent actions (Clear, Close)
+ * 6. [tinted] — Translucent accent-washed crystal pill for active toggles/tags
+ */
+object CrystalButtons {
+    @Composable
+    fun primary(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = if (SpatialPalette.current.isDark) {
+            SpatialPalette.PrimaryButtonBg
+        } else {
+            PicoTheme.colorScheme.fillPrimary
+        },
+        contentColor = Color.White,
+    )
+
+    @Composable
+    fun auxiliary(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = SpatialPalette.SecondaryButtonBg,
+        contentColor = SpatialPalette.TextPrimary,
+    )
+
+    @Composable
+    fun tinted(accent: Color): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = accent.copy(alpha = if (SpatialPalette.current.isDark) 0.24f else 0.16f),
+        contentColor = accent,
+    )
+
+    @Composable
+    fun positive(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = SpatialPalette.ApproveButtonBg,
+        contentColor = Color.White,
+    )
+
+    @Composable
+    fun danger(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = SpatialPalette.RejectButtonBg,
+        contentColor = Color.White,
+    )
+
+    @Composable
+    fun borderless(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = Color.Transparent,
+        contentColor = SpatialPalette.TextSecondary,
+    )
+}
+
+/**
+ * Applies a PICO Cloud Crystal translucent card surface with specular 1 dp rim and optional
+ * native [spatialHoverEffect] highlight.
+ */
+@Composable
+fun Modifier.crystalSurface(
+    cornerRadius: Dp = 18.dp,
+    fill: Color = SpatialPalette.CardBg,
+    borderColor: Color = SpatialPalette.CardBorder,
+    borderWidth: Dp = 1.dp,
+    hoverable: Boolean = false,
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    val base = this
+        .clip(shape)
+        .background(fill)
+        .border(borderWidth, borderColor, shape)
+    return if (hoverable) base.spatialHoverEffect() else base
+}
+
+/**
+ * Convenience accessor resolving to either Cloud Crystal Day or Dark Glass Night inside Compose.
  */
 object SpatialPalette {
     val current: SpatialColorPalette
@@ -194,8 +294,11 @@ object SpatialPalette {
         @ReadOnlyComposable
         get() = LocalSpatialPalette.current
 
+    val WindowOverlayBg: Color @Composable @ReadOnlyComposable get() = current.windowOverlayBg
     val PanelBg: Color @Composable @ReadOnlyComposable get() = current.panelBg
     val CardBg: Color @Composable @ReadOnlyComposable get() = current.cardBg
+    val SubCardBg: Color @Composable @ReadOnlyComposable get() = current.subCardBg
+    val StageBg: Color @Composable @ReadOnlyComposable get() = current.stageBg
     val CardBorder: Color @Composable @ReadOnlyComposable get() = current.cardBorder
     val TerminalBg: Color @Composable @ReadOnlyComposable get() = current.terminalBg
     val InputBg: Color @Composable @ReadOnlyComposable get() = current.inputBg
@@ -247,7 +350,7 @@ fun SpatialAgentsTheme(
     val themeMode by UiThemeController.mode.collectAsState()
     val palette = paletteForMode(themeMode)
     CompositionLocalProvider(LocalSpatialPalette provides palette) {
-        PicoTheme {
+        PicoTheme(colorScheme = vibrantColorScheme()) {
             content()
         }
     }
