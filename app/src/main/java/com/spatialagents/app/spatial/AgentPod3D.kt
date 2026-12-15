@@ -129,7 +129,7 @@ class GlbAgentPod3DRenderer(
         // If the GLB had none of the expected named emissive nodes, add a subtle halo ring overlay
         // so status color feedback always stays unmistakable.
         val overlayRing: ModelEntity? = if (ringNodes.isEmpty()) {
-            ModelEntity(MeshResource.createTorus(0.104f, 0.009f), ringMaterial).apply {
+            ModelEntity(MeshResource.createTorus(0.108f, 0.092f), ringMaterial).apply {
                 setName("pod_status_ring_overlay")
                 components.set(
                     TransformComponent(
@@ -245,7 +245,7 @@ class ProceduralAgentPod3DRenderer : AgentPod3DRenderer {
 
         // 3. Outer glowing status ring (tilted slightly for 3D depth)
         val ringMaterial = UnlitMaterial.create()
-        val ringEntity = ModelEntity(MeshResource.createTorus(0.098f, 0.011f), ringMaterial).apply {
+        val ringEntity = ModelEntity(MeshResource.createTorus(0.102f, 0.084f), ringMaterial).apply {
             setName("pod_status_ring")
             components.set(
                 TransformComponent(

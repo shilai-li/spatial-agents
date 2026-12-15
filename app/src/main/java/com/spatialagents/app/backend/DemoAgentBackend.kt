@@ -155,6 +155,77 @@ class DemoAgentBackend(
         }
     }
 
+    override suspend fun launchTeam(
+        workspacePath: String,
+        slots: List<OrbitSlotAssignment>,
+        sharedGoal: String,
+    ): Result<List<AgentSession>> {
+        if (slots.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Place at least one role in the orbit first"))
+        }
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~/Projects/spatial-agents" })
+        val projectName = TeamOrbitHelper.projectNameFromPath(normPath)
+        val goal = sharedGoal.trim().ifBlank { "Collaborate on $projectName" }
+        val lowerGoal = goal.lowercase()
+        val needsGate = lowerGoal.contains("deploy") ||
+            lowerGoal.contains("migrate") ||
+            lowerGoal.contains("push") ||
+            lowerGoal.contains("delete")
+
+        val teammateNames = slots.joinToString(", ") { "${it.role.displayName} (${it.runtime.label})" }
+        val spawned = mutableListOf<AgentSession>()
+        val now = clock()
+
+        for ((idx, slot) in slots.withIndex()) {
+            val id = "team-${projectName.lowercase().replace(Regex("[^a-z0-9]"), "")}-${slot.role.id}"
+            val triggerApproval = needsGate && slot.role == AgentRolePreset.BUILDER
+            val session = AgentSession(
+                id = id,
+                name = "${slot.role.displayName} · $projectName",
+                role = slot.role.displayName,
+                workspace = normPath,
+                branch = "team/orbit",
+                model = slot.runtime.label,
+                status = if (triggerApproval) AgentStatus.NEEDS_APPROVAL else AgentStatus.RUNNING,
+                currentTask = if (triggerApproval) {
+                    "Approval gate before applying: $goal"
+                } else {
+                    "${slot.role.shortDesc} — $goal"
+                },
+                pendingApproval = if (triggerApproval) {
+                    PendingApproval(
+                        id = "apr-$id-$now",
+                        summary = "Team action requires operator confirmation",
+                        command = goal,
+                        riskLevel = "HIGH",
+                    )
+                } else {
+                    null
+                },
+                lastError = null,
+                updatedAtMs = now + idx,
+            )
+            spawned.add(session)
+
+            _agents.update { existing ->
+                val filtered = existing.filterNot { it.id == id }
+                filtered + session
+            }
+
+            appendLog(id, LogLevel.INFO, "Joined ${slots.size}-agent orbit team in $normPath")
+            appendLog(id, LogLevel.INFO, "Teammates: $teammateNames")
+            appendLog(id, LogLevel.USER, "Mission: $goal")
+            appendLog(id, LogLevel.TOOL, "${slot.role.focusInstruction}")
+            if (triggerApproval) {
+                appendLog(id, LogLevel.WARN, "Paused for human approval before high-impact action")
+            } else {
+                appendLog(id, LogLevel.STDOUT, "Coordinating live with orbit siblings…")
+            }
+        }
+
+        return Result.success(spawned)
+    }
+
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty()) {

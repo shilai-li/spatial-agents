@@ -142,6 +142,13 @@ class SwitchableAgentBackend(
     override suspend fun readFullHistory(agentId: String, lines: Int): Result<String> =
         activeBackend.readFullHistory(agentId, lines)
 
+    override suspend fun launchTeam(
+        workspacePath: String,
+        slots: List<OrbitSlotAssignment>,
+        sharedGoal: String,
+    ): Result<List<AgentSession>> =
+        activeBackend.launchTeam(workspacePath, slots, sharedGoal)
+
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> =
         activeBackend.sendPrompt(agentId, prompt)
 

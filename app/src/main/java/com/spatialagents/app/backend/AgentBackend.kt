@@ -46,6 +46,17 @@ interface AgentBackend {
             observeLogs(agentId).value.joinToString("\n") { it.message }
         )
 
+    /**
+     * Spawns and starts a coordinated multi-agent team in [workspacePath] for all roles placed
+     * in the 3D orbit, returning the live [AgentSession]s bound to those slots.
+     */
+    suspend fun launchTeam(
+        workspacePath: String,
+        slots: List<OrbitSlotAssignment>,
+        sharedGoal: String,
+    ): Result<List<AgentSession>> =
+        Result.failure(UnsupportedOperationException("Team launch is not supported by this backend"))
+
     suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit>
     suspend fun approve(agentId: String): Result<Unit>
     suspend fun reject(agentId: String, reason: String? = null): Result<Unit>

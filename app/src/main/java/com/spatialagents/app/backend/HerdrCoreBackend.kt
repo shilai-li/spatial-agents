@@ -298,6 +298,96 @@ class HerdrCoreBackend(
         return Result.success(text)
     }
 
+    override suspend fun launchTeam(
+        workspacePath: String,
+        slots: List<OrbitSlotAssignment>,
+        sharedGoal: String,
+    ): Result<List<AgentSession>> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("SSH session is not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path is not resolved"))
+        if (slots.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Place at least one role in the orbit first"))
+        }
+
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~" })
+        val projectName = TeamOrbitHelper.projectNameFromPath(normPath)
+        val teamId = "team-${System.currentTimeMillis() % 100000}"
+        val launchedIds = mutableListOf<Pair<OrbitSlotAssignment, String>>()
+
+        // 1. Spawn one live `herdr-core` terminal pane per orbiting role in the target workspace.
+        for (slot in slots) {
+            val termName = TeamOrbitHelper.sanitizeTerminalName(
+                projectName = projectName,
+                roleId = slot.role.id,
+                suffix = "${System.currentTimeMillis() % 1000}",
+            )
+            val cwdExpr = if (normPath.startsWith("~/")) {
+                "\"\$HOME/${normPath.removePrefix("~/")}\""
+            } else if (normPath == "~") {
+                "\"\$HOME\""
+            } else {
+                HerdrCoreParser.shellQuote(normPath)
+            }
+            val cmd = buildString {
+                append("sh -lc ")
+                val inner = buildString {
+                    append(HerdrCoreParser.shellQuote(bin))
+                    append(" run --bg --keep --json")
+                    append(" --cwd ").append(cwdExpr)
+                    append(" --name ").append(HerdrCoreParser.shellQuote(termName))
+                    append(" --label ").append(HerdrCoreParser.shellQuote("role=${slot.role.id}"))
+                    append(" --label ").append(HerdrCoreParser.shellQuote("team=$teamId"))
+                    append(" ").append(HerdrCoreParser.shellQuote(slot.runtime.cliName))
+                }
+                append(HerdrCoreParser.shellQuote(inner))
+            }
+
+            val res = client.exec(cmd, timeoutMs = 12_000L).getOrElse { return Result.failure(it) }
+            if (res.exitCode != 0) {
+                return Result.failure(
+                    IllegalStateException(
+                        "Failed to launch ${slot.role.displayName} (${slot.runtime.cliName}): " +
+                            res.stderr.ifBlank { res.stdout }
+                    )
+                )
+            }
+            val address = runCatching {
+                val obj = JSONObject(res.stdout.trim())
+                obj.optString("address", "").ifBlank {
+                    obj.optJSONObject("terminal")?.optString("address", "").orEmpty()
+                }
+            }.getOrDefault("").ifBlank { termName }
+            launchedIds.add(slot to address)
+        }
+
+        // 2. Send each spawned bot its role-scoped prompt including sibling terminal addresses so
+        //    all agents in the orbit can collaborate via `hc read` / `hc send` in the same project.
+        val goal = sharedGoal.trim()
+        if (goal.isNotEmpty()) {
+            val teammates = launchedIds.joinToString(", ") { (s, addr) ->
+                "${s.role.displayName}=$addr (${s.runtime.label})"
+            }
+            for ((slot, addr) in launchedIds) {
+                val prompt = TeamOrbitHelper.buildCollaborativePrompt(
+                    role = slot.role,
+                    sharedGoal = goal,
+                    workspacePath = normPath,
+                    teammateSummary = teammates,
+                )
+                val sendCmd = "${HerdrCoreParser.shellQuote(bin)} send ${HerdrCoreParser.shellQuote(addr)} " +
+                    "${HerdrCoreParser.shellQuote(prompt)} --json"
+                client.exec(sendCmd, timeoutMs = 8_000L)
+            }
+        }
+
+        val refreshed = refreshAgents().getOrDefault(_agents.value)
+        val addrSet = launchedIds.map { it.second }.toSet()
+        val matched = refreshed.filter { it.id in addrSet }
+        return Result.success(matched.ifEmpty { refreshed.takeLast(launchedIds.size) })
+    }
+
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty()) {
