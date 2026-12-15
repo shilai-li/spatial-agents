@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -37,12 +39,15 @@ import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.spatial.AgentPod3D
 import com.spatialagents.app.spatial.AgentPod3DHandle
+import com.spatialagents.app.spatial.SpatialAlertTracker
+import com.spatialagents.app.spatial.SpatialAudioAlerts
 
 private const val POD_NAMEPLATE_ATTACHMENT_ID = "agent_pod_nameplate"
 
 /**
- * Shared Space 3D Volumetric WindowContainer (`agent_pod`) showing a live 3D [AgentPod3D]
- * status orb/ring + compact floating nameplate colored by the agent's live [AgentStatus].
+ * Shared Space 3D Volumetric WindowContainer (`agent_pod`) showing the Blender `.glb` 3D
+ * [AgentPod3D] with live status-colored glow, directional 3D Spatial Audio alerts, and a
+ * compact floating nameplate.
  */
 @Composable
 fun AgentPodScreen(
@@ -51,12 +56,32 @@ fun AgentPodScreen(
     onOpenDetail: (String) -> Unit,
     onClosePod: () -> Unit,
 ) {
+    val context = LocalContext.current
     val agents by backend.agents.collectAsState()
     val agent = remember(agents, agentId) {
         agents.firstOrNull { it.id == agentId } ?: agents.firstOrNull()
     }
+    val resolvedId = agent?.id ?: agentId
     val status = agent?.status ?: AgentStatus.IDLE
+
     var podHandle by remember { mutableStateOf<AgentPod3DHandle?>(null) }
+    var audioMuted by remember { mutableStateOf(false) }
+    val alertTracker = remember(resolvedId) {
+        SpatialAlertTracker(alertOnInitialState = true)
+    }
+
+    LaunchedEffect(audioMuted) {
+        alertTracker.muted = audioMuted
+    }
+
+    // Play a directional 3D spatial alert from the pod when it enters NEEDS_APPROVAL or ERROR.
+    LaunchedEffect(podHandle, resolvedId, status) {
+        val handle = podHandle ?: return@LaunchedEffect
+        val cue = alertTracker.onAgentStatus(resolvedId, status)
+        if (cue != null) {
+            SpatialAudioAlerts.playAlertOnEntity(handle.root, cue)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SpatialView(
@@ -67,22 +92,22 @@ fun AgentPodScreen(
             attachments = {
                 AttachmentPanel(
                     id = POD_NAMEPLATE_ATTACHMENT_ID,
-                    size = IntSize(460, 170),
+                    size = IntSize(760, 240),
                     alignment = AttachmentPanelComponent.Alignment.CENTER,
                 ) {
                     val accent = SpatialPalette.colorFor(status)
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .background(SpatialPalette.PanelBg)
-                            .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -107,7 +132,7 @@ fun AgentPodScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Button(
@@ -119,6 +144,16 @@ fun AgentPodScreen(
                                 ),
                             ) {
                                 Text("Inspect", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = { audioMuted = !audioMuted },
+                                size = ButtonDefaults.Small,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SpatialPalette.SecondaryButtonBg,
+                                    contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
+                                ),
+                            ) {
+                                Text(if (audioMuted) "Muted" else "Audio On", fontSize = 12.sp)
                             }
                             Button(
                                 onClick = onClosePod,
@@ -135,16 +170,21 @@ fun AgentPodScreen(
                 }
             },
         ) { content, attachments ->
-            val handle = AgentPod3D.createPod(initialStatus = status, scale = 1.0f)
+            val handle = AgentPod3D.createPod(
+                context = context,
+                initialStatus = status,
+                scale = 1.0f,
+            )
+            SpatialAudioAlerts.attachSpatialAudio(handle.root)
             content.addEntity(handle.root)
             podHandle = handle
 
             attachments.entity(POD_NAMEPLATE_ATTACHMENT_ID)?.let { panelEntity ->
                 panelEntity.components.set(
                     TransformComponent(
-                        Vector3(0f, 0.165f, 0f),
+                        Vector3(0f, 0.172f, 0f),
                         EulerAngles(0f, 0f, 0f),
-                        Vector3(1f, 1f, 1f),
+                        Vector3(0.85f, 0.85f, 0.85f),
                     )
                 )
                 handle.root.addChild(panelEntity)

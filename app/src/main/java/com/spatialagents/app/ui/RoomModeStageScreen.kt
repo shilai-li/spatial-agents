@@ -62,6 +62,8 @@ import com.spatialagents.app.spatial.DetectedSurfaceInfo
 import com.spatialagents.app.spatial.PinSurfaceKind
 import com.spatialagents.app.spatial.PinnedAgentAnchor
 import com.spatialagents.app.spatial.PinnedAnchorStore
+import com.spatialagents.app.spatial.SpatialAlertTracker
+import com.spatialagents.app.spatial.SpatialAudioAlerts
 import com.spatialagents.app.spatial.SpatialPermissionHelper
 import com.spatialagents.app.spatial.SpatialPlacementHelper
 import com.spatialagents.app.spatial.Vec3f
@@ -95,9 +97,15 @@ fun RoomModeStageScreen(
     var detectedSurfaces by remember { mutableStateOf<List<DetectedSurfaceInfo>>(emptyList()) }
     var selectedSurfaceUuid by remember { mutableStateOf<String?>(null) }
     var pinnedRecords by remember { mutableStateOf(anchorStore.loadAll()) }
+    var audioMuted by remember { mutableStateOf(false) }
 
     // Map of agentId -> live 3D pod handle currently spawned in the Stage.
     val spawnedPods = remember { mutableStateMapOf<String, AgentPod3DHandle>() }
+    val alertTracker = remember { SpatialAlertTracker(alertOnInitialState = false) }
+
+    LaunchedEffect(audioMuted) {
+        alertTracker.muted = audioMuted
+    }
 
     fun spawnOrMovePod(agentId: String, status: AgentStatus, transform: Transform) {
         val content = sceneContent ?: return
@@ -107,14 +115,23 @@ fun RoomModeStageScreen(
             existing.updateStatus(status)
             return
         }
-        val handle = AgentPod3D.createPod(initialStatus = status, scale = 1.0f)
+        val handle = AgentPod3D.createPod(
+            context = context,
+            initialStatus = status,
+            scale = 1.0f,
+        )
         handle.root.components.set(TransformComponent(transform))
+        SpatialAudioAlerts.attachSpatialAudio(handle.root)
         content.addEntity(handle.root)
         spawnedPods[agentId] = handle
+        // Seed initial status in tracker so only subsequent transitions auto-chime.
+        alertTracker.onAgentStatus(agentId, status)
     }
 
     fun removePodEntity(agentId: String) {
         val handle = spawnedPods.remove(agentId) ?: return
+        alertTracker.forget(agentId)
+        handle.root.stopAllAudio()
         sceneContent?.removeEntity(handle.root)
         handle.root.destroy(true)
     }
@@ -216,10 +233,16 @@ fun RoomModeStageScreen(
         }
     }
 
-    // Reactively update spawned 3D pods whenever agent status changes.
+    // Reactively update spawned 3D pods and fire directional 3D Spatial Audio alerts on
+    // transitions into NEEDS_APPROVAL or ERROR.
     LaunchedEffect(agents) {
         for (agent in agents) {
-            spawnedPods[agent.id]?.updateStatus(agent.status)
+            val handle = spawnedPods[agent.id] ?: continue
+            handle.updateStatus(agent.status)
+            val cue = alertTracker.onAgentStatus(agent.id, agent.status)
+            if (cue != null) {
+                SpatialAudioAlerts.playAlertOnEntity(handle.root, cue)
+            }
         }
     }
 
@@ -322,20 +345,29 @@ fun RoomModeStageScreen(
             attachments = {
                 AttachmentPanel(
                     id = ROOM_HUD_ATTACHMENT_ID,
-                    size = IntSize(880, 560),
+                    size = IntSize(1560, 960),
                     alignment = AttachmentPanelComponent.Alignment.CENTER,
                 ) {
                     RoomModeHudPanel(
                         hasPermission = hasPermission,
+                        audioMuted = audioMuted,
                         statusBanner = statusBanner,
                         detectedSurfaces = detectedSurfaces,
                         selectedSurfaceUuid = selectedSurfaceUuid,
                         agents = agents,
                         pinnedRecords = pinnedRecords,
                         onSelectSurface = { selectedSurfaceUuid = it },
+                        onToggleAudioMute = { audioMuted = !audioMuted },
                         onRequestPermission = { SpatialPermissionHelper.requestPermission(context) },
                         onPinAgent = ::pinAgent,
                         onUnpinAgent = ::unpinAgent,
+                        onPingAgent = { agent ->
+                            val handle = spawnedPods[agent.id]
+                            if (handle != null) {
+                                SpatialAudioAlerts.pingEntityForStatus(handle.root, agent.status)
+                                statusBanner = "Pinged ${agent.name} via 3D Spatial Audio"
+                            }
+                        },
                         onClearAllPins = ::clearAllPins,
                         onInspectAgent = onOpenAgentDetail,
                         onExitRoomMode = {
@@ -364,15 +396,18 @@ fun RoomModeStageScreen(
 @Composable
 private fun RoomModeHudPanel(
     hasPermission: Boolean,
+    audioMuted: Boolean,
     statusBanner: String,
     detectedSurfaces: List<DetectedSurfaceInfo>,
     selectedSurfaceUuid: String?,
     agents: List<AgentSession>,
     pinnedRecords: List<PinnedAgentAnchor>,
     onSelectSurface: (String) -> Unit,
+    onToggleAudioMute: () -> Unit,
     onRequestPermission: () -> Unit,
     onPinAgent: (AgentSession) -> Unit,
     onUnpinAgent: (String) -> Unit,
+    onPingAgent: (AgentSession) -> Unit,
     onClearAllPins: () -> Unit,
     onInspectAgent: (String) -> Unit,
     onExitRoomMode: () -> Unit,
@@ -411,6 +446,16 @@ private fun RoomModeHudPanel(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onToggleAudioMute,
+                    size = ButtonDefaults.Small,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SpatialPalette.SecondaryButtonBg,
+                        contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
+                    ),
+                ) {
+                    Text(if (audioMuted) "Audio: OFF" else "3D Audio: ON", fontSize = 12.sp)
+                }
                 if (pinnedRecords.isNotEmpty()) {
                     Button(
                         onClick = onClearAllPins,
@@ -574,6 +619,16 @@ private fun RoomModeHudPanel(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (pin != null) {
+                            Button(
+                                onClick = { onPingAgent(agent) },
+                                size = ButtonDefaults.Small,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SpatialPalette.PrimaryButtonBg,
+                                    contentColor = Color.White,
+                                ),
+                            ) {
+                                Text("Ping 3D", fontSize = 12.sp)
+                            }
                             Button(
                                 onClick = { onUnpinAgent(agent.id) },
                                 size = ButtonDefaults.Small,

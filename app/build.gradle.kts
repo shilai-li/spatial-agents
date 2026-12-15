@@ -43,6 +43,10 @@ android {
         compose = true
     }
 
+    androidResources {
+        noCompress += listOf("glb", "wav")
+    }
+
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")

@@ -20,6 +20,7 @@ import com.pico.spatial.ui.platform.containers.StageStyle
 import com.pico.spatial.ui.platform.resize.CaptionBarType
 import com.pico.spatial.ui.platform.resize.ContainerResizeRestriction
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
+import com.pico.spatial.ui.platform.resize.VolumeBasePanelType
 import com.spatialagents.app.backend.AgentBackendRegistry
 import com.spatialagents.app.spatial.PinnedAnchorStore
 import com.spatialagents.app.ui.AgentDetailScreen
@@ -109,14 +110,15 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         id = SpatialWindows.AGENT_POD_ID,
         form = Form.Volumetric,
         defaultSize = WindowContainerSize(
-            width = 0.38f,
-            height = 0.38f,
-            depth = 0.38f,
+            width = 0.48f,
+            height = 0.48f,
+            depth = 0.44f,
             unit = LengthUnit.Meters,
         ),
         resizeType = ContainerResizeType.Automatic,
         defaultResizeRestriction = ContainerResizeRestriction.UniformResizable,
         enableMaterialBackground = false,
+        defaultVolumeBasePanelType = VolumeBasePanelType.None,
         defaultCaptionBarType = CaptionBarType.Default,
         placement = {
             val anchor = containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }

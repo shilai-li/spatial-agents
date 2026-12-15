@@ -21,3 +21,4 @@ app/src/main/jniLibs/
 # OS / misc
 .DS_Store
 *.log
+*.blend1

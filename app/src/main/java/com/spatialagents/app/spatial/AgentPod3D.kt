@@ -1,7 +1,11 @@
 package com.spatialagents.app.spatial
 
+import android.content.Context
+import android.util.Log
 import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.ecs.ModelFormat
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
@@ -17,6 +21,7 @@ import com.spatialagents.app.backend.AgentStatus
  */
 class AgentPod3DHandle(
     val root: Entity,
+    val usingGlbAsset: Boolean = false,
     private val onStatusChanged: (AgentStatus) -> Unit,
 ) {
     fun updateStatus(status: AgentStatus) {
@@ -26,24 +31,161 @@ class AgentPod3DHandle(
 
 /**
  * Swappable 3D renderer contract for Agent Pods.
- * Step 3 uses [ProceduralAgentPod3DRenderer]; Step 4 can drop in a Blender `.glb` renderer
- * via [AgentPod3D.setRenderer] without changing any window or Stage UI.
  */
 interface AgentPod3DRenderer {
-    fun createPod(initialStatus: AgentStatus, scale: Float = 1.0f): AgentPod3DHandle
+    fun createPod(
+        context: Context? = null,
+        initialStatus: AgentStatus,
+        scale: Float = 1.0f,
+    ): AgentPod3DHandle
 }
 
 object AgentPod3D {
-    @Volatile
-    var renderer: AgentPod3DRenderer = ProceduralAgentPod3DRenderer()
+    const val DEFAULT_GLB_ASSET_PATH = "models/agent_pod.glb"
 
-    fun createPod(initialStatus: AgentStatus, scale: Float = 1.0f): AgentPod3DHandle {
-        return renderer.createPod(initialStatus, scale)
+    @Volatile
+    var renderer: AgentPod3DRenderer = GlbAgentPod3DRenderer()
+
+    fun createPod(
+        context: Context? = null,
+        initialStatus: AgentStatus,
+        scale: Float = 1.0f,
+    ): AgentPod3DHandle {
+        return renderer.createPod(context = context, initialStatus = initialStatus, scale = scale)
     }
 }
 
 /**
- * Procedural 3D placeholder pod built from PICO Spatial SDK 6.3.4 primitives:
+ * Loads the Blender-authored `models/agent_pod.glb` asset and binds live status-colored
+ * materials onto its named emissive/ring nodes (`pod_status_ring`, `pod_base_glow_ring`,
+ * `pod_beacon`, and `pod_core_orb`). Falls back cleanly to [ProceduralAgentPod3DRenderer]
+ * if loading fails or no [Context] is supplied.
+ */
+class GlbAgentPod3DRenderer(
+    private val assetPath: String = AgentPod3D.DEFAULT_GLB_ASSET_PATH,
+    private val fallback: AgentPod3DRenderer = ProceduralAgentPod3DRenderer(),
+) : AgentPod3DRenderer {
+
+    companion object {
+        private const val TAG = "GlbAgentPod3D"
+        val STATUS_RING_NODE_NAMES = listOf(
+            "pod_status_ring",
+            "pod_beacon",
+            "pod_eye_left",
+            "pod_eye_right",
+            "pod_base_glow_ring",
+        )
+        const val CORE_ORB_NODE_NAME = "pod_core_orb"
+        const val STATUS_RING_PRIMARY_NODE = "pod_status_ring"
+    }
+
+    override fun createPod(
+        context: Context?,
+        initialStatus: AgentStatus,
+        scale: Float,
+    ): AgentPod3DHandle {
+        if (context == null) {
+            return fallback.createPod(context = null, initialStatus = initialStatus, scale = scale)
+        }
+
+        val loadedModel = runCatching {
+            context.assets.open(assetPath).use { stream ->
+                Entity.load(stream, ModelFormat.GLTF)
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to load $assetPath; falling back to procedural pod", err)
+        }.getOrNull()
+            ?: return fallback.createPod(context = context, initialStatus = initialStatus, scale = scale)
+
+        val root = Entity().apply {
+            setName("agent_pod_root")
+            components.set(
+                TransformComponent(
+                    Vector3(0f, 0f, 0f),
+                    EulerAngles(0f, 0f, 0f),
+                    Vector3(scale, scale, scale),
+                )
+            )
+        }
+        root.addChild(loadedModel)
+
+        val ringMaterial = UnlitMaterial.create()
+        val coreMaterial = PhysicallyBasedMaterial.create().apply {
+            setMetallic(0.30f)
+            setRoughness(0.18f)
+        }
+
+        val ringNodes = STATUS_RING_NODE_NAMES.mapNotNull { loadedModel.findEntity(it) }
+        val primaryRingNode = loadedModel.findEntity(STATUS_RING_PRIMARY_NODE)
+        val coreNode = loadedModel.findEntity(CORE_ORB_NODE_NAME)
+
+        for (node in ringNodes) {
+            bindMaterial(node, ringMaterial)
+        }
+        if (coreNode != null) {
+            bindMaterial(coreNode, coreMaterial)
+        }
+
+        // If the GLB had none of the expected named emissive nodes, add a subtle halo ring overlay
+        // so status color feedback always stays unmistakable.
+        val overlayRing: ModelEntity? = if (ringNodes.isEmpty()) {
+            ModelEntity(MeshResource.createTorus(0.104f, 0.009f), ringMaterial).apply {
+                setName("pod_status_ring_overlay")
+                components.set(
+                    TransformComponent(
+                        Vector3(0f, 0.006f, 0f),
+                        EulerAngles(14f, 0f, 8f),
+                        Vector3(1f, 1f, 1f),
+                    )
+                )
+            }.also { root.addChild(it) }
+        } else {
+            null
+        }
+
+        fun applyStatus(status: AgentStatus) {
+            val ringC = SpatialPodStyle.ringColorFor(status).toColor4()
+            val coreC = SpatialPodStyle.coreColorFor(status).toColor4()
+            val pulse = SpatialPodStyle.pulseScaleFor(status)
+
+            ringMaterial.setBaseColor(ringC)
+            coreMaterial.setBaseColor(coreC)
+            coreMaterial.setEmissiveColor(ringC.adjustBrightness(0.85f))
+
+            val pulseTarget = primaryRingNode ?: overlayRing
+            if (pulseTarget != null) {
+                val existing = pulseTarget.components.get(TransformComponent::class.java)
+                val pos = existing?.position ?: Vector3(0f, 0.006f, 0f)
+                val rot = existing?.eulerAngles ?: EulerAngles(0f, 0f, 0f)
+                pulseTarget.components.set(
+                    TransformComponent(pos, rot, Vector3(pulse, pulse, pulse))
+                )
+            }
+        }
+
+        applyStatus(initialStatus)
+        return AgentPod3DHandle(
+            root = root,
+            usingGlbAsset = true,
+            onStatusChanged = ::applyStatus,
+        )
+    }
+
+    private fun bindMaterial(entity: Entity, material: com.pico.spatial.core.ecs.resource.Material) {
+        val modelComp = entity.components.get(ModelComponent::class.java) ?: return
+        runCatching {
+            val materials = modelComp.materials
+            if (materials.size > 0) {
+                materials[0] = material
+            } else {
+                materials.add(material)
+            }
+        }
+    }
+}
+
+/**
+ * Procedural 3D fallback pod built from PICO Spatial SDK 6.3.4 primitives:
  * - Metallic cylindrical chassis pedestal
  * - Glowing central core orb (PBR base + emissive colored by [AgentStatus])
  * - Floating glowing torus status ring (Unlit colored by [AgentStatus])
@@ -51,7 +193,11 @@ object AgentPod3D {
  */
 class ProceduralAgentPod3DRenderer : AgentPod3DRenderer {
 
-    override fun createPod(initialStatus: AgentStatus, scale: Float): AgentPod3DHandle {
+    override fun createPod(
+        context: Context?,
+        initialStatus: AgentStatus,
+        scale: Float,
+    ): AgentPod3DHandle {
         val root = Entity()
         root.setName("agent_pod_root")
         root.components.set(
@@ -145,8 +291,12 @@ class ProceduralAgentPod3DRenderer : AgentPod3DRenderer {
         }
 
         applyStatus(initialStatus)
-        return AgentPod3DHandle(root = root, onStatusChanged = ::applyStatus)
+        return AgentPod3DHandle(
+            root = root,
+            usingGlbAsset = false,
+            onStatusChanged = ::applyStatus,
+        )
     }
-
-    private fun RgbColor.toColor4(): Color4 = Color4(r, g, b, a)
 }
+
+private fun RgbColor.toColor4(): Color4 = Color4(r, g, b, a)
