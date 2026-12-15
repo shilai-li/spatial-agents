@@ -5,12 +5,12 @@ use std::sync::{Mutex, Once};
 use std::thread;
 use std::time::Duration;
 
-use jni::objects::{JClass, JObject, JString, JValue};
-use jni::sys::{jint, jlong, jstring, JNI_VERSION_1_6};
+use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
+use jni::sys::{jboolean, jint, jlong, jstring, JNI_VERSION_1_6};
 use jni::{JNIEnv, JavaVM};
 use serde::Serialize;
 
-use crate::ssh::{SshAuthConfig, SshSession, StreamEvent, StreamHandle};
+use crate::ssh::{PtyEvent, PtyHandle, SshAuthConfig, SshSession, StreamEvent, StreamHandle};
 
 static INIT_LOGGER: Once = Once::new();
 static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
@@ -259,6 +259,133 @@ pub extern "system" fn Java_com_spatialagents_app_ssh_NativeSshBridge_nativeStop
     if stream_ptr != 0 {
         let handle = unsafe { Box::from_raw(stream_ptr as *mut StreamHandle) };
         handle.stop();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_spatialagents_app_ssh_NativeSshBridge_nativeStartPty(
+    mut env: JNIEnv,
+    _cls: JClass,
+    handle_ptr: jlong,
+    command: JString,
+    cols: jint,
+    rows: jint,
+    callback: JObject,
+) -> jlong {
+    if handle_ptr == 0 || callback.is_null() {
+        return 0;
+    }
+    let Ok(vm) = env.get_java_vm() else {
+        return 0;
+    };
+    let Ok(cb_ref) = env.new_global_ref(callback) else {
+        return 0;
+    };
+
+    let session = unsafe { &*(handle_ptr as *const SshSession) };
+    let cmd = get_string(&mut env, command);
+
+    let Ok((pty_handle, mut rx)) = session.spawn_pty(&cmd, cols.max(20) as u32, rows.max(5) as u32)
+    else {
+        return 0;
+    };
+
+    let _ = thread::Builder::new()
+        .name("spatial-ssh-pty".into())
+        .spawn(move || {
+            let Ok(mut env) = vm.attach_current_thread() else {
+                return;
+            };
+            while let Some(ev) = rx.blocking_recv() {
+                match ev {
+                    PtyEvent::Data(bytes) => {
+                        if let Ok(jbytes) = env.byte_array_from_slice(&bytes) {
+                            let _ = env.call_method(
+                                cb_ref.as_obj(),
+                                "onData",
+                                "([B)V",
+                                &[JValue::Object(&jbytes)],
+                            );
+                            let _ = env.delete_local_ref(jbytes);
+                        }
+                    }
+                    PtyEvent::Closed(err) => {
+                        let jerr = err.and_then(|e| env.new_string(e).ok());
+                        let null_obj = JObject::null();
+                        let arg = match &jerr {
+                            Some(s) => JValue::Object(s),
+                            None => JValue::Object(&null_obj),
+                        };
+                        let _ = env.call_method(
+                            cb_ref.as_obj(),
+                            "onClosed",
+                            "(Ljava/lang/String;)V",
+                            &[arg],
+                        );
+                        if let Some(s) = jerr {
+                            let _ = env.delete_local_ref(s);
+                        }
+                    }
+                }
+                if env.exception_check().unwrap_or(false) {
+                    let _ = env.exception_describe();
+                    let _ = env.exception_clear();
+                }
+            }
+        });
+
+    Box::into_raw(Box::new(pty_handle)) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_spatialagents_app_ssh_NativeSshBridge_nativeWritePty(
+    env: JNIEnv,
+    _cls: JClass,
+    pty_ptr: jlong,
+    data: JByteArray,
+) -> jboolean {
+    if pty_ptr == 0 || data.is_null() {
+        return 0;
+    }
+    let Ok(bytes) = env.convert_byte_array(data) else {
+        return 0;
+    };
+    let handle = unsafe { &*(pty_ptr as *const PtyHandle) };
+    if handle.write(bytes) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_spatialagents_app_ssh_NativeSshBridge_nativeResizePty(
+    _env: JNIEnv,
+    _cls: JClass,
+    pty_ptr: jlong,
+    cols: jint,
+    rows: jint,
+) -> jboolean {
+    if pty_ptr == 0 {
+        return 0;
+    }
+    let handle = unsafe { &*(pty_ptr as *const PtyHandle) };
+    if handle.resize(cols.max(20) as u32, rows.max(5) as u32) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_spatialagents_app_ssh_NativeSshBridge_nativeStopPty(
+    _env: JNIEnv,
+    _cls: JClass,
+    pty_ptr: jlong,
+) {
+    if pty_ptr != 0 {
+        let handle = unsafe { Box::from_raw(pty_ptr as *mut PtyHandle) };
+        handle.close();
     }
 }
 

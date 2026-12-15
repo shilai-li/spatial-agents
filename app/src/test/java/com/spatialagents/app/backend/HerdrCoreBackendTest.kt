@@ -5,7 +5,10 @@ import com.spatialagents.app.ssh.SshClient
 import com.spatialagents.app.ssh.SshClientFactory
 import com.spatialagents.app.ssh.SshExecResult
 import com.spatialagents.app.ssh.SshLineListener
+import com.spatialagents.app.ssh.SshPtyHandle
+import com.spatialagents.app.ssh.SshPtyListener
 import com.spatialagents.app.ssh.SshStreamHandle
+import com.spatialagents.app.terminal.TerminalKey
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,6 +21,8 @@ class HerdrCoreBackendTest {
     ) : SshClient {
         val executedCommands = mutableListOf<String>()
         var streamStartedCommand: String? = null
+        var ptyStartedCommand: String? = null
+        val ptyWritten = mutableListOf<String>()
         var disconnected = false
 
         var lsJson: String = """
@@ -59,6 +64,25 @@ class HerdrCoreBackendTest {
         override fun startStream(command: String, listener: SshLineListener): SshStreamHandle {
             streamStartedCommand = command
             return object : SshStreamHandle {
+                override fun stop() {}
+            }
+        }
+
+        override fun startPty(
+            command: String,
+            cols: Int,
+            rows: Int,
+            listener: SshPtyListener,
+        ): SshPtyHandle {
+            ptyStartedCommand = command
+            listener.onData("hello from pty\r\n".toByteArray())
+            return object : SshPtyHandle {
+                override fun write(data: ByteArray): Boolean {
+                    ptyWritten.add(String(data))
+                    return true
+                }
+
+                override fun resize(cols: Int, rows: Int): Boolean = true
                 override fun stop() {}
             }
         }
@@ -116,6 +140,21 @@ class HerdrCoreBackendTest {
         // Resume -> send continue
         assertTrue(backend.start("t7").isSuccess)
         assertTrue(fakeClient.executedCommands.any { it.contains("send 't7' 'continue' --json") })
+
+        // Live PTY attach + full history read
+        var receivedPty = ""
+        val pty = backend.attachTerminal("t7", onData = { receivedPty += String(it) })
+        assertTrue(pty != null)
+        assertEquals("'/srv/dev/.local/bin/herdr-core' attach --history 500 't7'", fakeClient.ptyStartedCommand)
+        assertTrue(receivedPty.contains("hello from pty"))
+        pty!!.writeText("status\r")
+        pty.sendKey(TerminalKey.CTRL_C)
+        assertEquals(listOf("status\r", "\u0003"), fakeClient.ptyWritten)
+        pty.close()
+
+        val hist = backend.readFullHistory("t7", lines = 500)
+        assertTrue(hist.isSuccess)
+        assertTrue(fakeClient.executedCommands.any { it.contains("read 't7' --lines 500 --json") })
 
         backend.close()
         assertTrue(fakeClient.disconnected)

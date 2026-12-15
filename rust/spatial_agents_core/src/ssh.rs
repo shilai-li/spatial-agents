@@ -41,6 +41,43 @@ pub enum StreamEvent {
     Closed(Option<String>),
 }
 
+/// Events emitted by an interactive SSH PTY session (e.g. `herdr-core attach --history 500 <t>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PtyEvent {
+    Data(Vec<u8>),
+    Closed(Option<String>),
+}
+
+enum PtyControl {
+    Write(Vec<u8>),
+    Resize { cols: u32, rows: u32 },
+    Close,
+}
+
+/// Bidirectional handle for writing keystrokes, resizing, and closing an interactive SSH PTY.
+pub struct PtyHandle {
+    ctrl_tx: mpsc::UnboundedSender<PtyControl>,
+}
+
+impl PtyHandle {
+    pub fn write(&self, data: Vec<u8>) -> bool {
+        self.ctrl_tx.send(PtyControl::Write(data)).is_ok()
+    }
+
+    pub fn resize(&self, cols: u32, rows: u32) -> bool {
+        self.ctrl_tx
+            .send(PtyControl::Resize {
+                cols: cols.clamp(20, 400),
+                rows: rows.clamp(5, 200),
+            })
+            .is_ok()
+    }
+
+    pub fn close(self) {
+        let _ = self.ctrl_tx.send(PtyControl::Close);
+    }
+}
+
 /// Evaluates Trust-On-First-Use (TOFU) host-key pinning.
 ///
 /// Returns `true` when `expected` is `None` or blank (first connection) or matches `actual`.
@@ -236,6 +273,112 @@ impl SshSession {
         ))
     }
 
+    /// Starts an interactive bidirectional SSH PTY session (`xterm-256color`) executing
+    /// `command` (e.g. `herdr-core attach --history 500 t2d`), streaming raw VT100/ANSI bytes
+    /// and accepting stdin writes + window resizes.
+    pub fn spawn_pty(
+        &self,
+        command: &str,
+        cols: u32,
+        rows: u32,
+    ) -> Result<(PtyHandle, mpsc::UnboundedReceiver<PtyEvent>)> {
+        let (event_tx, event_rx) = mpsc::unbounded_channel();
+        let (ctrl_tx, mut ctrl_rx) = mpsc::unbounded_channel();
+        let handle = self.handle.clone();
+        let cmd = command.to_string();
+        let init_cols = cols.clamp(20, 400);
+        let init_rows = rows.clamp(5, 200);
+
+        self.runtime.spawn(async move {
+            let mut channel = match tokio::time::timeout(
+                Duration::from_secs(10),
+                handle.channel_open_session(),
+            )
+            .await
+            {
+                Ok(Ok(ch)) => ch,
+                Ok(Err(e)) => {
+                    let _ = event_tx.send(PtyEvent::Closed(Some(format!(
+                        "failed to open SSH PTY channel: {e}"
+                    ))));
+                    return;
+                }
+                Err(_) => {
+                    let _ = event_tx.send(PtyEvent::Closed(Some(
+                        "timed out opening SSH PTY channel".to_string(),
+                    )));
+                    return;
+                }
+            };
+
+            if let Err(e) = channel
+                .request_pty(false, "xterm-256color", init_cols, init_rows, 0, 0, &[])
+                .await
+            {
+                let _ = event_tx.send(PtyEvent::Closed(Some(format!(
+                    "failed to request SSH PTY: {e}"
+                ))));
+                return;
+            }
+
+            if let Err(e) = channel.exec(true, cmd.as_str()).await {
+                let _ = event_tx.send(PtyEvent::Closed(Some(format!(
+                    "failed to exec PTY command: {e}"
+                ))));
+                return;
+            }
+
+            loop {
+                tokio::select! {
+                    ctrl = ctrl_rx.recv() => {
+                        match ctrl {
+                            Some(PtyControl::Write(bytes)) => {
+                                if !bytes.is_empty() {
+                                    if let Err(e) = channel.data(&bytes[..]).await {
+                                        let _ = event_tx.send(PtyEvent::Closed(Some(format!(
+                                            "SSH PTY write error: {e}"
+                                        ))));
+                                        break;
+                                    }
+                                }
+                            }
+                            Some(PtyControl::Resize { cols, rows }) => {
+                                let _ = channel.window_change(cols, rows, 0, 0).await;
+                            }
+                            Some(PtyControl::Close) | None => {
+                                let _ = channel.eof().await;
+                                let _ = channel.close().await;
+                                let _ = event_tx.send(PtyEvent::Closed(None));
+                                break;
+                            }
+                        }
+                    }
+                    msg = channel.wait() => {
+                        match msg {
+                            Some(ChannelMsg::Data { data }) => {
+                                if event_tx.send(PtyEvent::Data(data.to_vec())).is_err() {
+                                    break;
+                                }
+                            }
+                            Some(ChannelMsg::ExtendedData { data, ext }) if ext == 1 => {
+                                if event_tx.send(PtyEvent::Data(data.to_vec())).is_err() {
+                                    break;
+                                }
+                            }
+                            Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => {
+                                let _ = event_tx.send(PtyEvent::Closed(None));
+                                break;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        });
+
+        Ok((PtyHandle { ctrl_tx }, event_rx))
+    }
+
     /// Gracefully disconnects the underlying SSH session.
     pub fn disconnect(self) {
         let handle = self.handle.clone();
@@ -425,5 +568,21 @@ mod tests {
         let encoded = serde_json::to_string(&out).unwrap();
         let decoded: ExecOutput = serde_json::from_str(&encoded).unwrap();
         assert_eq!(out, decoded);
+    }
+
+    #[test]
+    fn pty_handle_forwards_write_resize_and_close_controls() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let handle = PtyHandle { ctrl_tx: tx };
+        assert!(handle.write(b"ls\n".to_vec()));
+        assert!(handle.resize(120, 40));
+        handle.close();
+
+        assert!(matches!(rx.try_recv(), Ok(PtyControl::Write(b)) if b == b"ls\n"));
+        assert!(matches!(
+            rx.try_recv(),
+            Ok(PtyControl::Resize { cols: 120, rows: 40 })
+        ));
+        assert!(matches!(rx.try_recv(), Ok(PtyControl::Close)));
     }
 }

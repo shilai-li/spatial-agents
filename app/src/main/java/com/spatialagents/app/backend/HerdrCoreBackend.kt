@@ -4,7 +4,10 @@ import com.spatialagents.app.ssh.HostProfile
 import com.spatialagents.app.ssh.SshClient
 import com.spatialagents.app.ssh.SshClientFactory
 import com.spatialagents.app.ssh.SshLineListener
+import com.spatialagents.app.ssh.SshPtyListener
 import com.spatialagents.app.ssh.SshStreamHandle
+import com.spatialagents.app.terminal.TerminalKey
+import org.json.JSONObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -236,6 +239,63 @@ class HerdrCoreBackend(
             scope.launch { refreshLogs(agentId) }
         }
         return flow.asStateFlow()
+    }
+
+    override fun attachTerminal(
+        agentId: String,
+        cols: Int,
+        rows: Int,
+        onData: (ByteArray) -> Unit,
+        onClosed: (String?) -> Unit,
+    ): TerminalAttachment? {
+        val client = sshClient ?: return null
+        val bin = herdrBin ?: return null
+        val cmd = "${HerdrCoreParser.shellQuote(bin)} attach --history 500 ${HerdrCoreParser.shellQuote(agentId)}"
+        val pty = client.startPty(
+            command = cmd,
+            cols = cols,
+            rows = rows,
+            listener = object : SshPtyListener {
+                override fun onData(data: ByteArray) = onData(data)
+                override fun onClosed(error: String?) = onClosed(error)
+            },
+        ) ?: return null
+
+        return object : TerminalAttachment {
+            override fun writeText(text: String): Boolean =
+                pty.write(text.toByteArray(Charsets.UTF_8))
+
+            override fun sendKey(key: TerminalKey): Boolean =
+                pty.write(key.sequence.toByteArray(Charsets.UTF_8))
+
+            override fun resize(cols: Int, rows: Int): Boolean =
+                pty.resize(cols, rows)
+
+            override fun close() {
+                pty.stop()
+            }
+        }
+    }
+
+    override suspend fun readFullHistory(agentId: String, lines: Int): Result<String> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("SSH session is not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path not resolved"))
+
+        val safeLines = lines.coerceIn(50, 2000)
+        val cmd = "${HerdrCoreParser.shellQuote(bin)} read ${HerdrCoreParser.shellQuote(agentId)} --lines $safeLines --json"
+        val res = client.exec(cmd, timeoutMs = 12_000L).getOrElse { return Result.failure(it) }
+        if (res.exitCode != 0) {
+            return Result.failure(IllegalStateException("herdr-core read failed: ${res.stderr}"))
+        }
+        val trimmed = res.stdout.trim()
+        val text = if (trimmed.startsWith("{")) {
+            runCatching { JSONObject(trimmed).optString("text", res.stdout) }.getOrDefault(res.stdout)
+        } else {
+            res.stdout
+        }
+        return Result.success(text)
     }
 
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {

@@ -54,6 +54,7 @@ fun AgentHubScreen(
     val agents by backend.agents.collectAsState()
     val savedProfiles by backend.savedProfiles.collectAsState()
     val activeProfile by backend.activeProfile.collectAsState()
+    val themeMode by UiThemeController.mode.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
     var selectedFilter by remember { mutableStateOf<AgentStatus?>(null) }
@@ -185,10 +186,25 @@ fun AgentHubScreen(
                     }
 
                     Button(
+                        onClick = { UiThemeController.toggle() },
+                        size = ButtonDefaults.Small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SpatialPalette.SecondaryButtonBg,
+                            contentColor = SpatialPalette.TextPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = if (themeMode == UiThemeMode.DAY) "☀ Day" else "☾ Night",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+
+                    Button(
                         onClick = onEnterRoomMode,
                         size = ButtonDefaults.Small,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF7C3AED),
+                            containerColor = SpatialPalette.RoomModeButtonBg,
                             contentColor = Color.White,
                         ),
                     ) {
@@ -521,7 +537,7 @@ private fun AgentHubCard(
                 onClick = onOpenPod,
                 size = ButtonDefaults.Small,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF4F46E5),
+                    containerColor = SpatialPalette.PodButtonBg,
                     contentColor = Color.White,
                 ),
             ) {

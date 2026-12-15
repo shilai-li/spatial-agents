@@ -27,7 +27,14 @@ import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
 import com.spatialagents.app.ui.AgentPodScreen
 import com.spatialagents.app.ui.RoomModeStageScreen
+import com.spatialagents.app.ui.SpatialAgentsTheme
+import com.spatialagents.app.ui.UiThemeController
 import kotlinx.coroutines.launch
+
+data class DetailAnchorRequest(
+    val containerId: String,
+    val tag: String? = null,
+)
 
 object SpatialWindows {
     const val MAIN_HUB_ID = "agent_hub"
@@ -35,6 +42,19 @@ object SpatialWindows {
     const val AGENT_POD_ID = "agent_pod"
     const val ROOM_MODE_STAGE_ID = "room_mode_stage"
     const val EXTRA_AGENT_ID = "agent_id"
+
+    @Volatile
+    private var pendingDetailAnchor: DetailAnchorRequest? = null
+
+    fun setNextDetailAnchor(containerId: String, tag: String? = null) {
+        pendingDetailAnchor = DetailAnchorRequest(containerId, tag)
+    }
+
+    fun consumeDetailAnchor(): DetailAnchorRequest? {
+        val req = pendingDetailAnchor
+        pendingDetailAnchor = null
+        return req
+    }
 }
 
 fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
@@ -45,10 +65,11 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         val navigator = LocalSpatialNavigator.current
         val backend = AgentBackendRegistry.current()
         val coroutineScope = rememberCoroutineScope()
-        PicoTheme {
+        SpatialAgentsTheme {
             AgentHubScreen(
                 backend = backend,
                 onPopOutAgent = { agentId ->
+                    SpatialWindows.setNextDetailAnchor(SpatialWindows.MAIN_HUB_ID)
                     navigator.openWindowContainer(
                         id = SpatialWindows.AGENT_DETAIL_ID,
                         tag = agentId,
@@ -84,10 +105,17 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         enableMaterialBackground = true,
         defaultCaptionBarType = CaptionBarType.Default,
         placement = {
-            val anchor = containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }
+            val req = SpatialWindows.consumeDetailAnchor()
+            val anchor = req?.let { r ->
+                containers.firstOrNull {
+                    it.id == r.containerId && (r.tag == null || it.tag == r.tag)
+                } ?: containers.firstOrNull { it.id == r.containerId }
+            }
+                ?: containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }
                 ?: containers.firstOrNull()
             if (anchor != null) {
-                Placement.right(anchor, 28.dp)
+                val gap = if (anchor.id == SpatialWindows.AGENT_POD_ID) 20.dp else 28.dp
+                Placement.right(anchor, gap)
             } else {
                 Placement.none()
             }
@@ -96,7 +124,7 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         val navigator = LocalSpatialNavigator.current
         val backend = AgentBackendRegistry.current()
         val agentId = bundle?.getString(SpatialWindows.EXTRA_AGENT_ID).orEmpty()
-        PicoTheme {
+        SpatialAgentsTheme {
             AgentDetailScreen(
                 backend = backend,
                 agentId = agentId,
@@ -105,14 +133,15 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         }
     }
 
-    // 3. Shared Space 3D Volumetric WindowContainer: Swappable 3D Agent Status Pod.
+    // 3. Shared Space 3D Volumetric WindowContainer: Swappable 3D Agent Status Pod
+    //    plus attached follow-along gaze-activated Inspector panel.
     WindowContainer(
         id = SpatialWindows.AGENT_POD_ID,
         form = Form.Volumetric,
         defaultSize = WindowContainerSize(
-            width = 0.48f,
-            height = 0.48f,
-            depth = 0.44f,
+            width = 1.85f,
+            height = 0.80f,
+            depth = 0.54f,
             unit = LengthUnit.Meters,
         ),
         resizeType = ContainerResizeType.Automatic,
@@ -133,17 +162,10 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         val navigator = LocalSpatialNavigator.current
         val backend = AgentBackendRegistry.current()
         val agentId = bundle?.getString(SpatialWindows.EXTRA_AGENT_ID).orEmpty()
-        PicoTheme {
+        SpatialAgentsTheme {
             AgentPodScreen(
                 backend = backend,
                 agentId = agentId,
-                onOpenDetail = { id ->
-                    navigator.openWindowContainer(
-                        id = SpatialWindows.AGENT_DETAIL_ID,
-                        tag = id,
-                        bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to id),
-                    )
-                },
                 onClosePod = { navigator.closeWindowContainer() },
             )
         }
@@ -156,7 +178,7 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         val navigator = LocalSpatialNavigator.current
         val backend = AgentBackendRegistry.current()
         val coroutineScope = rememberCoroutineScope()
-        PicoTheme {
+        SpatialAgentsTheme {
             RoomModeStageScreen(
                 backend = backend,
                 anchorStore = anchorStore,
@@ -180,7 +202,8 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
 class SpatialAgentsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Initialize on-device HostProfileStore + default offline DemoAgentBackend.
+        // Initialize on-device theme preference, HostProfileStore, and default offline DemoAgentBackend.
+        UiThemeController.init(this)
         AgentBackendRegistry.init(this)
         launch(::spatialAgentsApp)
     }

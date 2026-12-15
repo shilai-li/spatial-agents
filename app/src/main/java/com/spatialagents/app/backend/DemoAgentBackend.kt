@@ -1,5 +1,6 @@
 package com.spatialagents.app.backend
 
+import com.spatialagents.app.terminal.TerminalKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -73,6 +74,85 @@ class DemoAgentBackend(
 
     override fun observeLogs(agentId: String): StateFlow<List<AgentLogEntry>> {
         return logFlows.computeIfAbsent(agentId) { MutableStateFlow(emptyList()) }.asStateFlow()
+    }
+
+    override fun attachTerminal(
+        agentId: String,
+        cols: Int,
+        rows: Int,
+        onData: (ByteArray) -> Unit,
+        onClosed: (String?) -> Unit,
+    ): TerminalAttachment {
+        val agent = findAgent(agentId)
+        val header = buildString {
+            append("\u001B[1;36m● herdr-core attach ")
+            append(agentId)
+            append("\u001B[0m  \u001B[90m(")
+            append(agent?.workspace ?: "~/Projects/spatial-agents")
+            append(" • ")
+            append(agent?.model ?: "demo")
+            append(")\u001B[0m\r\n")
+            append("\u001B[90m────────────────────────────────────────────────────────────\u001B[0m\r\n")
+        }
+        onData(header.toByteArray(Charsets.UTF_8))
+
+        val logFlow = logFlows.computeIfAbsent(agentId) { MutableStateFlow(emptyList()) }
+        var lastSentId = 0L
+        val collector = scope.launch {
+            logFlow.collect { entries ->
+                val fresh = entries.filter { it.id > lastSentId }
+                if (fresh.isNotEmpty()) {
+                    lastSentId = fresh.last().id
+                    val chunk = buildString {
+                        for (e in fresh) {
+                            val colorCode = when (e.level) {
+                                LogLevel.USER -> "1;35"
+                                LogLevel.TOOL -> "36"
+                                LogLevel.STDOUT -> "32"
+                                LogLevel.WARN -> "1;33"
+                                LogLevel.ERROR -> "1;31"
+                                LogLevel.INFO -> "0"
+                            }
+                            append("\u001B[")
+                            append(colorCode)
+                            append("m")
+                            append(e.message)
+                            append("\u001B[0m\r\n")
+                        }
+                    }
+                    onData(chunk.toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
+
+        return object : TerminalAttachment {
+            override fun writeText(text: String): Boolean {
+                val clean = text.trimEnd('\r', '\n')
+                if (clean.isNotEmpty()) {
+                    scope.launch { sendPrompt(agentId, clean) }
+                }
+                return true
+            }
+
+            override fun sendKey(key: TerminalKey): Boolean {
+                scope.launch {
+                    when (key) {
+                        TerminalKey.YES -> approve(agentId)
+                        TerminalKey.NO -> reject(agentId)
+                        TerminalKey.CTRL_C -> stop(agentId)
+                        else -> appendLog(agentId, LogLevel.TOOL, "[key: ${key.label}]")
+                    }
+                }
+                return true
+            }
+
+            override fun resize(cols: Int, rows: Int): Boolean = true
+
+            override fun close() {
+                collector.cancel()
+                onClosed(null)
+            }
+        }
     }
 
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {

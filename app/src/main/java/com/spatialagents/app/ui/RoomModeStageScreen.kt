@@ -446,6 +446,17 @@ private fun RoomModeHudPanel(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val themeMode by UiThemeController.mode.collectAsState()
+                Button(
+                    onClick = { UiThemeController.toggle() },
+                    size = ButtonDefaults.Small,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SpatialPalette.SecondaryButtonBg,
+                        contentColor = SpatialPalette.TextPrimary,
+                    ),
+                ) {
+                    Text(if (themeMode == UiThemeMode.DAY) "☀ Day" else "☾ Night", fontSize = 12.sp)
+                }
                 Button(
                     onClick = onToggleAudioMute,
                     size = ButtonDefaults.Small,

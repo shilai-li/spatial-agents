@@ -92,10 +92,12 @@ fun HostProfileDialog(
         usePrivateKey = p.privateKeyPem.isNotBlank() || p.password.isBlank()
     }
 
+    val fieldColors = SpatialPalette.textFieldColors()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xB305080F))
+            .background(SpatialPalette.ScrimBg)
             .padding(28.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -193,6 +195,7 @@ fun HostProfileDialog(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Profile Name (optional)", color = SpatialPalette.TextMuted) },
                     singleLine = true,
+                    colors = fieldColors,
                 )
                 TextField(
                     value = username,
@@ -200,6 +203,7 @@ fun HostProfileDialog(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("SSH Username", color = SpatialPalette.TextMuted) },
                     singleLine = true,
+                    colors = fieldColors,
                 )
             }
 
@@ -213,6 +217,7 @@ fun HostProfileDialog(
                     modifier = Modifier.weight(3f),
                     placeholder = { Text("Host IP or Tailscale hostname", color = SpatialPalette.TextMuted) },
                     singleLine = true,
+                    colors = fieldColors,
                 )
                 TextField(
                     value = portText,
@@ -220,6 +225,7 @@ fun HostProfileDialog(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Port", color = SpatialPalette.TextMuted) },
                     singleLine = true,
+                    colors = fieldColors,
                 )
             }
 
@@ -238,7 +244,7 @@ fun HostProfileDialog(
                     size = ButtonDefaults.Small,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (usePrivateKey) SpatialPalette.PrimaryButtonBg else SpatialPalette.SecondaryButtonBg,
-                        contentColor = Color.White,
+                        contentColor = if (usePrivateKey) Color.White else SpatialPalette.TextPrimary,
                     ),
                 ) {
                     Text("Private Key (PEM)", fontSize = 12.sp)
@@ -248,7 +254,7 @@ fun HostProfileDialog(
                     size = ButtonDefaults.Small,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (!usePrivateKey) SpatialPalette.PrimaryButtonBg else SpatialPalette.SecondaryButtonBg,
-                        contentColor = Color.White,
+                        contentColor = if (!usePrivateKey) Color.White else SpatialPalette.TextPrimary,
                     ),
                 ) {
                     Text("Password", fontSize = 12.sp)
@@ -267,6 +273,7 @@ fun HostProfileDialog(
                         )
                     },
                     singleLine = false,
+                    colors = fieldColors,
                 )
                 TextField(
                     value = passphrase,
@@ -275,6 +282,7 @@ fun HostProfileDialog(
                     placeholder = { Text("Key Passphrase (optional)", color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
+                    colors = fieldColors,
                 )
             } else {
                 TextField(
@@ -284,6 +292,7 @@ fun HostProfileDialog(
                     placeholder = { Text("SSH Password", color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
+                    colors = fieldColors,
                 )
             }
 

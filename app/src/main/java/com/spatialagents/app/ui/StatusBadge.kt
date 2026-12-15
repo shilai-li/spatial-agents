@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.spatialagents.app.backend.AgentStatus
 
@@ -43,7 +43,7 @@ fun StatusBadge(
         Text(
             text = status.label.uppercase(),
             color = accent,
-            fontSize = 12.sp,
+            style = PicoTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
         )
     }

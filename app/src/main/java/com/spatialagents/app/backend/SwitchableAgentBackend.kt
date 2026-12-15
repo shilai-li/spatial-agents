@@ -130,6 +130,18 @@ class SwitchableAgentBackend(
         return flow.asStateFlow()
     }
 
+    override fun attachTerminal(
+        agentId: String,
+        cols: Int,
+        rows: Int,
+        onData: (ByteArray) -> Unit,
+        onClosed: (String?) -> Unit,
+    ): TerminalAttachment? =
+        activeBackend.attachTerminal(agentId, cols, rows, onData, onClosed)
+
+    override suspend fun readFullHistory(agentId: String, lines: Int): Result<String> =
+        activeBackend.readFullHistory(agentId, lines)
+
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> =
         activeBackend.sendPrompt(agentId, prompt)
 

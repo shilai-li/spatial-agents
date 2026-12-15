@@ -1,18 +1,50 @@
 package com.spatialagents.app.backend
 
+import com.spatialagents.app.terminal.TerminalKey
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Interactive attached terminal handle (live SSH PTY via `herdr-core attach` or simulated
+ * ANSI terminal in Demo Mode).
+ */
+interface TerminalAttachment {
+    fun writeText(text: String): Boolean
+    fun sendKey(key: TerminalKey): Boolean
+    fun resize(cols: Int, rows: Int): Boolean
+    fun close()
+}
 
 /**
  * Transport-agnostic control plane for monitoring and steering AI coding agents.
  *
  * Implementations include [DemoAgentBackend] (offline simulated swarm bundled in the APK)
- * and future SSH-backed transports (`HerdrCoreBackend`, `HerdrTuiBackend`).
+ * and SSH-backed transports ([HerdrCoreBackend]).
  */
 interface AgentBackend {
     val connectionState: StateFlow<BackendConnectionState>
     val agents: StateFlow<List<AgentSession>>
 
     fun observeLogs(agentId: String): StateFlow<List<AgentLogEntry>>
+
+    /**
+     * Attaches a live bidirectional VT100/ANSI terminal stream for [agentId].
+     */
+    fun attachTerminal(
+        agentId: String,
+        cols: Int = 96,
+        rows: Int = 32,
+        onData: (ByteArray) -> Unit,
+        onClosed: (String?) -> Unit = {},
+    ): TerminalAttachment? = null
+
+    /**
+     * Reads full stitched terminal history (`herdr-core read <id> --lines <lines> --json`)
+     * so full-screen TUI agents also expose complete prior messages.
+     */
+    suspend fun readFullHistory(agentId: String, lines: Int = 500): Result<String> =
+        Result.success(
+            observeLogs(agentId).value.joinToString("\n") { it.message }
+        )
 
     suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit>
     suspend fun approve(agentId: String): Result<Unit>

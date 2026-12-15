@@ -2,6 +2,9 @@ package com.spatialagents.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,32 +34,43 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
+import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
+import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.spatial.AgentPod3D
 import com.spatialagents.app.spatial.AgentPod3DHandle
+import com.spatialagents.app.spatial.PodInspectorGazeState
 import com.spatialagents.app.spatial.SpatialAlertTracker
 import com.spatialagents.app.spatial.SpatialAudioAlerts
+import kotlinx.coroutines.delay
 
 private const val POD_NAMEPLATE_ATTACHMENT_ID = "agent_pod_nameplate"
+private const val POD_INSPECTOR_ATTACHMENT_ID = "agent_pod_inspector"
+private const val GAZE_TICK_MS = 100L
 
 /**
  * Shared Space 3D Volumetric WindowContainer (`agent_pod`) showing the Blender `.glb` 3D
- * [AgentPod3D] with live status-colored glow, directional 3D Spatial Audio alerts, and a
- * compact floating nameplate.
+ * Cute Dot [AgentPod3D] with live status-colored glow, directional 3D Spatial Audio alerts,
+ * and two attached child panels that move together with the bot:
+ *
+ * 1. Compact floating nameplate above the bot (`agent_pod_nameplate`)
+ * 2. Follow-along Inspector window beside the bot (`agent_pod_inspector`):
+ *    - Opens automatically when eye-tracking focuses on the **Inspect** trigger (or on tap/pinch)
+ *    - Moves with the 3D bot wherever you drag/place it in Shared Space
+ *    - Auto-hides when you look away for a few seconds (paused while watching, typing, or pinned)
  */
 @Composable
 fun AgentPodScreen(
     backend: AgentBackend,
     agentId: String,
-    onOpenDetail: (String) -> Unit,
     onClosePod: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -65,13 +82,57 @@ fun AgentPodScreen(
     val status = agent?.status ?: AgentStatus.IDLE
 
     var podHandle by remember { mutableStateOf<AgentPod3DHandle?>(null) }
+    var inspectorEntity by remember { mutableStateOf<Entity?>(null) }
     var audioMuted by remember { mutableStateOf(false) }
+
+    // Eye-tracking / pointer hover signals for gaze-to-open and auto-hide
+    val inspectInteraction = remember { MutableInteractionSource() }
+    val inspectHoveredByInteraction by inspectInteraction.collectIsHoveredAsState()
+    var inspectHoveredByPointer by remember { mutableStateOf(false) }
+    var nameplateHovered by remember { mutableStateOf(false) }
+    var inspectorHovered by remember { mutableStateOf(false) }
+    var promptFocused by remember { mutableStateOf(false) }
+
+    var gazeState by remember { mutableStateOf(PodInspectorGazeState()) }
+
     val alertTracker = remember(resolvedId) {
         SpatialAlertTracker(alertOnInitialState = true)
     }
 
     LaunchedEffect(audioMuted) {
         alertTracker.muted = audioMuted
+    }
+
+    // Feed live eye-tracking / pointer hover signals into the gaze state machine
+    LaunchedEffect(
+        inspectHoveredByInteraction,
+        inspectHoveredByPointer,
+        nameplateHovered,
+        inspectorHovered,
+        promptFocused,
+    ) {
+        gazeState = gazeState.withGazeSignals(
+            gazingInspect = inspectHoveredByInteraction || inspectHoveredByPointer,
+            gazingNameplate = nameplateHovered,
+            gazingInspector = inspectorHovered,
+            promptFocused = promptFocused,
+        )
+    }
+
+    // Periodic timer driving gaze-to-open dwell (450ms) and auto-hide countdown (6s)
+    LaunchedEffect(gazeState.isOpen, gazeState.isGazingInspect, gazeState.isWatching, gazeState.isPinnedOpen) {
+        val needsTick = (!gazeState.isOpen && gazeState.isGazingInspect) ||
+            (gazeState.isOpen && !gazeState.isWatching && !gazeState.isPinnedOpen)
+        if (!needsTick) return@LaunchedEffect
+        while (true) {
+            delay(GAZE_TICK_MS)
+            gazeState = gazeState.tick(GAZE_TICK_MS)
+        }
+    }
+
+    // Toggle the attached 3D Inspector entity visibility cleanly (so hidden panel doesn't block rays)
+    LaunchedEffect(inspectorEntity, gazeState.isOpen) {
+        inspectorEntity?.enabled = gazeState.isOpen
     }
 
     // Play a directional 3D spatial alert from the pod when it enters NEEDS_APPROVAL or ERROR.
@@ -88,21 +149,31 @@ fun AgentPodScreen(
             modifier = Modifier.fillMaxSize(),
             update = { _, _ ->
                 podHandle?.updateStatus(status)
+                inspectorEntity?.enabled = gazeState.isOpen
             },
             attachments = {
+                // 1. Floating Nameplate directly above the Cute Dot (1:1 system typography scale)
                 AttachmentPanel(
                     id = POD_NAMEPLATE_ATTACHMENT_ID,
-                    size = IntSize(760, 240),
+                    size = IntSize(840, 260),
                     alignment = AttachmentPanelComponent.Alignment.CENTER,
                 ) {
                     val accent = SpatialPalette.colorFor(status)
+                    val nameplateInteraction = remember { MutableInteractionSource() }
+                    val isNameplateHovered by nameplateInteraction.collectIsHoveredAsState()
+                    LaunchedEffect(isNameplateHovered) {
+                        nameplateHovered = isNameplateHovered
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(20.dp))
                             .background(SpatialPalette.PanelBg)
                             .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .hoverable(nameplateInteraction)
+                            .trackPointerHover { nameplateHovered = it }
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
@@ -113,7 +184,7 @@ fun AgentPodScreen(
                             Text(
                                 text = agent?.name ?: agentId.ifBlank { "Agent Pod" },
                                 color = SpatialPalette.TextPrimary,
-                                fontSize = 18.sp,
+                                style = PicoTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -125,7 +196,7 @@ fun AgentPodScreen(
                         Text(
                             text = agent?.currentTask ?: "Waiting for status…",
                             color = SpatialPalette.TextSecondary,
-                            fontSize = 13.sp,
+                            style = PicoTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -135,15 +206,32 @@ fun AgentPodScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val inspectLabel = when {
+                                gazeState.isOpen -> "Hide Inspector"
+                                gazeState.isGazingInspect -> "Opening…"
+                                else -> "Inspect"
+                            }
                             Button(
-                                onClick = { agent?.let { onOpenDetail(it.id) } },
+                                onClick = {
+                                    gazeState = if (gazeState.isOpen) {
+                                        gazeState.closeManually()
+                                    } else {
+                                        gazeState.openManually()
+                                    }
+                                },
+                                modifier = Modifier.trackPointerHover { inspectHoveredByPointer = it },
+                                interactionSource = inspectInteraction,
                                 size = ButtonDefaults.Small,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = SpatialPalette.PrimaryButtonBg,
+                                    containerColor = if (gazeState.isOpen || gazeState.isGazingInspect) {
+                                        SpatialPalette.Accent
+                                    } else {
+                                        SpatialPalette.PrimaryButtonBg
+                                    },
                                     contentColor = Color.White,
                                 ),
                             ) {
-                                Text("Inspect", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(inspectLabel, fontWeight = FontWeight.SemiBold)
                             }
                             Button(
                                 onClick = { audioMuted = !audioMuted },
@@ -153,7 +241,7 @@ fun AgentPodScreen(
                                     contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
                                 ),
                             ) {
-                                Text(if (audioMuted) "Muted" else "Audio On", fontSize = 12.sp)
+                                Text(if (audioMuted) "Muted" else "Audio On")
                             }
                             Button(
                                 onClick = onClosePod,
@@ -163,10 +251,49 @@ fun AgentPodScreen(
                                     contentColor = SpatialPalette.TextSecondary,
                                 ),
                             ) {
-                                Text("Close", fontSize = 12.sp)
+                                Text("Close")
                             }
                         }
                     }
+                }
+
+                // 2. Follow-along Inspector Window attached to the Cute Dot's right side
+                AttachmentPanel(
+                    id = POD_INSPECTOR_ATTACHMENT_ID,
+                    size = IntSize(1280, 960),
+                    alignment = AttachmentPanelComponent.Alignment.CENTER,
+                ) {
+                    val inspectorInteraction = remember { MutableInteractionSource() }
+                    val isInspectorHovered by inspectorInteraction.collectIsHoveredAsState()
+                    LaunchedEffect(isInspectorHovered) {
+                        inspectorHovered = isInspectorHovered
+                    }
+
+                    val hintText = when {
+                        gazeState.isPinnedOpen -> "Pinned open"
+                        gazeState.remainingAutoHideSeconds != null -> "Auto-hide ${gazeState.remainingAutoHideSeconds}s"
+                        gazeState.isWatching -> "Gaze active"
+                        else -> null
+                    }
+
+                    AgentDetailScreen(
+                        backend = backend,
+                        agentId = resolvedId,
+                        onCloseWindow = { gazeState = gazeState.closeManually() },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(22.dp))
+                            .border(
+                                1.5.dp,
+                                SpatialPalette.CardBorder,
+                                RoundedCornerShape(22.dp),
+                            )
+                            .hoverable(inspectorInteraction)
+                            .trackPointerHover { inspectorHovered = it },
+                        headerStatusHint = hintText,
+                        isPinnedOpen = gazeState.isPinnedOpen,
+                        onTogglePinOpen = { gazeState = gazeState.togglePinned() },
+                        onPromptFocusChanged = { promptFocused = it },
+                    )
                 }
             },
         ) { content, attachments ->
@@ -179,16 +306,45 @@ fun AgentPodScreen(
             content.addEntity(handle.root)
             podHandle = handle
 
+            // Attach floating nameplate directly above the Cute Dot at native 1:1 system scale
             attachments.entity(POD_NAMEPLATE_ATTACHMENT_ID)?.let { panelEntity ->
                 panelEntity.components.set(
                     TransformComponent(
-                        Vector3(0f, 0.172f, 0f),
+                        Vector3(0f, 0.195f, 0f),
                         EulerAngles(0f, 0f, 0f),
-                        Vector3(0.85f, 0.85f, 0.85f),
+                        Vector3(1.0f, 1.0f, 1.0f),
                     )
                 )
                 handle.root.addChild(panelEntity)
             }
+
+            // Attach Inspector window as a child of the Cute Dot so it follows the bot everywhere!
+            attachments.entity(POD_INSPECTOR_ATTACHMENT_ID)?.let { panelEntity ->
+                panelEntity.components.set(
+                    TransformComponent(
+                        Vector3(0.56f, 0.02f, 0.02f),
+                        EulerAngles(0f, -8f, 0f),
+                        Vector3(1.18f, 1.18f, 1.18f),
+                    )
+                )
+                panelEntity.enabled = gazeState.isOpen
+                handle.root.addChild(panelEntity)
+                inspectorEntity = panelEntity
+            }
         }
     }
 }
+
+private fun Modifier.trackPointerHover(onHoverChanged: (Boolean) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                when (event.type) {
+                    PointerEventType.Enter, PointerEventType.Move -> onHoverChanged(true)
+                    PointerEventType.Exit -> onHoverChanged(false)
+                    else -> Unit
+                }
+            }
+        }
+    }
