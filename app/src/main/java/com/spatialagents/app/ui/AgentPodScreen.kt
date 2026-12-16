@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -99,6 +100,15 @@ fun AgentPodScreen(
     var loadedAssetPath by remember { mutableStateOf<String?>(null) }
     var inspectorEntity by remember { mutableStateOf<Entity?>(null) }
     var audioMuted by remember { mutableStateOf(false) }
+    var lifeClockSec by remember { mutableFloatStateOf(0f) }
+
+    // Bring the popped-out 3D Volumetric bot to life (~30 FPS eye saccades, blinking & breathing)
+    LaunchedEffect(resolvedId) {
+        while (true) {
+            delay(33L)
+            lifeClockSec += 0.033f
+        }
+    }
 
     // Eye-tracking / pointer hover signals for gaze-to-open and auto-hide
     val inspectInteraction = remember { MutableInteractionSource() }
@@ -160,6 +170,7 @@ fun AgentPodScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        val currentLifeSec = lifeClockSec
         SpatialView(
             modifier = Modifier.fillMaxSize(),
             update = { _, _ ->
@@ -180,6 +191,11 @@ fun AgentPodScreen(
                     loadedAssetPath = desiredAssetPath
                 }
                 podHandle?.updateStatus(status)
+                podHandle?.animateLife(
+                    timeSec = currentLifeSec,
+                    status = status,
+                    phaseOffset = (resolvedId.hashCode() and 0xFF) * 0.05f,
+                )
                 inspectorEntity?.enabled = gazeState.isOpen
             },
             attachments = {

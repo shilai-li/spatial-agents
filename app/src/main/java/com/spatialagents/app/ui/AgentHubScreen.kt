@@ -57,7 +57,11 @@ import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.ProjectWorkspaceGroup
 import com.spatialagents.app.backend.SwitchableAgentBackend
 import com.spatialagents.app.backend.TeamOrbitHelper
+import com.spatialagents.app.spatial.AbstractSculptureCatalog
 import com.spatialagents.app.spatial.BotStyleController
+import com.spatialagents.app.spatial.CoreSculptureController
+import com.spatialagents.app.spatial.CoreSculptureOption
+import com.spatialagents.app.spatial.SwarmOrbitStateController
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -71,6 +75,7 @@ fun AgentHubScreen(
     backend: SwitchableAgentBackend,
     onPopOutAgent: (String) -> Unit,
     onOpenPod: (String) -> Unit = {},
+    onOpenDeskOrbit: () -> Unit = {},
     onEnterRoomMode: () -> Unit = {},
 ) {
     val connectionState by backend.connectionState.collectAsState()
@@ -78,6 +83,10 @@ fun AgentHubScreen(
     val savedProfiles by backend.savedProfiles.collectAsState()
     val activeProfile by backend.activeProfile.collectAsState()
     val selectedBotStyle by BotStyleController.style.collectAsState()
+    val selectedCoreStyle by CoreSculptureController.coreStyle.collectAsState()
+    val showThoughtShards by CoreSculptureController.showThoughtShards.collectAsState()
+    val showRoleHalos by CoreSculptureController.showRoleHalos.collectAsState()
+    val showRippleBase by CoreSculptureController.showRippleBase.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
     var showHostDialog by remember { mutableStateOf(false) }
@@ -98,6 +107,17 @@ fun AgentHubScreen(
     var draggedRole by remember { mutableStateOf<AgentRolePreset?>(null) }
     var dragRootOffset by remember { mutableStateOf(Offset.Zero) }
     val isDragHovering = draggedRole != null && orbitStageBounds.contains(dragRootOffset)
+
+    // Drag-to-Desk state: grabbing and pulling the 3D Orbit stage outward pops it out into a
+    // freestanding horizontal Volumetric Desk Sculpture you can rest right on your physical desk!
+    var isDraggingOrbitOut by remember { mutableStateOf(false) }
+    var orbitDragStartRoot by remember { mutableStateOf(Offset.Zero) }
+    var orbitDragCurrentRoot by remember { mutableStateOf(Offset.Zero) }
+    val orbitDetachReady = isDraggingOrbitOut && SwarmOrbitStateController.shouldDetachOrbitToDesk(
+        dragDeltaX = orbitDragCurrentRoot.x - orbitDragStartRoot.x,
+        dragDeltaY = orbitDragCurrentRoot.y - orbitDragStartRoot.y,
+        outsideStageBounds = !orbitStageBounds.contains(orbitDragCurrentRoot),
+    )
 
     val isDemoMode = connectionState.mode == BackendMode.DEMO
     val agentsById = remember(agents) { agents.associateBy { it.id } }
@@ -149,6 +169,17 @@ fun AgentHubScreen(
             val bound = slot?.boundAgentId?.let { agentsById[it] }
             bound?.status == AgentStatus.RUNNING
         }
+    }
+
+    // Keep the freestanding Desk Orbit Volumetric sculpture & Room Mode synchronized live
+    LaunchedEffect(activeWorkspacePath, activeWorkspace?.name, currentSlots, focusedSlotIndex, isTeamRunning) {
+        SwarmOrbitStateController.publish(
+            workspacePath = activeWorkspacePath,
+            workspaceName = activeWorkspace?.name ?: "spatial-agents",
+            slots = currentSlots,
+            focusedSlotIndex = focusedSlotIndex,
+            isTeamRunning = isTeamRunning,
+        )
     }
 
     fun setCurrentSlots(next: List<OrbitSlotAssignment?>) {
@@ -375,7 +406,7 @@ fun AgentHubScreen(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Subtle stage caption
+                    // Subtle stage caption + live non-occluding Core Sculpture cycle button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -397,14 +428,80 @@ fun AgentHubScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
+                        } else {
+                            val activeCore = AbstractSculptureCatalog.resolveConcreteSculpture(
+                                selected = selectedCoreStyle,
+                                workspacePath = activeWorkspacePath,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                CrystalEyeButton(
+                                    label = "✦ ${activeCore.shortLabel}",
+                                    contentColor = SpatialPalette.Accent,
+                                    fontSize = 11.sp,
+                                    height = 28.dp,
+                                    horizontalPadding = 9.dp,
+                                    onClick = {
+                                        val concrete = CoreSculptureOption.CONCRETE_SCULPTURES
+                                        val nextIdx = (concrete.indexOf(activeCore) + 1) % concrete.size
+                                        val nextCore = concrete[nextIdx]
+                                        CoreSculptureController.selectCore(nextCore)
+                                        statusBanner = "Core sculpture: ${nextCore.displayName}"
+                                    },
+                                    hoverKey = "cycle_core_sculpture",
+                                )
+                                CrystalBarDivider()
+                                CrystalEyeButton(
+                                    label = "✦ Place on Desk",
+                                    contentColor = SpatialPalette.TextPrimary,
+                                    fontSize = 11.sp,
+                                    height = 28.dp,
+                                    horizontalPadding = 9.dp,
+                                    onClick = {
+                                        onOpenDeskOrbit()
+                                        statusBanner = "Detached 3D Orbit! Grab its bottom bar to rest it right on your desk surface."
+                                    },
+                                    hoverKey = "place_orbit_on_desk",
+                                )
+                            }
                         }
                     }
 
-                    // Live Embedded 3D Bot Orbital Stage
+                    // Live Embedded 3D Bot Orbital Stage (grab & pull outward to detach onto your desk!)
+                    var stageBoxOrigin by remember { mutableStateOf(Offset.Zero) }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .onGloballyPositioned { stageBoxOrigin = it.positionInRoot() }
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { local ->
+                                        isDraggingOrbitOut = true
+                                        orbitDragStartRoot = stageBoxOrigin + local
+                                        orbitDragCurrentRoot = stageBoxOrigin + local
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        orbitDragCurrentRoot += dragAmount
+                                    },
+                                    onDragEnd = {
+                                        val shouldDetach = SwarmOrbitStateController.shouldDetachOrbitToDesk(
+                                            dragDeltaX = orbitDragCurrentRoot.x - orbitDragStartRoot.x,
+                                            dragDeltaY = orbitDragCurrentRoot.y - orbitDragStartRoot.y,
+                                            outsideStageBounds = !orbitStageBounds.contains(orbitDragCurrentRoot),
+                                        )
+                                        isDraggingOrbitOut = false
+                                        if (shouldDetach) {
+                                            onOpenDeskOrbit()
+                                            statusBanner = "Detached 3D Orbit! Grab its bottom bar to set it on your desk surface."
+                                        }
+                                    },
+                                    onDragCancel = { isDraggingOrbitOut = false },
+                                )
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         SwarmOrbit3DView(
@@ -413,6 +510,7 @@ fun AgentHubScreen(
                             focusedSlotIndex = focusedSlotIndex,
                             isTeamRunning = isTeamRunning,
                             isDragHovering = isDragHovering,
+                            workspacePath = activeWorkspacePath,
                             isOccluded = showHostDialog || showBotStyleDialog,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -820,6 +918,45 @@ fun AgentHubScreen(
             }
         }
 
+        // Floating Cloud Crystal Drag Ghost Pill (dragging the 3D Orbit outward onto the Desk!)
+        if (isDraggingOrbitOut) {
+            Row(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (orbitDragCurrentRoot.x - 135f).roundToInt(),
+                            y = (orbitDragCurrentRoot.y - 26f).roundToInt(),
+                        )
+                    }
+                    .crystalSurface(
+                        cornerRadius = 999.dp,
+                        fill = SpatialPalette.HoverCapsuleBg,
+                        borderColor = if (orbitDetachReady) SpatialPalette.Accent else SpatialPalette.CardBorder,
+                        borderWidth = if (orbitDetachReady) 1.5.dp else 1.dp,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(if (orbitDetachReady) SpatialPalette.Accent else SpatialPalette.TextMuted)
+                )
+                Text(
+                    text = if (orbitDetachReady) {
+                        "✦ Release to place 3D Orbit on Desk"
+                    } else {
+                        "Pull outward to detach 3D Orbit…"
+                    },
+                    color = if (orbitDetachReady) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
         // Floating Cloud Crystal Bottom Control Bar anchored strictly BELOW the window edge
         HubControlAugment(
             isDemoMode = isDemoMode,
@@ -845,10 +982,21 @@ fun AgentHubScreen(
         if (showBotStyleDialog) {
             BotStylePickerDialog(
                 selectedStyle = selectedBotStyle,
+                selectedCoreSculpture = selectedCoreStyle,
+                showThoughtShards = showThoughtShards,
+                showRoleHalos = showRoleHalos,
+                showRippleBase = showRippleBase,
                 onSelect = { style ->
                     BotStyleController.select(style)
                     statusBanner = "Switched 3D bot style to ${style.displayName}."
                 },
+                onSelectCoreSculpture = { core ->
+                    CoreSculptureController.selectCore(core)
+                    statusBanner = "Workspace core sculpture: ${core.displayName}."
+                },
+                onToggleThoughtShards = { CoreSculptureController.toggleThoughtShards() },
+                onToggleRoleHalos = { CoreSculptureController.toggleRoleHalos() },
+                onToggleRippleBase = { CoreSculptureController.toggleRippleBase() },
                 onDismiss = { showBotStyleDialog = false },
             )
         }

@@ -28,15 +28,25 @@ import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.spatialagents.app.spatial.BotStyleOption
+import com.spatialagents.app.spatial.CoreSculptureOption
 
 /**
- * Cloud Crystal Day modal picker with eye-focus-only capsule rows letting users switch live
- * between Swarm Blobs (Mix), Cute Dot, and all 10 individual squishy 3D bot models.
+ * Cloud Crystal Day modal studio with eye-focus-only capsule rows letting users switch live
+ * between Swarm Blobs (Mix), Cute Dot, all 10 individual squishy 3D bot models,
+ * the abstract Workspace Core sculpture, and ambient abstract 3D layers.
  */
 @Composable
 fun BotStylePickerDialog(
     selectedStyle: BotStyleOption,
+    selectedCoreSculpture: CoreSculptureOption = CoreSculptureOption.AUTO_WORKSPACE,
+    showThoughtShards: Boolean = true,
+    showRoleHalos: Boolean = true,
+    showRippleBase: Boolean = true,
     onSelect: (BotStyleOption) -> Unit,
+    onSelectCoreSculpture: (CoreSculptureOption) -> Unit = {},
+    onToggleThoughtShards: () -> Unit = {},
+    onToggleRoleHalos: () -> Unit = {},
+    onToggleRippleBase: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val featured = listOf(BotStyleOption.SWARM_BLOBS, BotStyleOption.CUTE_DOT)
@@ -69,7 +79,7 @@ fun BotStylePickerDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "3D Bot Style Studio",
+                        text = "3D Bot & Sculpture Studio",
                         color = SpatialPalette.TextPrimary,
                         style = PicoTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
@@ -104,6 +114,64 @@ fun BotStylePickerDialog(
                     )
                 }
             }
+
+            // Abstract Workspace Core Sculpture & Ambient Layers (eye-focus-only capsules)
+            Text(
+                text = "ABSTRACT WORKSPACE CORE & LAYERS",
+                color = SpatialPalette.TextMuted,
+                style = PicoTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (coreOpt in CoreSculptureOption.entries) {
+                    CrystalEyeButton(
+                        label = coreOpt.shortLabel,
+                        active = coreOpt == selectedCoreSculpture,
+                        fontSize = 11.sp,
+                        height = 30.dp,
+                        horizontalPadding = 10.dp,
+                        onClick = { onSelectCoreSculpture(coreOpt) },
+                        hoverKey = "core_opt_${coreOpt.id}",
+                    )
+                }
+                CrystalBarDivider()
+                CrystalEyeButton(
+                    label = "✦ Shards",
+                    active = showThoughtShards,
+                    contentColor = if (showThoughtShards) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    fontSize = 11.sp,
+                    height = 30.dp,
+                    horizontalPadding = 9.dp,
+                    onClick = onToggleThoughtShards,
+                    hoverKey = "layer_shards",
+                )
+                CrystalEyeButton(
+                    label = "✦ Halos",
+                    active = showRoleHalos,
+                    contentColor = if (showRoleHalos) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    fontSize = 11.sp,
+                    height = 30.dp,
+                    horizontalPadding = 9.dp,
+                    onClick = onToggleRoleHalos,
+                    hoverKey = "layer_halos",
+                )
+                CrystalEyeButton(
+                    label = "✦ Base",
+                    active = showRippleBase,
+                    contentColor = if (showRippleBase) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    fontSize = 11.sp,
+                    height = 30.dp,
+                    horizontalPadding = 9.dp,
+                    onClick = onToggleRippleBase,
+                    hoverKey = "layer_base",
+                )
+            }
+
+            HorizontalDivider(color = SpatialPalette.DividerColor)
 
             Text(
                 text = "10 SQUISHY 3D BOT STYLES",

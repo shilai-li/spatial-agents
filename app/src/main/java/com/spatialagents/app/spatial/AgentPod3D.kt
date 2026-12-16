@@ -8,27 +8,44 @@ import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.ecs.ModelFormat
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.resource.Material
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
 import com.spatialagents.app.backend.AgentStatus
+import kotlin.math.abs
 
 /**
- * Live handle to a 3D Agent Pod entity hierarchy so status color/glow updates can be applied
- * reactively without recreating meshes.
+ * Live handle to a 3D Agent Pod entity hierarchy so status color/glow updates and
+ * organic life animations (moving eyes, blinking, squishy breathing, playful head tilt)
+ * can be applied reactively without recreating meshes.
  */
 class AgentPod3DHandle(
     val root: Entity,
     val usingGlbAsset: Boolean = false,
     private val onStatusChanged: (AgentStatus) -> Unit,
+    private val onAnimateLife: (timeSec: Float, status: AgentStatus, phaseOffset: Float) -> Unit = { _, _, _ -> },
 ) {
     fun updateStatus(status: AgentStatus) {
         onStatusChanged(status)
     }
+
+    fun animateLife(timeSec: Float, status: AgentStatus, phaseOffset: Float = 0f) {
+        onAnimateLife(timeSec, status, phaseOffset)
+    }
 }
+
+private data class EyeNodeRig(
+    val entity: Entity,
+    val basePos: Vector3,
+    val baseQuat: Quat,
+    val baseScale: Vector3,
+    val rotated90Z: Boolean,
+)
 
 /**
  * Swappable 3D renderer contract for Agent Pods.
@@ -104,6 +121,39 @@ object AgentPod3D {
         parent.addChild(fillLight)
         parent.addChild(rimLight)
     }
+
+    /**
+     * Loads a bundled `.glb` asset cleanly, returning `null` if unavailable or on error.
+     */
+    fun loadGlbOrNull(context: Context, assetPath: String): Entity? {
+        return runCatching {
+            context.assets.open(assetPath).use { stream ->
+                Entity.load(stream, ModelFormat.GLTF)
+            }
+        }.onFailure { err ->
+            Log.w("AgentPod3D", "Failed to load GLB asset $assetPath", err)
+        }.getOrNull()
+    }
+
+    /**
+     * Replaces the primary material on [entity] (if it has a [ModelComponent]) and all matching descendants.
+     */
+    fun bindMaterialRecursive(entity: Entity, material: Material) {
+        entity.components.get(ModelComponent::class.java)?.let { modelComp ->
+            runCatching {
+                val materials = modelComp.materials
+                if (materials.size > 0) {
+                    materials[0] = material
+                } else {
+                    materials.add(material)
+                }
+            }
+        }
+        val children = runCatching { entity.getChildren() }.getOrDefault(emptyArray())
+        for (child in children) {
+            bindMaterialRecursive(child, material)
+        }
+    }
 }
 
 /**
@@ -170,7 +220,41 @@ class GlbAgentPod3DRenderer(
                 )
             )
         }
-        root.addChild(loadedModel)
+        // Dedicated inner rig so living squash-and-stretch breathing, head tilts, and bobbing
+        // compose cleanly beneath whatever placement/scale the caller applies to [root].
+        val lifeRig = Entity().apply {
+            setName("agent_pod_life_rig")
+            components.set(
+                TransformComponent(
+                    Vector3(0f, 0f, 0f),
+                    EulerAngles(0f, 0f, 0f),
+                    Vector3(1f, 1f, 1f),
+                )
+            )
+        }
+        lifeRig.addChild(loadedModel)
+        root.addChild(lifeRig)
+
+        // Capture separate left/right eye nodes so every bot (all 10 Grok blobs + Cute Dot)
+        // can look around naturally and blink without disturbing surface-hugging quaternions.
+        val eyeCandidates = listOf("blob_eye_left", "blob_eye_right")
+            .mapNotNull { loadedModel.findEntity(it) }
+            .ifEmpty {
+                listOf("pod_eye_left", "pod_eye_right").mapNotNull { loadedModel.findEntity(it) }
+            }
+        val eyeRigs = eyeCandidates.map { eyeEntity ->
+            val tc = eyeEntity.components.get(TransformComponent::class.java)
+            val basePos = tc?.position ?: Vector3(0f, 0f, 0.05f)
+            val baseQuat = tc?.quaternion ?: Quat.identity()
+            val baseScale = tc?.scaleVector ?: Vector3(1f, 1f, 1f)
+            EyeNodeRig(
+                entity = eyeEntity,
+                basePos = basePos,
+                baseQuat = baseQuat,
+                baseScale = baseScale,
+                rotated90Z = abs(baseQuat.z) > 0.5f,
+            )
+        }
 
         val ringMaterial = UnlitMaterial.create()
         val coreMaterial = PhysicallyBasedMaterial.create().apply {
@@ -226,11 +310,46 @@ class GlbAgentPod3DRenderer(
             }
         }
 
+        fun applyLife(timeSec: Float, status: AgentStatus, phaseOffset: Float) {
+            val pose = AgentPodLifeAnimator.evaluate(timeSec, status, phaseOffset)
+            lifeRig.components.set(
+                TransformComponent(
+                    Vector3(0f, pose.bobY, 0f),
+                    EulerAngles(pose.headPitchDeg, pose.headYawDeg, pose.headRollDeg),
+                    Vector3(pose.bodyScaleX, pose.bodyScaleY, pose.bodyScaleZ),
+                )
+            )
+            for (eye in eyeRigs) {
+                val movedPos = Vector3(
+                    eye.basePos.x + pose.eyeLookX,
+                    eye.basePos.y + pose.eyeLookY,
+                    eye.basePos.z + pose.eyeForwardLiftZ,
+                )
+                val blinkScale = if (eye.rotated90Z) {
+                    Vector3(
+                        eye.baseScale.x * pose.eyeBlinkScale,
+                        eye.baseScale.y * pose.eyeWidthScale,
+                        eye.baseScale.z,
+                    )
+                } else {
+                    Vector3(
+                        eye.baseScale.x * pose.eyeWidthScale,
+                        eye.baseScale.y * pose.eyeBlinkScale,
+                        eye.baseScale.z,
+                    )
+                }
+                eye.entity.components.set(
+                    TransformComponent(movedPos, eye.baseQuat, blinkScale)
+                )
+            }
+        }
+
         applyStatus(initialStatus)
         return AgentPod3DHandle(
             root = root,
             usingGlbAsset = true,
             onStatusChanged = ::applyStatus,
+            onAnimateLife = ::applyLife,
         )
     }
 

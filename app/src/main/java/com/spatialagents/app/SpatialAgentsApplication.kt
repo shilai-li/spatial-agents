@@ -25,12 +25,14 @@ import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import com.pico.spatial.ui.platform.resize.VolumeBasePanelType
 import com.spatialagents.app.backend.AgentBackendRegistry
 import com.spatialagents.app.spatial.BotStyleController
+import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.PinnedAnchorStore
 import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
 import com.spatialagents.app.ui.AgentPodScreen
 import com.spatialagents.app.ui.RoomModeStageScreen
 import com.spatialagents.app.ui.SpatialAgentsTheme
+import com.spatialagents.app.ui.SwarmOrbitDeskScreen
 import com.spatialagents.app.ui.UiThemeController
 import kotlinx.coroutines.launch
 
@@ -43,6 +45,7 @@ object SpatialWindows {
     const val MAIN_HUB_ID = "agent_hub"
     const val AGENT_DETAIL_ID = "agent_detail"
     const val AGENT_POD_ID = "agent_pod"
+    const val SWARM_ORBIT_DESK_ID = "swarm_orbit_desk"
     const val ROOM_MODE_STAGE_ID = "room_mode_stage"
     const val EXTRA_AGENT_ID = "agent_id"
 
@@ -63,7 +66,9 @@ object SpatialWindows {
 private fun findMainHubAnchor(containers: List<ContainerProxy>): ContainerProxy? =
     containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }
         ?: containers.firstOrNull {
-            it.id != SpatialWindows.AGENT_DETAIL_ID && it.id != SpatialWindows.AGENT_POD_ID
+            it.id != SpatialWindows.AGENT_DETAIL_ID &&
+                it.id != SpatialWindows.AGENT_POD_ID &&
+                it.id != SpatialWindows.SWARM_ORBIT_DESK_ID
         }
         ?: containers.firstOrNull { it.state.isFocused }
         ?: containers.firstOrNull()
@@ -92,6 +97,12 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                         id = SpatialWindows.AGENT_POD_ID,
                         tag = agentId,
                         bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to agentId),
+                    )
+                },
+                onOpenDeskOrbit = {
+                    navigator.openWindowContainer(
+                        id = SpatialWindows.SWARM_ORBIT_DESK_ID,
+                        tag = "desk_orbit",
                     )
                 },
                 onEnterRoomMode = {
@@ -193,6 +204,51 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         }
     }
 
+    // 3b. Shared Space Freestanding 3D Desk Orbit Volumetric Sculpture.
+    //     Detaches the entire living 4-bot orbit + abstract workspace core + Cloud Crystal ripple
+    //     pedestal into a horizontal tabletop Volumetric container with native PICO OS 6.3 bottom
+    //     base panel & drag handle so users can grab and rest it right on their physical desk surface!
+    WindowContainer(
+        id = SpatialWindows.SWARM_ORBIT_DESK_ID,
+        form = Form.Volumetric,
+        defaultSize = WindowContainerSize(
+            width = 0.62f,
+            height = 0.44f,
+            depth = 0.62f,
+            unit = LengthUnit.Meters,
+        ),
+        resizeType = ContainerResizeType.Automatic,
+        defaultResizeRestriction = ContainerResizeRestriction.UniformResizable,
+        enableMaterialBackground = false,
+        defaultVolumeBasePanelType = VolumeBasePanelType.Default,
+        defaultCaptionBarType = CaptionBarType.Default,
+        placement = {
+            val anchor = findMainHubAnchor(containers)
+            if (anchor != null) {
+                Placement.bottom(anchor, 24.dp)
+            } else {
+                Placement.none()
+            }
+        },
+    ) {
+        val navigator = LocalSpatialNavigator.current
+        val backend = AgentBackendRegistry.current()
+        SpatialAgentsTheme {
+            SwarmOrbitDeskScreen(
+                backend = backend,
+                onOpenAgentDetail = { agentId ->
+                    SpatialWindows.setNextDetailAnchor(SpatialWindows.MAIN_HUB_ID)
+                    navigator.openWindowContainer(
+                        id = SpatialWindows.AGENT_DETAIL_ID,
+                        tag = agentId,
+                        bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to agentId),
+                    )
+                },
+                onDockBack = { navigator.closeWindowContainer() },
+            )
+        }
+    }
+
     // 4. Full Space MR Room Mode Stage (Mixed VST Passthrough + Wall/Desk WorldAnchors).
     Stage(
         id = SpatialWindows.ROOM_MODE_STAGE_ID,
@@ -224,9 +280,10 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
 class SpatialAgentsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Initialize on-device theme preference, 3D bot style, HostProfileStore, and DemoAgentBackend.
+        // Initialize on-device theme preference, 3D bot style, abstract 3D sculptures, HostProfileStore, and DemoAgentBackend.
         UiThemeController.init(this)
         BotStyleController.init(this)
+        CoreSculptureController.init(this)
         AgentBackendRegistry.init(this)
         launch(::spatialAgentsApp)
     }

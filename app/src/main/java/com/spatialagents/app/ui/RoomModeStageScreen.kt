@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,10 +59,12 @@ import com.pico.spatial.ui.platform.Material
 import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentSession
 import com.spatialagents.app.backend.AgentStatus
+import com.spatialagents.app.spatial.AbstractSculptureCatalog
 import com.spatialagents.app.spatial.AgentPod3D
 import com.spatialagents.app.spatial.AgentPod3DHandle
 import com.spatialagents.app.spatial.BotStyleCatalog
 import com.spatialagents.app.spatial.BotStyleController
+import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.DetectedSurfaceInfo
 import com.spatialagents.app.spatial.PinSurfaceKind
 import com.spatialagents.app.spatial.PinnedAgentAnchor
@@ -70,8 +73,12 @@ import com.spatialagents.app.spatial.SpatialAlertTracker
 import com.spatialagents.app.spatial.SpatialAudioAlerts
 import com.spatialagents.app.spatial.SpatialPermissionHelper
 import com.spatialagents.app.spatial.SpatialPlacementHelper
+import com.spatialagents.app.spatial.SwarmOrbit3DScene
+import com.spatialagents.app.spatial.SwarmOrbitStateController
 import com.spatialagents.app.spatial.Vec3f
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import java.util.Locale
 import java.util.UUID
 
@@ -95,7 +102,17 @@ fun RoomModeStageScreen(
     val coroutineScope = rememberCoroutineScope()
     val agents by backend.agents.collectAsState()
     val selectedBotStyle by BotStyleController.style.collectAsState()
+    val selectedCoreStyle by CoreSculptureController.coreStyle.collectAsState()
+    val showThoughtShards by CoreSculptureController.showThoughtShards.collectAsState()
+    val showRoleHalos by CoreSculptureController.showRoleHalos.collectAsState()
+    val showRippleBase by CoreSculptureController.showRippleBase.collectAsState()
+    val orbitSnapshot by SwarmOrbitStateController.snapshot.collectAsState()
     val hasPermission by SpatialPermissionHelper.granted.collectAsState()
+
+    val agentsById = remember(agents) { agents.associateBy { it.id } }
+    val activeCore = remember(selectedCoreStyle, orbitSnapshot.workspacePath) {
+        AbstractSculptureCatalog.resolveConcreteSculpture(selectedCoreStyle, orbitSnapshot.workspacePath)
+    }
 
     var sceneContent by remember { mutableStateOf<SpatialViewContent?>(null) }
     var statusBanner by remember { mutableStateOf("Initializing MR Room Mode…") }
@@ -106,7 +123,20 @@ fun RoomModeStageScreen(
 
     // Map of agentId -> live 3D pod handle currently spawned in the Stage.
     val spawnedPods = remember { mutableStateMapOf<String, AgentPod3DHandle>() }
+    // Optional desk-pinned full 3D Swarm Orbit Sculpture in the Stage
+    var deskOrbitScene by remember { mutableStateOf<SwarmOrbit3DScene?>(null) }
+    var orbitAngle by remember { mutableFloatStateOf(0.45f) }
+    var lifeClockSec by remember { mutableFloatStateOf(0f) }
     val alertTracker = remember { SpatialAlertTracker(alertOnInitialState = false) }
+
+    // Animate living bots & any desk-pinned 3D Swarm Orbit at ~30 FPS
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(33L)
+            orbitAngle = (orbitAngle + 0.014f) % (PI.toFloat() * 2f)
+            lifeClockSec += 0.033f
+        }
+    }
 
     LaunchedEffect(audioMuted) {
         alertTracker.muted = audioMuted
@@ -134,11 +164,41 @@ fun RoomModeStageScreen(
             assetPath = assetPath,
         )
         handle.root.components.set(TransformComponent(transform))
+        AgentPod3D.attachStudioLights(handle.root)
         SpatialAudioAlerts.attachSpatialAudio(handle.root)
         content.addEntity(handle.root)
         spawnedPods[agentId] = handle
         // Seed initial status in tracker so only subsequent transitions auto-chime.
         alertTracker.onAgentStatus(agentId, status)
+    }
+
+    fun spawnOrMoveDeskOrbit(transform: Transform) {
+        val content = sceneContent ?: return
+        val existing = deskOrbitScene
+        if (existing != null) {
+            existing.root.components.set(
+                TransformComponent(transform.position, EulerAngles(0f, 0f, 0f), Vector3(1.45f, 1.45f, 1.45f))
+            )
+            return
+        }
+        val created = SwarmOrbit3DScene.create(
+            context = context,
+            tabletopMode = true,
+            scale = 1.45f,
+            attachLights = true,
+        )
+        created.root.components.set(
+            TransformComponent(transform.position, EulerAngles(0f, 0f, 0f), Vector3(1.45f, 1.45f, 1.45f))
+        )
+        content.addEntity(created.root)
+        deskOrbitScene = created
+    }
+
+    fun removeDeskOrbitEntity() {
+        val scene = deskOrbitScene ?: return
+        deskOrbitScene = null
+        sceneContent?.removeEntity(scene.root)
+        scene.root.destroy(true)
     }
 
     fun removePodEntity(agentId: String) {
@@ -199,9 +259,13 @@ fun RoomModeStageScreen(
                                 val match = saved.firstOrNull {
                                     it.anchorUuid.equals(anchor.anchorUUID.toString(), ignoreCase = true)
                                 } ?: continue
-                                val agentStatus = agents.firstOrNull { it.id == match.agentId }?.status
-                                    ?: AgentStatus.IDLE
-                                spawnOrMovePod(match.agentId, agentStatus, anchor.transform)
+                                if (match.agentId == SwarmOrbitStateController.ROOM_DESK_ORBIT_ANCHOR_ID) {
+                                    spawnOrMoveDeskOrbit(anchor.transform)
+                                } else {
+                                    val agentStatus = agents.firstOrNull { it.id == match.agentId }?.status
+                                        ?: AgentStatus.IDLE
+                                    spawnOrMovePod(match.agentId, agentStatus, anchor.transform)
+                                }
                                 restoredCount++
                             }
                             if (restoredCount > 0) {
@@ -330,10 +394,71 @@ fun RoomModeStageScreen(
         }
     }
 
+    fun pinOrbitToDesk() {
+        coroutineScope.launch {
+            // Prefer a detected physical TABLE surface; otherwise use selected surface or desk-height space.
+            val tableSurface = detectedSurfaces.firstOrNull {
+                it.uuid == selectedSurfaceUuid && it.surfaceKind == PinSurfaceKind.TABLE
+            } ?: detectedSurfaces.firstOrNull { it.surfaceKind == PinSurfaceKind.TABLE }
+                ?: detectedSurfaces.firstOrNull { it.uuid == selectedSurfaceUuid }
+
+            val pos = if (tableSurface != null) {
+                Vector3(tableSurface.center.x, tableSurface.center.y + 0.015f, tableSurface.center.z)
+            } else {
+                Vector3(0f, 0.82f, -0.88f)
+            }
+            val rot = EulerAngles(0f, 0f, 0f)
+            val surfaceLabel = tableSurface?.surfaceKind?.displayLabel ?: "Desk Surface"
+
+            if (hasPermission) {
+                val created = runCatching {
+                    WorldTrackingManager.createAnchor(pos, rot, "swarm_orbit_desk")
+                }.getOrNull()
+                if (created is WorldTrackingResult.Success && created.data != null) {
+                    val anchor = created.data!!
+                    val record = PinnedAgentAnchor(
+                        agentId = SwarmOrbitStateController.ROOM_DESK_ORBIT_ANCHOR_ID,
+                        anchorUuid = anchor.anchorUUID.toString(),
+                        surfaceLabel = surfaceLabel,
+                    )
+                    pinnedRecords = anchorStore.pin(record)
+                    spawnOrMoveDeskOrbit(anchor.transform)
+                    statusBanner = "Pinned 3D Swarm Orbit onto $surfaceLabel (anchor saved)"
+                    return@launch
+                }
+            }
+
+            spawnOrMoveDeskOrbit(Transform(pos, rot, Vector3(1f, 1f, 1f)))
+            pinnedRecords = anchorStore.pin(
+                PinnedAgentAnchor(
+                    agentId = SwarmOrbitStateController.ROOM_DESK_ORBIT_ANCHOR_ID,
+                    anchorUuid = "local-desk-orbit",
+                    surfaceLabel = "$surfaceLabel (session)",
+                )
+            )
+            statusBanner = "Placed 3D Swarm Orbit on $surfaceLabel"
+        }
+    }
+
+    fun unpinDeskOrbit() {
+        coroutineScope.launch {
+            val (removed, remaining) = anchorStore.unpinAgent(SwarmOrbitStateController.ROOM_DESK_ORBIT_ANCHOR_ID)
+            pinnedRecords = remaining
+            removeDeskOrbitEntity()
+            removed?.anchorUuid?.let { rawUuid ->
+                runCatching { UUID.fromString(rawUuid) }.getOrNull()?.let { uuid ->
+                    runCatching { WorldTrackingManager.removeAnchor(uuid) }
+                }
+            }
+            statusBanner = "Unpinned 3D Swarm Orbit from desk"
+        }
+    }
+
     fun clearAllPins() {
         coroutineScope.launch {
             val old = anchorStore.clearAll()
             pinnedRecords = emptyList()
+            removeDeskOrbitEntity()
             for (record in old) {
                 removePodEntity(record.agentId)
                 runCatching { UUID.fromString(record.anchorUuid) }.getOrNull()?.let { uuid ->
@@ -347,13 +472,41 @@ fun RoomModeStageScreen(
         }
     }
 
+    val isDeskOrbitPinned = pinnedRecords.any {
+        it.agentId == SwarmOrbitStateController.ROOM_DESK_ORBIT_ANCHOR_ID
+    } || deskOrbitScene != null
+
     Box(modifier = Modifier.fillMaxSize()) {
+        val currentAngle = orbitAngle
+        val currentClock = lifeClockSec
         SpatialView(
             modifier = Modifier.fillMaxSize(),
             update = { _, _ ->
-                for (agent in agents) {
-                    spawnedPods[agent.id]?.updateStatus(agent.status)
+                for ((idx, agent) in agents.withIndex()) {
+                    spawnedPods[agent.id]?.let { handle ->
+                        handle.updateStatus(agent.status)
+                        handle.animateLife(
+                            timeSec = currentClock,
+                            status = agent.status,
+                            phaseOffset = idx * 1.15f,
+                        )
+                    }
                 }
+                deskOrbitScene?.update(
+                    context = context,
+                    orbitAngleRad = currentAngle,
+                    clockSec = currentClock,
+                    slots = orbitSnapshot.slots,
+                    agentsById = agentsById,
+                    focusedSlotIndex = orbitSnapshot.focusedSlotIndex,
+                    selectedBotStyle = selectedBotStyle,
+                    activeCore = activeCore,
+                    isTeamRunning = orbitSnapshot.isTeamRunning,
+                    isDragHovering = false,
+                    showThoughtShards = showThoughtShards,
+                    showRoleHalos = showRoleHalos,
+                    showRippleBase = showRippleBase,
+                )
             },
             attachments = {
                 AttachmentPanel(
@@ -364,6 +517,7 @@ fun RoomModeStageScreen(
                     RoomModeHudPanel(
                         hasPermission = hasPermission,
                         audioMuted = audioMuted,
+                        isDeskOrbitPinned = isDeskOrbitPinned,
                         statusBanner = statusBanner,
                         detectedSurfaces = detectedSurfaces,
                         selectedSurfaceUuid = selectedSurfaceUuid,
@@ -371,6 +525,8 @@ fun RoomModeStageScreen(
                         pinnedRecords = pinnedRecords,
                         onSelectSurface = { selectedSurfaceUuid = it },
                         onToggleAudioMute = { audioMuted = !audioMuted },
+                        onPinOrbitToDesk = ::pinOrbitToDesk,
+                        onUnpinDeskOrbit = ::unpinDeskOrbit,
                         onRequestPermission = { SpatialPermissionHelper.requestPermission(context) },
                         onPinAgent = ::pinAgent,
                         onUnpinAgent = ::unpinAgent,
@@ -410,6 +566,7 @@ fun RoomModeStageScreen(
 private fun RoomModeHudPanel(
     hasPermission: Boolean,
     audioMuted: Boolean,
+    isDeskOrbitPinned: Boolean,
     statusBanner: String,
     detectedSurfaces: List<DetectedSurfaceInfo>,
     selectedSurfaceUuid: String?,
@@ -417,6 +574,8 @@ private fun RoomModeHudPanel(
     pinnedRecords: List<PinnedAgentAnchor>,
     onSelectSurface: (String) -> Unit,
     onToggleAudioMute: () -> Unit,
+    onPinOrbitToDesk: () -> Unit,
+    onUnpinDeskOrbit: () -> Unit,
     onRequestPermission: () -> Unit,
     onPinAgent: (AgentSession) -> Unit,
     onUnpinAgent: (String) -> Unit,
@@ -463,6 +622,14 @@ private fun RoomModeHudPanel(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                CrystalEyeButton(
+                    label = if (isDeskOrbitPinned) "Unpin Desk Orbit" else "✦ Pin Orbit to Desk",
+                    active = isDeskOrbitPinned,
+                    contentColor = if (isDeskOrbitPinned) SpatialPalette.StatusApproval else SpatialPalette.Accent,
+                    onClick = if (isDeskOrbitPinned) onUnpinDeskOrbit else onPinOrbitToDesk,
+                    hoverKey = "mr_pin_desk_orbit",
+                )
+                CrystalBarDivider()
                 CrystalEyeButton(
                     label = if (audioMuted) "Audio: OFF" else "3D Audio: ON",
                     active = !audioMuted,
