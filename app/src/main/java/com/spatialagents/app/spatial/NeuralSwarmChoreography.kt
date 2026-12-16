@@ -2,6 +2,7 @@ package com.spatialagents.app.spatial
 
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import com.spatialagents.app.backend.AgentStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +60,87 @@ data class NeuralPulseEvent(
     val accentHex: Long,
 )
 
+/**
+ * Forward approach pose bringing a stuck (`ERROR`), `NEEDS_APPROVAL`, or critical low-quota
+ * 3D bot close to the user's face so it feels immediately present and easy to inspect.
+ */
+data class StuckApproachPose(
+    val targetZ: Float,
+    val liftY: Float,
+    val scaleBonus: Float,
+    val lookPitchDeg: Float,
+)
+
 object NeuralSwarmMath {
+    const val HUB_APPROACH_Z = 0.22f
+    const val TABLETOP_APPROACH_Z = 0.16f
+
+    fun computeStuckApproachPose(
+        tabletopMode: Boolean,
+        isOrchestrator: Boolean,
+    ): StuckApproachPose = if (tabletopMode) {
+        StuckApproachPose(
+            targetZ = TABLETOP_APPROACH_Z,
+            liftY = 0.064f,
+            scaleBonus = if (isOrchestrator) 0.18f else 0.20f,
+            lookPitchDeg = -2f,
+        )
+    } else {
+        StuckApproachPose(
+            targetZ = HUB_APPROACH_Z,
+            liftY = 0.048f,
+            scaleBonus = if (isOrchestrator) 0.20f else 0.22f,
+            lookPitchDeg = -3f,
+        )
+    }
+
+    /**
+     * Clamps forward Hub approach Z so even when the user has dragged the 3D Orbit forward in `+Z`,
+     * the approaching bot's front nose & eyes stay safely inside PICO OS 6.3's 640 dp Planar front clip plane.
+     */
+    fun clampHubApproachZ(
+        desiredZ: Float,
+        orbitOffsetZ: Float,
+        maxSafeTotalZ: Float = HUB_APPROACH_Z,
+    ): Float = (maxSafeTotalZ - orbitOffsetZ.coerceAtLeast(0f))
+        .coerceIn(0.04f, max(0.04f, desiredZ))
+
+    /**
+     * Picks which slot should swim forward toward the user for attention:
+     * 1. Focused slot if its status is [AgentStatus.NEEDS_APPROVAL] or [AgentStatus.ERROR]
+     * 2. First slot with [AgentStatus.NEEDS_APPROVAL]
+     * 3. First slot with [AgentStatus.ERROR]
+     * 4. Solo Center Orchestrator (`-1`) if no outer workers exist and any agent needs approval or errored
+     * 5. Valid [lowQuotaSlotIndex] if present
+     * 6. `-2` (none)
+     */
+    fun selectAttentionSlot(
+        slotStatuses: List<AgentStatus?>,
+        focusedSlotIndex: Int?,
+        hasWorkers: Boolean,
+        anyApproval: Boolean,
+        anyError: Boolean,
+        lowQuotaSlotIndex: Int,
+    ): Int {
+        if (focusedSlotIndex != null && focusedSlotIndex in slotStatuses.indices) {
+            val focusedStatus = slotStatuses[focusedSlotIndex]
+            if (focusedStatus == AgentStatus.NEEDS_APPROVAL || focusedStatus == AgentStatus.ERROR) {
+                return focusedSlotIndex
+            }
+        }
+        val firstApproval = slotStatuses.indexOfFirst { it == AgentStatus.NEEDS_APPROVAL }
+        if (firstApproval >= 0) return firstApproval
+
+        val firstError = slotStatuses.indexOfFirst { it == AgentStatus.ERROR }
+        if (firstError >= 0) return firstError
+
+        if (!hasWorkers && (anyApproval || anyError)) return -1
+
+        if (lowQuotaSlotIndex in slotStatuses.indices && slotStatuses[lowQuotaSlotIndex] != null) {
+            return lowQuotaSlotIndex
+        }
+        return -2
+    }
 
     /**
      * Evaluates a smooth quadratic Bezier curve from [p0] through elevated control point [ctrl] to [p1].

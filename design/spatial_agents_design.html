@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Spatial Agents — PICO OS 6.3 Cloud Crystal App Design</title>
+<title>Spatial Agents — PICO OS 6.3 Cloud Crystal Spatial App Design (1:1 Real Project Spec)</title>
 <style>
   :root {
     --ink-primary: #1c1e21;
@@ -11,13 +11,15 @@
     --ink-muted: rgba(28, 30, 33, 0.50);
     --pico-blue: #2563eb;
     --pico-green: #16a34a;
+    --pico-emerald-glow: #10f084;
     --pico-amber: #b45309;
     --pico-red: #dc2626;
     --hover-capsule: rgba(255, 255, 255, 0.92);
-    --glass-window: rgba(236, 241, 248, 0.72);
+    --glass-window: rgba(236, 241, 248, 0.74);
     --glass-card: rgba(255, 255, 255, 0.44);
+    --glass-subcard: rgba(255, 255, 255, 0.56);
     --glass-stage: rgba(255, 255, 255, 0.28);
-    --glass-rim: rgba(255, 255, 255, 0.72);
+    --glass-rim: rgba(255, 255, 255, 0.76);
     --divider: rgba(28, 30, 33, 0.14);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
@@ -25,25 +27,51 @@
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
     min-height: 100vh;
     color: var(--ink-primary);
-    /* Bright PICO OS 6.3 daylight spatial environment backdrop */
     background:
-      radial-gradient(circle at 18% 12%, rgba(255,255,255,0.65) 0%, transparent 45%),
-      linear-gradient(180deg, #9cc6ea 0%, #c8def0 42%, #e6dfd5 68%, #d7c7b2 100%);
+      radial-gradient(circle at 16% 12%, rgba(255,255,255,0.70) 0%, transparent 46%),
+      radial-gradient(circle at 84% 16%, rgba(219,234,254,0.58) 0%, transparent 42%),
+      linear-gradient(180deg, #9ac4ea 0%, #c8def0 42%, #e6dfd5 70%, #d7c7b2 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 24px 20px 36px;
+    padding: 18px 18px 44px;
     overflow-x: hidden;
   }
 
+  /* ── Top Interactive Demo Scenario Bar ── */
+  .scenario-bar {
+    margin-bottom: 14px;
+    border-radius: 28px;
+    background: rgba(236, 241, 248, 0.76);
+    backdrop-filter: blur(30px) saturate(165%);
+    -webkit-backdrop-filter: blur(30px) saturate(165%);
+    border: 1.2px solid rgba(255, 255, 255, 0.84);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
+    padding: 5px 12px;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    max-width: 1260px;
+  }
+  .scenario-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    padding: 0 8px 0 4px;
+  }
+
+  /* ── Multi-Window Spatial Stage (Left 3D Pod | Center 1240×740 Hub | Right Live Terminal) ── */
   .spatial-stage {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: 20px;
+    gap: 18px;
     width: 100%;
-    max-width: 1760px;
+    max-width: 1820px;
   }
 
   .hub-column {
@@ -51,9 +79,10 @@
     flex-direction: column;
     align-items: center;
     width: min(1240px, 100%);
+    position: relative;
   }
 
-  /* Main Planar WindowContainer (materialbackground=1 Cloud Crystal Day Glass) */
+  /* Main Planar WindowContainer (1240×740 dp, materialbackground=1, fixed 640 dp depth) */
   .hub-window {
     position: relative;
     width: 100%;
@@ -63,7 +92,7 @@
     backdrop-filter: blur(34px) saturate(165%);
     -webkit-backdrop-filter: blur(34px) saturate(165%);
     border: 1.2px solid var(--glass-rim);
-    box-shadow: 0 28px 70px rgba(20, 35, 58, 0.16), inset 0 1px 0 rgba(255,255,255,0.85);
+    box-shadow: 0 28px 70px rgba(20, 35, 58, 0.16), inset 0 1px 0 rgba(255,255,255,0.88);
     padding: 16px 20px;
     display: flex;
     flex-direction: column;
@@ -71,15 +100,15 @@
     overflow: hidden;
   }
 
-  /* Eye-Focus-Only Button Capsule (1:1 match with CrystalEyeButton in CrystalControls.kt) */
+  /* ── Eye-Focus-Only Button Capsule (1:1 CrystalEyeButton in CrystalControls.kt) ── */
   .eye-btn {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 34px;
-    padding: 0 12px;
+    height: 32px;
+    padding: 0 11px;
     border-radius: 18px;
     border: none;
     background: transparent;
@@ -90,14 +119,16 @@
     white-space: nowrap;
     transition: background-color 120ms ease, color 120ms ease;
   }
-  .eye-btn:hover { background: var(--hover-capsule); }
+  .eye-btn:hover, .eye-btn:focus-visible { background: var(--hover-capsule); outline: none; }
   .eye-btn.active { color: var(--pico-blue); font-weight: 600; }
-  .eye-btn.blue { color: var(--pico-blue); font-weight: 600; }
-  .eye-btn.green { color: var(--pico-green); font-weight: 600; }
-  .eye-btn.red { color: var(--pico-red); font-weight: 600; }
-  .eye-btn.muted { color: var(--ink-secondary); }
-  .eye-btn.mono { font-family: ui-monospace, "SF Mono", monospace; font-size: 11px; }
-  .eye-btn.full { width: 100%; }
+  .eye-btn.blue   { color: var(--pico-blue); font-weight: 600; }
+  .eye-btn.green  { color: var(--pico-green); font-weight: 600; }
+  .eye-btn.amber  { color: var(--pico-amber); font-weight: 600; }
+  .eye-btn.red    { color: var(--pico-red); font-weight: 600; }
+  .eye-btn.muted  { color: var(--ink-secondary); }
+  .eye-btn.compact { height: 28px; padding: 0 9px; font-size: 11px; }
+  .eye-btn.mono   { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; }
+  .eye-btn.full   { width: 100%; }
 
   .eye-close {
     width: 22px; height: 22px;
@@ -110,11 +141,11 @@
     display: inline-flex; align-items: center; justify-content: center;
     transition: background-color 100ms ease;
   }
-  .eye-close:hover { background: rgba(255,255,255,0.8); }
+  .eye-close:hover { background: rgba(255,255,255,0.85); }
 
   .bar-divider {
     width: 1px; height: 18px;
-    background: rgba(28, 30, 33, 0.20);
+    background: rgba(28, 30, 33, 0.18);
     margin: 0 2px;
     flex-shrink: 0;
   }
@@ -123,25 +154,36 @@
     background: var(--divider);
     flex-shrink: 0;
   }
-  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+  .dot.pulse { animation: dotPulse 1.3s ease-in-out infinite; }
+  @keyframes dotPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.42); opacity: 0.65; }
+  }
 
-  /* Top Header */
+  /* ── Top Bar ── */
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
+    will-change: opacity, transform;
   }
-  .brand-left { display: flex; align-items: center; gap: 12px; }
-  .brand-left h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
-  .conn-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-secondary); }
-  .brand-right { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .brand-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-left h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  .conn-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
-  /* 3-Column Deck */
+  /* ── 3-Column Deck ── */
   .deck {
     flex: 1;
     display: grid;
-    grid-template-columns: 228px 1fr 296px;
+    grid-template-columns: 224px 1fr 296px;
     gap: 14px;
     min-height: 0;
   }
@@ -153,380 +195,777 @@
     gap: 8px;
     padding: 4px 0;
     min-height: 0;
+    will-change: opacity, transform;
   }
   .section-hdr {
     display: flex; justify-content: space-between; align-items: center;
     padding: 0 10px;
-    font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--ink-muted);
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--ink-muted);
   }
-  .ws-list { flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .ws-list {
+    flex: 1; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 4px;
+  }
   .ws-row {
-    width: 100%;
-    text-align: left;
-    border: none;
-    border-radius: 18px;
-    padding: 9px 12px;
-    background: transparent;
-    cursor: pointer;
+    width: 100%; text-align: left; border: none; background: transparent;
+    border-radius: 18px; padding: 9px 12px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 2px;
     transition: background-color 120ms ease;
   }
   .ws-row:hover { background: var(--hover-capsule); }
   .ws-row.selected { background: var(--hover-capsule); }
-  .ws-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .ws-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+  .ws-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .ws-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; color: var(--ink-primary); }
   .ws-row.selected .ws-name { color: var(--pico-blue); }
-  .ws-path { font-family: ui-monospace, monospace; font-size: 10px; color: var(--ink-muted); margin-top: 2px; }
-  .ws-orbit { font-size: 10px; color: var(--pico-blue); font-weight: 600; margin-top: 2px; }
+  .ws-path { font-family: ui-monospace, "SF Mono", monospace; font-size: 10px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-orbit { font-size: 10px; font-weight: 600; color: var(--pico-blue); }
 
   .crystal-input {
-    width: 100%;
-    border: 1px solid rgba(255,255,255,0.7);
-    background: rgba(255,255,255,0.62);
-    border-radius: 14px;
-    padding: 8px 12px;
-    font-size: 12px;
-    color: var(--ink-primary);
+    width: 100%; height: 34px; border-radius: 12px;
+    border: 1px solid rgba(28, 30, 33, 0.12);
+    background: rgba(255, 255, 255, 0.54);
+    padding: 0 10px; font-size: 11.5px; color: var(--ink-primary);
     outline: none;
   }
-  .crystal-input:focus { border-color: var(--pico-blue); background: rgba(255,255,255,0.88); }
+  .crystal-input:focus { border-color: var(--pico-blue); background: rgba(255,255,255,0.82); }
 
-  /* Center 3D Orbit Stage Card */
+  /* Center Stage Card */
   .stage-card {
-    background: var(--glass-stage);
-    border: 0.75px solid var(--glass-rim);
     border-radius: 22px;
-    padding: 14px;
+    background: var(--glass-stage);
+    border: 0.9px solid var(--glass-rim);
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-height: 0;
-    transition: border-color 140ms ease;
+    position: relative;
+    transition: border-color 150ms ease;
   }
-  .stage-card.drag-over { border: 1.5px solid var(--pico-blue); }
-  .stage-path-row {
-    display: flex; justify-content: space-between; align-items: center;
-    font-family: ui-monospace, monospace; font-size: 11px; color: var(--ink-secondary);
+  .stage-card.drag-over { border-color: var(--pico-blue); border-width: 1.5px; }
+  .stage-hdr {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
   }
-  .canvas-wrap { flex: 1; position: relative; min-height: 0; }
-  #orbitCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
-  #orbitCanvas:active { cursor: grabbing; }
+  .stage-path {
+    font-family: ui-monospace, "SF Mono", monospace;
+    font-size: 11px; color: var(--ink-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex: 1;
+  }
+  .stage-canvas-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    border-radius: 16px;
+    overflow: visible;
+  }
+  #orbitCanvas {
+    width: 100%; height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #orbitCanvas.grabbing { cursor: grabbing; }
 
-  .slot-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  /* Live Neural Wire Message Whisper Pill */
+  .wire-whisper {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--hover-capsule);
+    border: 1px solid rgba(22, 163, 74, 0.35);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    font-size: 10.5px;
+    white-space: nowrap;
+    max-width: 96%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+  .wire-whisper .w-route { font-weight: 700; }
+  .wire-whisper .w-body { font-family: ui-monospace, "SF Mono", monospace; color: var(--ink-primary); }
+
+  /* Projected 3D Bot Captions (non-clipping padded) */
+  .bot-label-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .bot-chip {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.80);
+    border: 0.75px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .bot-chip.attention {
+    background: rgba(255, 255, 255, 0.95);
+    border-color: rgba(180, 83, 9, 0.55);
+    box-shadow: 0 6px 18px rgba(180, 83, 9, 0.16);
+  }
+  .bot-chip.err {
+    border-color: rgba(220, 38, 38, 0.55);
+    box-shadow: 0 6px 18px rgba(220, 38, 38, 0.16);
+  }
+
+  /* Floating Low-Quota / Approval Decision Callout inside 3D Stage */
+  .decision-callout {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 22px;
+    background: var(--hover-capsule);
+    border: 1px solid rgba(180, 83, 9, 0.45);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+    font-size: 11px;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  .decision-callout.show { display: inline-flex; }
+
+  .stage-hint {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10.5px;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* 4 Orbital Slots */
+  .slot-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
   .slot-item {
     display: flex; align-items: center; gap: 6px;
-    padding: 6px 9px; border-radius: 16px;
-    background: transparent; cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 16px;
+    cursor: pointer;
+    min-width: 0;
     transition: background-color 120ms ease;
   }
   .slot-item.filled:hover { background: var(--hover-capsule); }
   .slot-info { flex: 1; min-width: 0; }
   .slot-title { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .slot-item.focused .slot-title { color: var(--pico-blue); }
-  .slot-sub { font-size: 9.5px; color: var(--ink-muted); }
+  .slot-sub { font-size: 9.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* Focused Agent Strip */
   .focus-strip {
-    display: flex; align-items: center; gap: 8px; padding: 2px 4px;
+    display: flex; align-items: center; gap: 6px;
+    padding: 2px 4px;
+    min-height: 36px;
   }
-  .status-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .status-inline {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10.5px; font-weight: 700; white-space: nowrap;
+  }
 
-  /* Right Column Cloud Crystal Card */
+  /* Right Column */
   .right-card {
-    background: var(--glass-card);
-    border: 0.75px solid var(--glass-rim);
     border-radius: 22px;
-    padding: 14px;
+    background: var(--glass-card);
+    border: 0.9px solid var(--glass-rim);
+    padding: 13px;
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-height: 0;
+    will-change: opacity, transform;
   }
-  .tab-row, .rt-row { display: flex; align-items: center; gap: 2px; }
-  .role-list, .pane-list { flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .tab-row { display: flex; align-items: center; gap: 4px; }
+
+  /* AGENT CLI RUNTIME Row with live Remaining % + 2px hairline bar */
+  .rt-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+  .rt-item {
+    border: none;
+    background: transparent;
+    border-radius: 14px;
+    padding: 5px 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: background-color 120ms ease;
+  }
+  .rt-item:hover { background: var(--hover-capsule); }
+  .rt-label {
+    font-family: ui-monospace, "SF Mono", monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .rt-item.selected .rt-label { color: var(--pico-blue); font-weight: 700; }
+  .hairline-track {
+    width: 100%; height: 2.5px;
+    border-radius: 999px;
+    background: rgba(28, 30, 33, 0.12);
+    overflow: hidden;
+  }
+  .hairline-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 240ms ease, background-color 240ms ease;
+  }
+
+  .role-list {
+    flex: 1; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 4px;
+  }
   .role-row {
     display: flex; align-items: center; gap: 9px;
-    padding: 9px 10px; border-radius: 16px;
-    background: transparent; cursor: grab;
+    padding: 8px 10px;
+    border-radius: 16px;
+    cursor: grab;
     transition: background-color 120ms ease;
   }
   .role-row:hover { background: var(--hover-capsule); }
   .role-row.in-orbit { cursor: default; }
   .role-meta { flex: 1; min-width: 0; }
-  .role-name { font-size: 13px; font-weight: 600; }
+  .role-name { font-size: 12.5px; font-weight: 600; }
   .role-row.in-orbit .role-name { color: var(--pico-blue); }
-  .role-desc { font-size: 11px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .role-cta { font-size: 11px; font-weight: 600; color: var(--pico-blue); }
+  .role-desc { font-size: 10.5px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .role-cta { font-size: 11px; font-weight: 600; color: var(--pico-blue); white-space: nowrap; }
   .role-row.in-orbit .role-cta { color: var(--pico-green); }
 
   .pane-card {
-    background: rgba(255,255,255,0.34);
-    border: 0.75px solid var(--glass-rim);
     border-radius: 16px;
-    padding: 10px 11px;
-    display: flex; flex-direction: column; gap: 5px;
+    background: var(--glass-subcard);
+    border: 0.75px solid rgba(255,255,255,0.8);
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 6px;
   }
 
-  /* Mission Row inside main window */
-  .mission-row {
-    background: var(--glass-card);
-    border: 0.75px solid var(--glass-rim);
+  /* Bottom Shared Mission Bar */
+  .mission-bar {
     border-radius: 20px;
-    padding: 8px 14px;
-    display: flex; align-items: center; gap: 10px;
+    background: var(--glass-card);
+    border: 0.9px solid var(--glass-rim);
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    will-change: opacity, transform;
   }
 
-  /* Floating Top Abstract 3D Preview Strip (for live sculpture exploration without occluding 3D stage) */
-  .sculpture-bar {
-    margin-bottom: 14px;
-    border-radius: 28px;
+  /* Floating Bottom Cloud Crystal Augment Bar (24dp strictly below bottom edge) */
+  .augment-bar {
+    margin-top: 18px;
+    border-radius: 32px;
     background: rgba(236, 241, 248, 0.72);
-    backdrop-filter: blur(32px) saturate(165%);
-    -webkit-backdrop-filter: blur(32px) saturate(165%);
-    border: 1.2px solid rgba(255, 255, 255, 0.82);
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
-    padding: 6px 14px;
+    backdrop-filter: blur(34px) saturate(165%);
+    -webkit-backdrop-filter: blur(34px) saturate(165%);
+    border: 1.2px solid rgba(255, 255, 255, 0.84);
+    box-shadow: 0 14px 36px rgba(20, 35, 58, 0.14);
+    padding: 7px 12px;
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px;
-  }
-  .sculpture-label {
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-    padding: 0 6px;
+    will-change: opacity;
   }
 
-  /* Floating Bottom Cloud Crystal Augment (BottomFront + TopCenter + 24dp downward offset) */
-  .augment-bar {
-    margin-top: 24px;
-    border-radius: 32px;
-    background: rgba(236, 241, 248, 0.74);
-    backdrop-filter: blur(34px) saturate(170%);
-    -webkit-backdrop-filter: blur(34px) saturate(170%);
-    border: 1.2px solid rgba(255, 255, 255, 0.82);
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
-    padding: 8px 14px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  /* Pop-Out Side Preview Windows (Left = 3D Pod, Right = Terminal) */
+  /* Side Pop-out Windows (Left 3D Pod & Right Live Terminal) */
   .side-window {
     display: none;
-    border-radius: 26px;
-    background: var(--glass-window);
-    backdrop-filter: blur(34px) saturate(165%);
-    border: 1.2px solid var(--glass-rim);
-    box-shadow: 0 24px 55px rgba(20, 35, 58, 0.16);
-    padding: 16px;
     flex-direction: column;
     gap: 10px;
+    border-radius: 28px;
+    background: var(--glass-window);
+    backdrop-filter: blur(34px) saturate(165%);
+    -webkit-backdrop-filter: blur(34px) saturate(165%);
+    border: 1.2px solid var(--glass-rim);
+    box-shadow: 0 24px 56px rgba(20, 35, 58, 0.15);
+    padding: 16px;
+    width: 280px;
+    flex-shrink: 0;
   }
   .side-window.open { display: flex; }
-  .pod-window { width: 240px; height: 340px; align-items: center; justify-content: space-between; }
-  .term-window { width: 340px; height: 560px; }
+  .pod-preview {
+    height: 180px;
+    border-radius: 20px;
+    background: radial-gradient(circle at 50% 44%, rgba(255,255,255,0.65), rgba(226,232,240,0.22));
+    border: 0.75px solid rgba(255,255,255,0.8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .pod-orb {
+    width: 82px; height: 74px;
+    border-radius: 44% 44% 48% 48%;
+    box-shadow: inset -8px -10px 18px rgba(0,0,0,0.16), inset 8px 10px 16px rgba(255,255,255,0.55), 0 14px 28px rgba(15,23,42,0.18);
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+  }
+  .pod-eye { width: 9px; height: 15px; border-radius: 99px; background: #111418; }
+  .term-window { width: 320px; height: 560px; }
   .term-surface {
     flex: 1;
-    background: rgba(244, 248, 253, 0.62);
-    border: 0.75px solid var(--glass-rim);
-    border-radius: 14px;
-    padding: 10px;
-    font-family: ui-monospace, "SF Mono", monospace;
+    border-radius: 16px;
+    background: rgba(248, 250, 252, 0.86);
+    border: 1px solid rgba(28, 30, 33, 0.10);
+    padding: 12px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 11px;
     line-height: 1.55;
     overflow-y: auto;
     color: var(--ink-primary);
   }
 
-  /* Modal Overlay (sets isOccluded=true on 3D orbit so bots never poke through!) */
+  /* Freestanding Volumetric Desk Window Preview (SwarmOrbitDeskScreen) */
+  .desk-window {
+    display: none;
+    margin-top: 18px;
+    width: min(760px, 100%);
+    border-radius: 28px;
+    background: rgba(236, 241, 248, 0.56);
+    backdrop-filter: blur(26px) saturate(160%);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    border: 1.2px solid rgba(255, 255, 255, 0.82);
+    box-shadow: 0 22px 50px rgba(20, 35, 58, 0.14);
+    padding: 14px 18px 16px;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .desk-window.open { display: flex; }
+  .desk-stage {
+    width: 100%;
+    height: 150px;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 50% 62%, rgba(255,255,255,0.62) 0%, rgba(219,234,254,0.22) 60%, transparent 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+  }
+  .desk-lip {
+    width: 100%;
+    border-radius: 28px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.90);
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ── Cloud Crystal Modals (occlude 3D stage via isOccluded = true) ── */
   .modal-scrim {
-    position: absolute; inset: 0;
-    background: rgba(28, 30, 33, 0.28);
-    display: none; align-items: center; justify-content: center;
-    z-index: 20;
+    position: absolute;
+    inset: 0;
+    border-radius: 30px;
+    background: rgba(28, 30, 33, 0.22);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 20px;
   }
   .modal-scrim.open { display: flex; }
   .modal-card {
-    width: min(680px, 92%);
-    max-height: 86%;
-    overflow-y: auto;
-    background: rgba(243, 247, 253, 0.94);
-    backdrop-filter: blur(28px);
-    border: 1.2px solid rgba(255,255,255,0.9);
+    width: 100%;
+    max-width: 740px;
+    max-height: 640px;
     border-radius: 26px;
+    background: rgba(244, 247, 252, 0.92);
+    backdrop-filter: blur(36px) saturate(165%);
+    -webkit-backdrop-filter: blur(36px) saturate(165%);
+    border: 1.2px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.20);
     padding: 20px;
-    display: flex; flex-direction: column; gap: 12px;
-    box-shadow: 0 28px 65px rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
   }
-  .bot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .modal-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 4px;
+  }
+
+  /* 2-Column 25-Bot Picker Grid */
+  .bot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
   .bot-opt {
-    display: flex; align-items: center; gap: 10px;
-    padding: 10px 12px; border-radius: 18px;
-    border: none; background: transparent;
-    text-align: left; cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 18px;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
     transition: background-color 120ms ease;
   }
   .bot-opt:hover, .bot-opt.selected { background: var(--hover-capsule); }
-  .bot-opt.selected .b-name { color: var(--pico-blue); font-weight: 700; }
-  .b-swatch { width: 15px; height: 15px; border-radius: 50%; flex-shrink: 0; }
-  .b-name { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
-  .b-sub { font-size: 11px; color: var(--ink-secondary); }
+  .b-swatch { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 1px 2px rgba(255,255,255,0.65); }
+  .b-name { font-size: 12.5px; font-weight: 600; color: var(--ink-primary); }
+  .bot-opt.selected .b-name { color: var(--pico-blue); }
+  .b-sub { font-size: 10.5px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Account Quota Modal Cards */
+  .quota-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .quota-card {
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.62);
+    border: 0.9px solid rgba(255, 255, 255, 0.92);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .quota-bar-track {
+    width: 100%; height: 4px; border-radius: 999px;
+    background: rgba(28, 30, 33, 0.10); overflow: hidden;
+  }
+  .quota-bar-fill { height: 100%; border-radius: 999px; transition: width 220ms ease, background-color 220ms ease; }
+
+  /* ── Architecture & Verified Project Spec Strip ── */
+  .spec-strip {
+    margin-top: 26px;
+    width: min(1240px, 100%);
+    border-radius: 26px;
+    background: rgba(236, 241, 248, 0.72);
+    backdrop-filter: blur(30px) saturate(160%);
+    -webkit-backdrop-filter: blur(30px) saturate(160%);
+    border: 1.2px solid rgba(255, 255, 255, 0.82);
+    box-shadow: 0 18px 46px rgba(20, 35, 58, 0.11);
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .spec-box {
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.52);
+    border: 0.8px solid rgba(255, 255, 255, 0.85);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .spec-k { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pico-blue); }
+  .spec-v { font-size: 13px; font-weight: 700; color: var(--ink-primary); }
+  .spec-d { font-size: 11px; line-height: 1.45; color: var(--ink-secondary); }
+  .spec-code { font-family: ui-monospace, "SF Mono", monospace; font-size: 10.5px; color: var(--ink-primary); }
+
+  @media (max-width: 1120px) {
+    .spec-grid { grid-template-columns: repeat(2, 1fr); }
+    .deck { grid-template-columns: 196px 1fr 264px; }
+  }
 </style>
 </head>
 <body>
+
+  <!-- TOP INTERACTIVE SCENARIO BAR -->
+  <div class="scenario-bar">
+    <span class="scenario-tag">Live Prototype Controls</span>
+    <button class="eye-btn compact green" id="scHealthy">Healthy Swarm</button>
+    <button class="eye-btn compact amber" id="scApproval">⚠ Needs Approval (+0.22m Approach)</button>
+    <button class="eye-btn compact red" id="scError">✕ Stuck Error (+0.22m Coral)</button>
+    <span class="bar-divider"></span>
+    <button class="eye-btn compact amber" id="scClaudeLow">Claude Low 10%</button>
+    <button class="eye-btn compact red" id="scClaudeZero">Claude 0% Exhausted</button>
+    <span class="bar-divider"></span>
+    <button class="eye-btn compact blue" id="scReplayLaunch">▶ Replay Launch (1.20s)</button>
+  </div>
+
+  <!-- MULTI-WINDOW SPATIAL STAGE -->
   <div class="spatial-stage">
-    <!-- LEFT SIDE POP-OUT: 3D Volumetric Pod (Placement.left) -->
-    <div class="side-window pod-window" id="leftPodWindow">
-      <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:12px;font-weight:700;" id="podTitle">3D Pod (Left)</span>
-        <button class="eye-close" id="closePodBtn">×</button>
-      </div>
-      <div style="text-align:center;">
-        <div id="podColorOrb" style="width:84px;height:84px;border-radius:50%;margin:0 auto 10px;background:#1688ff;box-shadow:0 12px 28px rgba(22,136,255,0.35);display:flex;align-items:center;justify-content:center;gap:10px;">
-          <span style="width:10px;height:20px;border-radius:6px;background:#111;"></span>
-          <span style="width:10px;height:20px;border-radius:6px;background:#111;"></span>
+
+    <!-- LEFT POP-OUT: 3D Volumetric Agent Pod (Placement.left) -->
+    <div class="side-window" id="leftPodWindow">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:14px;font-weight:700;" id="podAgentName">Refactor Architect</div>
+          <div style="font-size:10.5px;color:var(--ink-secondary);">Volumetric 3D Pod · Placement.left</div>
         </div>
-        <div style="font-size:12px;font-weight:600;" id="podAgentName">Refactor Architect</div>
-        <div style="font-size:10.5px;color:var(--ink-secondary);margin-top:2px;">Opens strictly on LEFT of board</div>
+        <button class="eye-btn compact muted" id="closePodBtn">Close</button>
       </div>
-      <div style="display:flex;gap:4px;">
-        <button class="eye-btn blue" onclick="openTerminal()">Inspect</button>
-        <button class="eye-btn muted" id="closePodBtn2">Close</button>
+      <div class="pod-preview">
+        <div class="pod-orb" id="podColorOrb" style="background:#1688ff;">
+          <div class="pod-eye"></div>
+          <div class="pod-eye"></div>
+        </div>
+        <div style="font-size:11px;font-weight:600;color:var(--ink-secondary);" id="podModelCaption">Pure clutter-free GLB · Gaze Inspector</div>
+      </div>
+      <div style="font-size:11px;color:var(--ink-secondary);line-height:1.45;">
+        Pop-out 3D Volumetric container (`1.24×0.72×0.48 m`) with follow-along gaze-activated Inspector panel &amp; spatial audio alerts.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:4px;">
+        <button class="eye-btn compact blue" id="podOpenTermBtn">Open Terminal</button>
+        <button class="eye-btn compact muted" id="closePodBtn2">Dismiss</button>
       </div>
     </div>
 
-    <!-- CENTER: MAIN PLANAR WINDOW + FLOATING AUGMENT CONTROL BAR -->
+    <!-- CENTER: MAIN PLANAR HUB WINDOW (1240×740 dp, materialbackground=1) -->
     <div class="hub-column">
-      <!-- LIVE ABSTRACT 3D SCULPTURE PREVIEW BAR (non-occluding so you watch 3D morph live!) -->
-      <div class="sculpture-bar">
-        <span class="sculpture-label">Core Sculpture</span>
-        <button class="eye-btn active" id="coreKnot">Torus Knot</button>
-        <button class="eye-btn" id="coreCrystal">Crystal Prism</button>
-        <button class="eye-btn" id="coreGyro">Gyro Rings</button>
-        <button class="eye-btn" id="coreMonoliths">Monoliths</button>
-        <span class="bar-divider"></span>
-        <span class="sculpture-label">Abstract Layers</span>
-        <button class="eye-btn active" id="togShards">✦ Thought Shards</button>
-        <button class="eye-btn active" id="togHalos">✦ Role Halos</button>
-        <button class="eye-btn active" id="togBase">✦ Ripple Base</button>
-        <span class="bar-divider"></span>
-        <span style="font-size:11px;color:var(--ink-muted);padding:0 6px;">Drag 3D stage to orbit camera</span>
-      </div>
+      <div class="hub-window" id="hubWindow">
 
-      <div class="hub-window">
-        <!-- Top Header -->
-        <div class="topbar">
+        <!-- TOP BAR -->
+        <div class="topbar" id="topBar">
           <div class="brand-left">
             <h1>Spatial Agents</h1>
             <div class="conn-meta">
               <span class="dot" id="connDot" style="background:var(--pico-green);"></span>
-              <span id="connText">Offline demo swarm active (4 simulated agents)</span>
+              <span id="connLabel">Demo Swarm · 3 workspaces · 25 GLB bots ready</span>
             </div>
           </div>
           <div class="brand-right">
-            <strong id="hdrWsName">spatial-agents</strong>
-            <span style="color:var(--pico-blue);font-weight:600;" id="hdrOrbitCount">· 3/4 in Orbit</span>
+            <span style="font-size:13.5px;font-weight:600;" id="hdrWsName">spatial-agents</span>
+            <span style="font-size:12px;font-weight:600;color:var(--pico-blue);" id="hdrSwarmCount">· 1+3 Neural Swarm</span>
             <span class="bar-divider"></span>
-            <button class="eye-btn muted" id="clearOrbitBtn">Clear Orbit</button>
+            <button class="eye-btn compact" id="hdrQuotaBtn" title="Open Account Quota & Guardrails">
+              <span class="dot" id="hdrQuotaDot" style="background:var(--pico-green);"></span>
+              <span id="hdrQuotaText">⚡ claude 74% · agy 88% · codex 92%</span>
+            </button>
+            <span class="bar-divider"></span>
+            <button class="eye-btn compact muted" id="clearOrbitBtn">Clear Orbit</button>
           </div>
         </div>
 
-        <!-- 3-Column Cloud Crystal Deck -->
+        <!-- 3-COLUMN CLOUD CRYSTAL LAYOUT -->
         <div class="deck">
-          <!-- Left Sidebar (PICO Settings Style) -->
-          <div class="sidebar">
-            <div class="section-hdr"><span>WORKSPACES</span><span id="wsCount">2</span></div>
+
+          <!-- LEFT SIDEBAR: WORKSPACES -->
+          <div class="sidebar" id="leftSidebar">
+            <div class="section-hdr">
+              <span>WORKSPACES</span>
+              <span id="wsCount">3</span>
+            </div>
             <div class="ws-list" id="wsList"></div>
             <div class="h-divider"></div>
-            <input class="crystal-input" id="newWsInput" placeholder="~/Projects/my-app" />
-            <button class="eye-btn blue full" id="addWsBtn">+ Add Workspace</button>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <input class="crystal-input" id="newWsInput" placeholder="~/Projects/my-app" />
+              <button class="eye-btn blue full" id="addWsBtn">+ Add Workspace</button>
+            </div>
           </div>
 
-          <!-- Center Embedded 3D Orbit Stage -->
+          <!-- CENTER STAGE: LIVE 3D NEURAL SWARM ORBIT + SLOTS + FOCUSED ACTION STRIP -->
           <div class="stage-card" id="stageCard">
-            <div class="stage-path-row">
-              <span id="stagePath">~/Projects/spatial-agents</span>
-              <span id="dropHint" style="color:var(--pico-blue);font-weight:600;display:none;">Drop role into 3D Orbit</span>
+            <div class="stage-hdr">
+              <div class="stage-path" id="stagePath">~/Projects/spatial-agents</div>
+              <div style="display:flex;align-items:center;gap:2px;">
+                <button class="eye-btn compact green" id="storyBtn">▶ Story</button>
+                <span class="bar-divider"></span>
+                <button class="eye-btn compact blue" id="dockOrbitBtn" style="display:none;">↺ Dock Orbit</button>
+                <span class="bar-divider" id="dockOrbitDiv" style="display:none;"></span>
+                <button class="eye-btn compact" id="deskWindowBtn">✦ Desk Window</button>
+              </div>
             </div>
-            <div class="canvas-wrap">
+
+            <!-- Interactive WebGL2 3D Orbit Canvas (Direct 3D Free-Drag anywhere in space!) -->
+            <div class="stage-canvas-wrap" id="stageCanvasWrap">
               <canvas id="orbitCanvas"></canvas>
+
+              <!-- Live Neural Wire Whisper Pill -->
+              <div class="wire-whisper" id="wireWhisper">
+                <span class="dot" id="whisperDot" style="background:var(--pico-green);"></span>
+                <span class="w-route" id="whisperRoute" style="color:var(--pico-green);">Orchestrator ──⚡──▶ Architect</span>
+                <span class="w-body" id="whisperBody">· syncing spatial placement &amp; state</span>
+              </div>
+
+              <!-- Non-clipping projected captions -->
+              <div class="bot-label-layer" id="botLabelLayer"></div>
+
+              <!-- Low-Quota / Approval Floating Cloud Crystal Decision Callout -->
+              <div class="decision-callout" id="decisionCallout">
+                <span id="decisionText" style="font-weight:600;color:var(--pico-amber);">⚠ claude quota low (10% · resets 42m)</span>
+                <span class="bar-divider"></span>
+                <button class="eye-btn compact green" id="decisionPrimaryBtn">Switch → codex (92%)</button>
+                <span class="bar-divider"></span>
+                <button class="eye-btn compact blue" id="decisionQuotaBtn">Quota</button>
+                <button class="eye-btn compact muted" id="decisionPauseBtn">Pause</button>
+              </div>
+
+              <div class="stage-hint" id="stageHint">Drag 3D orbit directly to move in X/Y (scroll for +Z depth) · Drag roles from right to grow emerald wires</div>
             </div>
+
+            <!-- 4 Orbital Slot Controls -->
             <div class="slot-strip" id="slotStrip"></div>
             <div class="h-divider"></div>
+
+            <!-- Focused Agent Quick Action Strip -->
             <div class="focus-strip" id="focusStrip"></div>
           </div>
 
-          <!-- Right Column: Role Orbit / Panes -->
-          <div class="right-card">
+          <!-- RIGHT COLUMN: ROLE ORBIT & PANES -->
+          <div class="right-card" id="rightColumn">
             <div class="tab-row">
-              <button class="eye-btn active full" id="tabRoles">Role Orbit</button>
+              <button class="eye-btn active full" id="tabRoles" style="flex:1;">Role Orbit</button>
               <span class="bar-divider"></span>
-              <button class="eye-btn full" id="tabPanes">Panes (3)</button>
+              <button class="eye-btn muted full" id="tabPanes" style="flex:1;">Panes (3)</button>
             </div>
             <div class="h-divider"></div>
 
-            <div id="rolesView" style="flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;">
-              <div style="font-size:10px;font-weight:700;color:var(--ink-muted);padding:0 4px;">AGENT CLI RUNTIME</div>
-              <div class="rt-row" id="rtRow"></div>
+            <!-- Roles View -->
+            <div id="rolesView" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
+              <div style="display:flex;flex-direction:column;gap:4px;">
+                <div class="section-hdr" style="padding:0 4px;">
+                  <span>AGENT CLI RUNTIME</span>
+                  <span style="font-size:9.5px;font-weight:600;">QUOTA LEFT</span>
+                </div>
+                <div class="rt-row" id="rtRow"></div>
+              </div>
               <div class="h-divider"></div>
               <div class="role-list" id="roleList"></div>
               <div class="h-divider"></div>
-              <button class="eye-btn blue full" id="autoFillBtn" style="height:38px;font-size:13px;">✦ Auto-Fill 4-Bot Team</button>
+              <button class="eye-btn blue full" id="autoFillBtn">✦ Auto-Fill 4-Bot Team</button>
             </div>
 
-            <div id="panesView" class="pane-list" style="display:none;"></div>
+            <!-- Panes View -->
+            <div id="panesView" style="display:none;flex-direction:column;gap:8px;flex:1;overflow-y:auto;"></div>
           </div>
         </div>
 
-        <!-- Bottom Mission Row -->
-        <div class="mission-row">
+        <!-- BOTTOM SHARED MISSION BAR -->
+        <div class="mission-bar" id="missionBar">
           <span style="font-size:12px;font-weight:600;color:var(--ink-secondary);">Mission</span>
-          <input class="crystal-input" id="missionInput" value="Build & verify feature end-to-end with tests and spatial UX review" />
+          <input class="crystal-input" id="missionInput" value="Build &amp; verify feature end-to-end with tests and spatial UX review" style="flex:1;" />
           <span class="bar-divider"></span>
-          <button class="eye-btn green" id="runTeamBtn" style="font-size:13px;height:36px;">▶ Run Team Together</button>
+          <button class="eye-btn green" id="runTeamBtn">▶ Run Team Together</button>
         </div>
 
-        <!-- Modal: 3D Bot Style Studio (10 Grok Bots + Swarm Blobs Mix + Cute Dot) -->
+        <!-- MODAL 1: 25-BOT STYLE PICKER STUDIO (isOccluded = true) -->
         <div class="modal-scrim" id="botModal">
           <div class="modal-card" onclick="event.stopPropagation()">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <div>
-                <div style="font-size:17px;font-weight:700;">3D Bot Style Studio</div>
-                <div style="font-size:12px;color:var(--ink-secondary);">Applies live to the 3D Hub Orbit, pop-out 3D Pods, and MR Room Mode.</div>
+                <div style="font-size:18px;font-weight:700;">3D Bot &amp; Sculpture Studio</div>
+                <div style="font-size:12px;color:var(--ink-secondary);">Applies live to Center Orchestrator, 3D Hub Orbit, pop-out 3D Pods, and MR Room Mode.</div>
               </div>
               <button class="eye-btn blue" id="botModalDone">Done</button>
             </div>
             <div class="h-divider"></div>
-            <div class="bot-grid" id="botFeaturedGrid"></div>
-            <div style="font-size:10.5px;font-weight:700;color:var(--ink-muted);letter-spacing:0.05em;">10 SQUISHY 3D BOT STYLES</div>
-            <div class="bot-grid" id="botTenGrid"></div>
+            <div class="modal-scroll">
+              <div class="bot-grid" id="botFeaturedGrid"></div>
+              <div class="h-divider"></div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--ink-muted);letter-spacing:0.05em;">25 SQUISHY 3D BOT STYLES (bot_01 .. bot_25)</div>
+              <div class="bot-grid" id="botAllGrid"></div>
+            </div>
           </div>
         </div>
 
-        <!-- Modal: SSH Host Profile -->
+        <!-- MODAL 2: ACCOUNT QUOTA & GUARDRAILS (isOccluded = true) -->
+        <div class="modal-scrim" id="quotaModal">
+          <div class="modal-card" onclick="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:18px;font-weight:700;">Account Quota &amp; Guardrails</div>
+                <div style="font-size:12px;color:var(--ink-secondary);">Track remaining CLI capacity across agy, claude, codex, and hermes to prevent mid-task stalls.</div>
+              </div>
+              <button class="eye-btn blue" id="quotaModalDone">Done</button>
+            </div>
+            <div class="h-divider"></div>
+            <div class="modal-scroll">
+              <div style="font-size:10.5px;font-weight:700;color:var(--ink-muted);letter-spacing:0.05em;">PROVIDER ACCOUNTS</div>
+              <div class="quota-grid" id="quotaCardsGrid"></div>
+              <div class="h-divider"></div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--ink-muted);letter-spacing:0.05em;">GUARDRAILS</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <span style="font-size:12px;color:var(--ink-secondary);margin-right:4px;">Reserve Floor</span>
+                  <button class="eye-btn compact" data-floor="10">10%</button>
+                  <button class="eye-btn compact active" data-floor="15">15%</button>
+                  <button class="eye-btn compact" data-floor="20">20%</button>
+                </div>
+                <span class="bar-divider"></span>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <span style="font-size:12px;color:var(--ink-secondary);margin-right:4px;">Policy</span>
+                  <button class="eye-btn compact active" data-policy="pause_ask">Pause &amp; Ask</button>
+                  <button class="eye-btn compact" data-policy="warn_only">Warn Only</button>
+                  <button class="eye-btn compact" data-policy="auto_fallback">Auto-Fallback</button>
+                </div>
+              </div>
+              <div id="policyDesc" style="font-size:11px;color:var(--ink-muted);"></div>
+              <div class="h-divider"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span style="font-size:10.5px;font-weight:700;color:var(--ink-muted);letter-spacing:0.05em;">DEMO QUICK-TEST SCENARIOS</span>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <button class="eye-btn compact green" id="qDemoHealthy">Healthy</button>
+                  <span class="bar-divider"></span>
+                  <button class="eye-btn compact amber" id="qDemoClaudeLow">Claude Low 10%</button>
+                  <span class="bar-divider"></span>
+                  <button class="eye-btn compact red" id="qDemoClaudeZero">Claude 0%</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODAL 3: SSH HOST PROFILE (isOccluded = true) -->
         <div class="modal-scrim" id="sshModal">
-          <div class="modal-card" style="max-width:560px;" onclick="event.stopPropagation()">
+          <div class="modal-card" style="max-width:540px;" onclick="event.stopPropagation()">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <div>
                 <div style="font-size:17px;font-weight:700;">SSH Host Profile (herdr-core)</div>
-                <div style="font-size:12px;color:var(--ink-secondary);">3D Orbit hides cleanly (`isOccluded = true`) so bots never poke through.</div>
+                <div style="font-size:12px;color:var(--ink-secondary);">Pure-Rust russh JNI core (zero open ports, LAN / Tailscale). 3D Orbit hides cleanly (`isOccluded = true`).</div>
               </div>
               <button class="eye-btn muted" id="sshModalClose">Close</button>
             </div>
             <div class="h-divider"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input class="crystal-input" placeholder="Profile Name (optional)" />
+              <input class="crystal-input" placeholder="Profile Name (e.g. omarchy-workstation)" />
               <input class="crystal-input" placeholder="SSH Username" />
             </div>
             <div style="display:grid;grid-template-columns:3fr 1fr;gap:8px;">
               <input class="crystal-input" placeholder="Host IP or Tailscale hostname" />
               <input class="crystal-input" value="22" />
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:4px;">
+            <div style="display:flex;justify-content:flex-end;gap:6px;">
               <button class="eye-btn muted" id="sshCancelBtn">Cancel</button>
               <button class="eye-btn blue" id="sshSaveBtn">Save &amp; Connect</button>
             </div>
@@ -534,99 +973,205 @@
         </div>
       </div>
 
-      <!-- FLOATING BOTTOM CLOUD CRYSTAL AUGMENT BAR (24dp below bottom edge, transparent glass) -->
-      <div class="augment-bar">
+      <!-- FLOATING BOTTOM CLOUD CRYSTAL AUGMENT BAR (24dp below bottom edge) -->
+      <div class="augment-bar" id="augmentBar">
         <button class="eye-btn active" id="augDemo"><span class="dot" style="background:var(--pico-green);"></span> Demo</button>
         <button class="eye-btn" id="augSsh">Live SSH</button>
         <span class="bar-divider"></span>
         <button class="eye-btn" id="augHost">+ SSH Host</button>
-        <button class="eye-btn" id="augBot">Bot: Swarm Blobs</button>
+        <button class="eye-btn" id="augBot">3D Bot Style (25): Swarm Blobs</button>
         <span class="bar-divider"></span>
         <button class="eye-btn" id="augPopPods">✦ Pop Out Pods (3)</button>
         <button class="eye-btn" id="augRoom">✦ Room Mode</button>
       </div>
+
+      <!-- FREESTANDING DESK WINDOW PREVIEW (SwarmOrbitDeskScreen Volumetric Container) -->
+      <div class="desk-window" id="deskWindow">
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:12.5px;font-weight:700;">SwarmOrbitDeskScreen · Freestanding Tabletop Volumetric Window (`0.62×0.44×0.62 m`)</div>
+          <button class="eye-btn compact muted" id="closeDeskBtn">Dock Back</button>
+        </div>
+        <div class="desk-stage" id="deskStageBots"></div>
+        <div class="desk-lip" id="deskLipBar">
+          <span class="dot" id="deskLipDot" style="background:var(--pico-green);"></span>
+          <span id="deskLipText" style="font-size:12.5px;font-weight:700;flex:1;">spatial-agents · 1+3</span>
+          <button class="eye-btn compact green" id="deskLipActionBtn" style="display:none;">Switch → codex</button>
+          <span class="bar-divider"></span>
+          <button class="eye-btn compact blue" id="deskLipTermBtn">Terminal</button>
+          <button class="eye-btn compact muted" id="deskLipDockBtn">Dock Back</button>
+        </div>
+      </div>
     </div>
 
-    <!-- RIGHT SIDE POP-OUT: Live Terminal Window (Placement.right) -->
+    <!-- RIGHT POP-OUT: LIVE TERMINAL WINDOW (Placement.right) -->
     <div class="side-window term-window" id="rightTermWindow">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
           <div style="font-size:14px;font-weight:700;" id="termTitle">Refactor Architect</div>
-          <div style="font-size:10.5px;color:var(--ink-secondary);">Opens strictly on RIGHT of board</div>
+          <div style="font-size:10.5px;color:var(--ink-secondary);">Planar Terminal · Placement.right</div>
         </div>
-        <button class="eye-btn muted" id="closeTermBtn">Close</button>
+        <button class="eye-btn compact muted" id="closeTermBtn">Close</button>
       </div>
       <div class="h-divider"></div>
       <div style="display:flex;align-items:center;gap:4px;">
-        <button class="eye-btn active">Live Terminal</button>
+        <button class="eye-btn compact active">Live Terminal</button>
         <span class="bar-divider"></span>
-        <button class="eye-btn muted">Full History</button>
+        <button class="eye-btn compact muted">Full History</button>
       </div>
       <div class="term-surface" id="termSurface">
         <div style="color:#0369a1;font-weight:600;">● herdr-core attach agent-refactor</div>
-        <div style="color:#64748b;">────────────────────────────────────</div>
-        <div>Scanning PICO OS 6.3.4 Spatial Compose DSL…</div>
-        <div style="color:#15803d;">✓ Cloud Crystal Day Theme active</div>
-        <div style="color:#15803d;">✓ 3-point studio lighting enabled</div>
+        <div style="color:#64748b;">──────────────────────────────────</div>
+        <div>PICO Spatial SDK 6.3.4 · Cloud Crystal Day</div>
+        <div style="color:#15803d;">✓ 25 squishy GLB bot models bundled</div>
+        <div style="color:#15803d;">✓ AccountQuotaController + Guardrails live</div>
+        <div style="color:#15803d;">✓ 640dp Planar headroom verified (+0.22m Z)</div>
         <div style="color:#2563eb;">&gt; Ready for live SSH PTY input_</div>
       </div>
       <div style="display:flex;gap:6px;">
         <input class="crystal-input" id="termInput" placeholder="Send prompt to terminal…" />
-        <button class="eye-btn blue" id="termSendBtn">Send</button>
+        <button class="eye-btn compact blue" id="termSendBtn">Send</button>
       </div>
     </div>
   </div>
 
+  <!-- VERIFIED REAL PROJECT ARCHITECTURE & SPEC STRIP -->
+  <section class="spec-strip">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <div style="font-size:15px;font-weight:700;">Verified Spatial Agents Architecture (1:1 Real Codebase Spec)</div>
+        <div style="font-size:11.5px;color:var(--ink-secondary);">PICO Space Program 2026 · Native Kotlin Compose + PICO Spatial SDK 6.3.4 + Pure-Rust `russh` JNI (`arm64-v8a`)</div>
+      </div>
+      <div class="spec-code" style="font-weight:700;color:var(--pico-green);">69 / 69 JVM Unit Tests Passing · 25 Bundled GLB Bots</div>
+    </div>
+    <div class="spec-grid">
+      <div class="spec-box">
+        <span class="spec-k">Window &amp; Glass Baseline</span>
+        <span class="spec-v">PICO OS 6.3 Cloud Crystal</span>
+        <span class="spec-d">Planar `1240×740 dp` with `materialbackground = 1` (zero root `backgroundMaterial` sheet), bottom `HubControlAugment` (`BottomFront`, `24dp` offset), `Placement.left` 3D Pods &amp; `Placement.right` Terminals, compositor `SpatialHoverEffectGroup` eye-focus capsules.</span>
+      </div>
+      <div class="spec-box">
+        <span class="spec-k">Two-Plane Control &amp; Quota</span>
+        <span class="spec-v">russh JNI + AccountQuota</span>
+        <span class="spec-d">Lightweight SSH control plane (`herdr-core` / `herdr`) + offline `DemoAgentBackend`. `AccountQuotaController` tracks `agy`, `claude`, `codex`, `hermes` headroom with `10/15/20%` Reserve Floor &amp; `Pause &amp; Ask / Warn Only / Auto-Fallback`.</span>
+      </div>
+      <div class="spec-box">
+        <span class="spec-k">25 Pure Bots &amp; 640dp Headroom</span>
+        <span class="spec-v">NeuralSwarmChoreography</span>
+        <span class="spec-d">25 Blender `.blend`/`.glb` bots (`bot_01_pink_orb`..`bot_25_plum_owl`), guaranteed distinct Orchestrator + subagents, zero bot rings/crowns, emerald `#10F084` curved Bezier neural wires, and zero-clipping stuck approach (`HUB_APPROACH_Z = 0.22m` + `clampHubApproachZ`).</span>
+      </div>
+      <div class="spec-box">
+        <span class="spec-k">Spatial Interaction &amp; Launch</span>
+        <span class="spec-v">OrbitFreeDrag + Launch 1.20s</span>
+        <span class="spec-d">`InteractableComponent` + `CollisionComponent` (`0.18m` sphere) + `detectSpatialDragGesture` move the live 3D Orbit anywhere in X/Y/Z with tabletop pitch leveling (`18°→0°`) and `↺ Dock Orbit`. Snappy `1.20s` non-blank `SpatialLaunchAnimator` (`>=0.25f` initial alpha).</span>
+      </div>
+    </div>
+  </section>
+
 <script>
-// ─── App State Mirroring Spatial Agents Kotlin Models ───
+// ═══════════════════════════════════════════════════════════════════════════
+// 1:1 DATA MODELS MIRRORING REAL KOTLIN CODEBASE
+// ═══════════════════════════════════════════════════════════════════════════
 const ROLES = [
-  { id:'architect', name:'Architect',  desc:'Designs plan & coordinates tasks', hex:'#0ea5e9', blob:'blue_cloud' },
-  { id:'builder',   name:'Builder',    desc:'Implements features & edits code', hex:'#10b981', blob:'pink_orb' },
-  { id:'qa',        name:'QA Tester',  desc:'Runs tests & verifies builds',     hex:'#f59e0b', blob:'orange_tri' },
-  { id:'reviewer',  name:'Reviewer',   desc:'Audits diff, safety & spatial UX', hex:'#8b5cf6', blob:'violet_star' },
-  { id:'researcher',name:'Researcher', desc:'Inspects SDK APIs & references',   hex:'#ec4899', blob:'silver_drop' },
+  { id:'architect',  name:'Architect',  desc:'Designs plan & coordinates tasks', hex:'#0ea5e9', defaultBot:'bot_02_blue_cloud' },
+  { id:'builder',    name:'Builder',    desc:'Implements features & edits code', hex:'#10b981', defaultBot:'bot_01_pink_orb' },
+  { id:'qa',         name:'QA Tester',  desc:'Runs tests & verifies builds',     hex:'#f59e0b', defaultBot:'bot_04_orange_tri' },
+  { id:'reviewer',   name:'Reviewer',   desc:'Audits diff, safety & spatial UX', hex:'#8b5cf6', defaultBot:'bot_03_violet_star' },
+  { id:'researcher', name:'Researcher', desc:'Inspects SDK APIs & references',   hex:'#ec4899', defaultBot:'bot_05_silver_drop' },
 ];
+
 const RUNTIMES = ['agy', 'claude', 'codex', 'hermes'];
+
+// Exact 2 featured + all 25 real squishy bots from BotStyleCatalog.kt (bot_01 .. bot_25)
 const BOT_STYLES = [
-  { id:'swarm_blobs', name:'Swarm Blobs (Mix)', short:'Swarm Blobs', sub:'Role-matched Grok squishy shapes', hex:'#ff1478', featured:true },
-  { id:'cute_dot',    name:'Cute Dot',          short:'Cute Dot',    sub:'Classic pearl orb with visor & halo', hex:'#38bdf8', featured:true },
-  { id:'pink_orb',    name:'1. Pink Orb',       short:'Pink Orb',    sub:'Plump hot-pink mochi sphere', hex:'#ff1478' },
-  { id:'blue_cloud',  name:'2. Blue Cloud',     short:'Blue Cloud',  sub:'Fluffy scalloped azure cloud', hex:'#1688ff' },
-  { id:'violet_star', name:'3. Violet Star',    short:'Violet Star', sub:'Puffy 4-point clover · happy ^ ^', hex:'#9b70ff' },
-  { id:'orange_tri',  name:'4. Orange Triangle',short:'Orange Tri',  sub:'Chubby rounded tangerine triangle', hex:'#ff780a' },
-  { id:'silver_drop', name:'5. Silver Drop',    short:'Silver Drop', sub:'Smooth slate teardrop · sleepy - -', hex:'#858b94' },
-  { id:'mint_heart',  name:'6. Mint Heart',     short:'Mint Heart',  sub:'Plump fresh-mint heart · happy ^ ^', hex:'#1ad99a' },
-  { id:'sunny_flower',name:'7. Sunny Daisy',    short:'Sunny Daisy', sub:'Warm buttercup 5-petal blossom', hex:'#ffc414' },
-  { id:'coral_bean',  name:'8. Coral Bean',     short:'Coral Bean',  sub:'Squishy coral jelly bean', hex:'#ff5c58' },
-  { id:'cyan_hex',    name:'9. Cyan Hexagon',   short:'Cyan Hex',    sub:'Inflated electric-aqua gem cushion', hex:'#00c8e8' },
-  { id:'indigo_moon', name:'10. Indigo Moon',   short:'Indigo Moon', sub:'Dreamy periwinkle crescent + star', hex:'#5b6bff' },
+  { id:'swarm_blobs', name:'Swarm Blobs (Mix)', short:'Swarm Blobs', sub:'Each role gets its own Grok-style squishy shape', hex:'#ff1478', featured:true },
+  { id:'cute_dot',    name:'Cute Dot',          short:'Cute Dot',    sub:'Classic pearl orb with visor, blush & top halo',  hex:'#38bdf8', featured:true, shape:'sphere', eye:'pill' },
+  { id:'bot_01_pink_orb',          name:'1. Pink Orb',           short:'Pink Orb',       sub:'Plump hot-pink mochi sphere · pill eyes',                   hex:'#ff1478', shape:'sphere',    eye:'pill' },
+  { id:'bot_02_blue_cloud',        name:'2. Blue Cloud',         short:'Blue Cloud',     sub:'Fluffy scalloped azure cloud · pill eyes',                  hex:'#1688ff', shape:'cloud',     eye:'pill' },
+  { id:'bot_03_violet_star',       name:'3. Violet Star',        short:'Violet Star',    sub:'Puffy 4-point clover star · happy ^ ^ eyes',                hex:'#9b70ff', shape:'star4',     eye:'happy' },
+  { id:'bot_04_orange_tri',        name:'4. Orange Triangle',    short:'Orange Tri',     sub:'Chubby rounded tangerine triangle · pill eyes',             hex:'#ff780a', shape:'tri',       eye:'pill' },
+  { id:'bot_05_silver_drop',       name:'5. Silver Drop',        short:'Silver Drop',    sub:'Smooth cool-slate teardrop · sleepy - - eyes',              hex:'#858b94', shape:'drop',      eye:'sleepy' },
+  { id:'bot_06_mint_heart',        name:'6. Mint Heart',         short:'Mint Heart',     sub:'Plump fresh-mint heart · happy ^ ^ eyes',                   hex:'#1ad99a', shape:'heart',     eye:'happy' },
+  { id:'bot_07_sunny_flower',      name:'7. Sunny Daisy',        short:'Sunny Daisy',    sub:'Warm buttercup 5-petal blossom · pill eyes',                hex:'#ffc414', shape:'flower5',   eye:'pill' },
+  { id:'bot_08_coral_bean',        name:'8. Coral Bean',         short:'Coral Bean',     sub:'Squishy coral jelly bean · tilted pill eyes',               hex:'#ff5c58', shape:'bean',      eye:'tilt' },
+  { id:'bot_09_cyan_hexagon',      name:'9. Cyan Hexagon',       short:'Cyan Hex',       sub:'Inflated electric-aqua gem cushion · pill eyes',            hex:'#00c8e8', shape:'hex',       eye:'pill' },
+  { id:'bot_10_indigo_moon',       name:'10. Indigo Moon',       short:'Indigo Moon',    sub:'Dreamy periwinkle crescent + star orb · sleepy eyes',       hex:'#5b6bff', shape:'drop',      eye:'sleepy' },
+  { id:'bot_11_peach_dumpling',    name:'11. Peach Dumpling',    short:'Peach Dumpling', sub:'Plump warm-peach mochi bao bun · happy ^ ^ eyes',           hex:'#ff9e7d', shape:'dumpling',  eye:'happy' },
+  { id:'bot_12_lime_clover',       name:'12. Lime Clover',       short:'Lime Clover',    sub:'Chubby 3-leaf lucky lime clover · pill eyes',               hex:'#4ade80', shape:'clover3',   eye:'pill' },
+  { id:'bot_13_berry_ghost',       name:'13. Berry Ghost',       short:'Berry Ghost',    sub:'Scalloped-hem lavender-berry ghostie · pill eyes',          hex:'#c084fc', shape:'ghost',     eye:'pill' },
+  { id:'bot_14_lemon_starfish',    name:'14. Lemon Starfish',    short:'Lemon Starfish', sub:'Plump 5-arm lemon-yellow starfish · happy ^ ^ eyes',        hex:'#fde047', shape:'star5',     eye:'happy' },
+  { id:'bot_15_sky_whale',         name:'15. Sky Whale',         short:'Sky Whale',      sub:'Chubby sky-blue baby whale-pebble · pill eyes',             hex:'#38bdf8', shape:'pill_h',    eye:'pill' },
+  { id:'bot_16_rose_tulip',        name:'16. Rose Tulip',        short:'Rose Tulip',     sub:'Soft rose-pink 3-petal tulip puff · pill eyes',             hex:'#fb7185', shape:'tulip',     eye:'pill' },
+  { id:'bot_17_teal_diamond',      name:'17. Teal Diamond',      short:'Teal Diamond',   sub:'Squishy aqua-teal rounded lozenge · tilted pill eyes',      hex:'#2dd4bf', shape:'diamond',   eye:'tilt' },
+  { id:'bot_18_apricot_cat',       name:'18. Apricot Cat',       short:'Apricot Cat',    sub:'Round apricot mochi orb with cat ears · happy ^ ^ eyes',    hex:'#fb923c', shape:'cat',       eye:'happy' },
+  { id:'bot_19_periwinkle_pill',   name:'19. Periwinkle Pill',   short:'Periwinkle Pill',sub:'Chubby marshmallow periwinkle capsule · sleepy - - eyes',   hex:'#818cf8', shape:'pill_h',    eye:'sleepy' },
+  { id:'bot_20_emerald_sprout',    name:'20. Emerald Sprout',    short:'Emerald Sprout', sub:'Plump emerald pebble with tiny top sprout · pill eyes',     hex:'#10b981', shape:'dumpling',  eye:'pill' },
+  { id:'bot_21_magenta_butterfly', name:'21. Magenta Butterfly', short:'Butterfly',      sub:'Puffy magenta 2-wing butterfly cushion · happy ^ ^ eyes',   hex:'#e879f9', shape:'butterfly', eye:'happy' },
+  { id:'bot_22_gold_crown',        name:'22. Gold Crown',        short:'Gold Crown',     sub:'Chubby golden-amber 3-peak crown puff · pill eyes',         hex:'#fbbf24', shape:'crown',     eye:'pill' },
+  { id:'bot_23_ice_penguin',       name:'23. Ice Penguin',       short:'Ice Penguin',    sub:'Glacier-ice pear pebble with flipper nubs · pill eyes',     hex:'#67e8f9', shape:'drop',      eye:'pill' },
+  { id:'bot_24_crimson_apple',     name:'24. Crimson Apple',     short:'Crimson Apple',  sub:'Plump dimpled candy-apple red cushion · happy ^ ^ eyes',    hex:'#f43f5e', shape:'apple',     eye:'happy' },
+  { id:'bot_25_plum_owl',          name:'25. Plum Owl',          short:'Plum Owl',       sub:'Rounded plum-purple cushion with ear tufts · sleepy - - eyes', hex:'#a855f7', shape:'cat',    eye:'sleepy' },
 ];
+
+const FALLBACK_BOT_POOL = [
+  'bot_06_mint_heart','bot_07_sunny_flower','bot_09_cyan_hexagon','bot_08_coral_bean','bot_10_indigo_moon',
+  'bot_11_peach_dumpling','bot_12_lime_clover','bot_13_berry_ghost','bot_14_lemon_starfish','bot_15_sky_whale',
+  'bot_16_rose_tulip','bot_17_teal_diamond','bot_18_apricot_cat','bot_19_periwinkle_pill','bot_20_emerald_sprout',
+  'bot_21_magenta_butterfly','bot_22_gold_crown','bot_23_ice_penguin','bot_24_crimson_apple','bot_25_plum_owl',
+  'bot_02_blue_cloud','bot_04_orange_tri','bot_03_violet_star','bot_05_silver_drop','bot_01_pink_orb',
+];
+
+function makeDefaultProviders() {
+  return {
+    agy:    { rt:'agy',    name:'Google Antigravity', plan:'Pro · AI Credits',  pct:88, win:'5h Session',  reset:'resets 1h 40m', sec:null,     secPct:null, credit:'1,420 AI Credits' },
+    claude: { rt:'claude', name:'Anthropic Claude',   plan:'Max 5x',            pct:74, win:'5h Session',  reset:'resets 2h 18m', sec:'Weekly', secPct:61,   credit:null },
+    codex:  { rt:'codex',  name:'OpenAI Codex',       plan:'Pro',               pct:92, win:'5h Session',  reset:'resets 3h 50m', sec:'Weekly', secPct:79,   credit:null },
+    hermes: { rt:'hermes', name:'Hermes Router',      plan:'Prepaid Credits',   pct:58, win:'Monthly Cap', reset:'resets 12d',    sec:null,     secPct:null, credit:'$14.60 / $25 left' },
+  };
+}
+
+let quotaState = {
+  providers: makeDefaultProviders(),
+  reserveFloor: 15,
+  policy: 'pause_ask', // 'pause_ask' | 'warn_only' | 'auto_fallback'
+};
 
 const WORKSPACES = [
   {
-    path:'~/Projects/spatial-agents', name:'spatial-agents', coreStyle:'knot',
+    path:'~/Projects/spatial-agents', name:'spatial-agents',
     agents:[
-      { id:'agent-refactor', name:'Refactor Architect', role:'architect', status:'RUNNING', task:'Implementing multi-window placement & state sync', model:'claude-sonnet-4' },
-      { id:'agent-tests',    name:'Integration QA',     role:'qa',        status:'ERROR',   task:'Failed: russh handshake integration test timed out', model:'codex-mini' },
-      { id:'agent-docs',     name:'Docs & Reviewer',    role:'reviewer',  status:'IDLE',    task:'Standing by — ready for code review or doc updates', model:'gemini-2.5-flash' },
+      { id:'agent-refactor', name:'Refactor Architect', role:'architect', rt:'claude', status:'RUNNING', task:'Wiring 25-bot catalog & 640dp Planar Z-headroom', model:'claude-sonnet-4' },
+      { id:'agent-tests',    name:'Integration QA',     role:'qa',        rt:'codex',  status:'RUNNING', task:'Running 69 JVM unit tests & adb headset verify', model:'codex-mini' },
+      { id:'agent-docs',     name:'Docs & Reviewer',    role:'reviewer',  rt:'agy',    status:'IDLE',    task:'Standing by — ready for spatial UX & diff audit', model:'gemini-2.5-pro' },
     ],
     slots:[
       { role:'architect', rt:'claude', agentId:'agent-refactor' },
       { role:'qa',        rt:'codex',  agentId:'agent-tests' },
       { role:'reviewer',  rt:'agy',    agentId:'agent-docs' },
       null,
-    ]
+    ],
   },
   {
-    path:'~/Projects/herdr-core', name:'herdr-core', coreStyle:'crystal',
+    path:'~/Projects/herdr-core', name:'herdr-core',
     agents:[
-      { id:'agent-deploy', name:'Release Engineer', role:'builder', status:'NEEDS_APPROVAL', task:'cargo run --bin herdr-core -- migrate --apply --backup', model:'gemini-2.5-pro' },
+      { id:'agent-deploy', name:'Release Builder', role:'builder', rt:'claude', status:'NEEDS_APPROVAL', task:'cargo run --bin herdr-core -- migrate --apply --backup', model:'claude-sonnet-4' },
+      { id:'agent-audit',  name:'Protocol QA',     role:'qa',      rt:'hermes', status:'RUNNING',        task:'Validating bidirectional stdio framing over russh',      model:'hermes-router' },
     ],
     slots:[
-      { role:'builder', rt:'agy', agentId:'agent-deploy' },
+      { role:'builder', rt:'claude', agentId:'agent-deploy' },
+      { role:'qa',      rt:'hermes', agentId:'agent-audit' },
+      null, null,
+    ],
+  },
+  {
+    path:'~/Projects/gliff-server', name:'gliff-server',
+    agents:[
+      { id:'agent-stream', name:'H.264 Streamer', role:'builder', rt:'codex', status:'IDLE', task:'On-demand live screen plane ready on request', model:'codex-pro' },
+    ],
+    slots:[
+      { role:'builder', rt:'codex', agentId:'agent-stream' },
       null, null, null,
-    ]
-  }
+    ],
+  },
 ];
 
 let activeWsIdx = 0;
@@ -635,51 +1180,272 @@ let rightTab = 'roles';
 let focusedSlot = 0;
 let selectedBotStyle = 'swarm_blobs';
 let isOccluded = false;
+let pausedLowQuotaSlots = new Set();
 
-// Abstract 3D Sculpture Preview State
-let coreSculpture = 'knot'; // 'knot' | 'crystal' | 'gyro' | 'monoliths'
-let showThoughtShards = true;
-let showRoleHalos = true;
-let showRippleBase = true;
-let camYaw = 0.0, camPitch = 0.27, targetYaw = 0.0, targetPitch = 0.27;
+// Free 3D Orbit Drag Pose (mirrors OrbitFreeDragMath.kt)
+let freePose = { x: 0, y: 0, z: 0, isDragging: false };
+let isReturningOrbit = false;
+
+// Snappy 1.20s Non-Blank SpatialLaunchAnimator state
+const LAUNCH_DURATION_SEC = 1.20;
+let launchElapsedSec = 0;
+let launchStartMs = performance.now();
+
+// Celebration & Neural Wire Pulse state
+let celebrationTimer = 0;
+let shockwaveProgress = 1.1;
+let activePulses = [];
+let wireGrows = [0, 0, 0, 0];
+let slotStepBlends = [0, 0, 0, 0];
+let orchStepBlend = 0;
+let storyRunning = false;
 
 const curWs = () => WORKSPACES[activeWsIdx];
 const statusColor = (s) => s==='RUNNING' ? '#16a34a' : (s==='NEEDS_APPROVAL' ? '#b45309' : (s==='ERROR' ? '#dc2626' : '#64748b'));
 
+// ═══════════════════════════════════════════════════════════════════════════
+// ACCOUNT QUOTA HELPERS (1:1 AccountQuotaModels.kt)
+// ═══════════════════════════════════════════════════════════════════════════
+function quotaHealthFor(rt) {
+  const pct = quotaState.providers[rt].pct;
+  if (pct <= 0) return 'EXHAUSTED';
+  if (pct <= quotaState.reserveFloor) return 'CRITICAL';
+  if (pct < 35) return 'WARNING';
+  return 'HEALTHY';
+}
+const HEALTH_RANK = { HEALTHY:0, WARNING:1, CRITICAL:2, EXHAUSTED:3 };
+function worstHealth(runtimes = RUNTIMES) {
+  let best = 'HEALTHY';
+  for (const rt of runtimes) {
+    const h = quotaHealthFor(rt);
+    if (HEALTH_RANK[h] > HEALTH_RANK[best]) best = h;
+  }
+  return best;
+}
+function healthColor(h) {
+  if (h === 'HEALTHY') return '#16a34a';
+  if (h === 'WARNING') return '#b45309';
+  return '#dc2626';
+}
+function bestFallback(excludeRt) {
+  const cands = RUNTIMES.filter(r => r !== excludeRt).map(r => quotaState.providers[r]);
+  const above = cands.filter(p => p.pct > quotaState.reserveFloor);
+  const pool = above.length ? above : cands;
+  return pool.reduce((a, b) => (b.pct > a.pct ? b : a), pool[0]);
+}
+function compactHeaderSummary() {
+  const list = ['claude', 'agy', 'codex'];
+  if (HEALTH_RANK[quotaHealthFor('hermes')] >= HEALTH_RANK.CRITICAL) list.push('hermes');
+  return list.map(r => `${r} ${quotaState.providers[r].pct}%`).join(' · ');
+}
+function getLowQuotaSlotIndex(ws) {
+  for (let i = 0; i < ws.slots.length; i++) {
+    const sl = ws.slots[i];
+    if (!sl) continue;
+    const h = quotaHealthFor(sl.rt);
+    const key = `${ws.path}:${i}:${sl.rt}`;
+    if ((h === 'CRITICAL' || h === 'EXHAUSTED') && !pausedLowQuotaSlots.has(key)) {
+      return i;
+    }
+  }
+  return -2;
+}
+function enforceAutoFallback() {
+  if (quotaState.policy !== 'auto_fallback') return;
+  const ws = curWs();
+  ws.slots.forEach((sl, i) => {
+    if (!sl) return;
+    const h = quotaHealthFor(sl.rt);
+    if (h === 'CRITICAL' || h === 'EXHAUSTED') {
+      const fb = bestFallback(sl.rt);
+      if (fb && fb.pct > quotaState.providers[sl.rt].pct) {
+        const old = sl.rt;
+        sl.rt = fb.rt;
+        const ag = ws.agents.find(a => a.id === sl.agentId);
+        if (ag) ag.rt = fb.rt;
+        firePulse(-1, i, `Orchestrator ──⚡──▶ ${ROLES.find(r=>r.id===sl.role).name}`, `auto-fallback ${old} → ${fb.rt} (${fb.pct}%)`, '#16a34a');
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DISTINCT BOT RESOLVER (1:1 BotStyleCatalog.kt)
+// ═══════════════════════════════════════════════════════════════════════════
+function resolveOrchestratorBotId() {
+  return selectedBotStyle === 'swarm_blobs' ? 'bot_01_pink_orb' : selectedBotStyle;
+}
+function resolveUniqueSlotBotIds(ws) {
+  const used = new Set([resolveOrchestratorBotId()]);
+  return ws.slots.map(sl => {
+    if (!sl) return null;
+    const role = ROLES.find(r => r.id === sl.role) || ROLES[0];
+    const pref = role.defaultBot;
+    if (!used.has(pref)) { used.add(pref); return pref; }
+    const next = FALLBACK_BOT_POOL.find(id => !used.has(id)) || pref;
+    used.add(next);
+    return next;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// NEURAL CHOREOGRAPHY & LAUNCH TIMING (1:1 NeuralSwarmChoreography & SpatialLaunchAnimator)
+// ═══════════════════════════════════════════════════════════════════════════
+function easeOutCubic(u) { const x = Math.max(0, Math.min(1, u)); const inv = 1 - x; return 1 - inv*inv*inv; }
+function winProg(t, s, e) { return t <= s ? 0 : (t >= e ? 1 : (t - s)/(e - s)); }
+function springOvershoot(u, startScale, peak = 1.08) {
+  if (u <= 0) return startScale;
+  if (u >= 1) return 1;
+  const pU = 0.62;
+  if (u <= pU) return startScale + (peak - startScale) * easeOutCubic(u / pU);
+  const p = (u - pU) / (1 - pU);
+  return peak + (1 - peak) * (p*p*(3 - 2*p));
+}
+function evalLaunch(t) {
+  if (t >= LAUNCH_DURATION_SEC) {
+    return { ripple:1, orch:1, riseY:0, shock:1, hA:1, sA:1, sOff:0, rA:1, rOff:0, bA:1, bOff:0, augA:1, done:true };
+  }
+  const orchU = winProg(t, 0, 0.45), oe = easeOutCubic(orchU);
+  const hE = easeOutCubic(winProg(t, 0, 0.32));
+  const sE = easeOutCubic(winProg(t, 0, 0.36));
+  const rE = easeOutCubic(winProg(t, 0, 0.38));
+  const bE = easeOutCubic(winProg(t, 0, 0.40));
+  return {
+    ripple: 0.20 + 0.80 * oe,
+    orch: springOvershoot(orchU, 0.12, 1.08),
+    riseY: -0.08 * (1 - oe),
+    shock: easeOutCubic(winProg(t, 0.72, LAUNCH_DURATION_SEC)),
+    hA: 0.35 + 0.65 * hE,
+    sA: 0.28 + 0.72 * sE, sOff: 8 * (1 - sE),
+    rA: 0.28 + 0.72 * rE, rOff: 8 * (1 - rE),
+    bA: 0.28 + 0.72 * bE, bOff: 8 * (1 - bE),
+    augA: 0.30 + 0.70 * bE,
+    done: false,
+  };
+}
+function slotWireCap(t, idx) {
+  if (t >= LAUNCH_DURATION_SEC) return 1;
+  const s = 0.18 + idx * 0.10;
+  return easeOutCubic(winProg(t, s, s + 0.32));
+}
+function slotBotSpring(t, idx) {
+  if (t >= LAUNCH_DURATION_SEC) return 1;
+  const s = 0.35 + idx * 0.10;
+  return springOvershoot(winProg(t, s, s + 0.30), 0.01, 1.08);
+}
+
+// 1:1 selectAttentionSlot (focused stuck > NEEDS_APPROVAL > ERROR > solo > lowQuota > -2)
+function selectAttentionSlot(ws) {
+  const statuses = ws.slots.map(sl => {
+    if (!sl) return null;
+    const ag = ws.agents.find(a => a.id === sl.agentId);
+    return ag ? ag.status : 'RUNNING';
+  });
+  const hasWorkers = statuses.some(Boolean);
+  if (focusedSlot !== null && focusedSlot >= 0 && focusedSlot < statuses.length) {
+    if (statuses[focusedSlot] === 'NEEDS_APPROVAL' || statuses[focusedSlot] === 'ERROR') return focusedSlot;
+  }
+  const appIdx = statuses.indexOf('NEEDS_APPROVAL');
+  if (appIdx >= 0) return appIdx;
+  const errIdx = statuses.indexOf('ERROR');
+  if (errIdx >= 0) return errIdx;
+  const anyApp = ws.agents.some(a => a.status === 'NEEDS_APPROVAL');
+  const anyErr = ws.agents.some(a => a.status === 'ERROR');
+  if (!hasWorkers && (anyApp || anyErr)) return -1;
+  if (quotaState.policy === 'pause_ask') {
+    const lowIdx = getLowQuotaSlotIndex(ws);
+    if (lowIdx >= 0) return lowIdx;
+  }
+  return -2;
+}
+
+function setWhisper(route, body, colorHex) {
+  const w = document.getElementById('wireWhisper');
+  document.getElementById('whisperDot').style.background = colorHex;
+  const rEl = document.getElementById('whisperRoute');
+  rEl.textContent = route;
+  rEl.style.color = colorHex;
+  document.getElementById('whisperBody').textContent = '· ' + body;
+  w.style.borderColor = colorHex + '55';
+}
+function firePulse(fromSlot, toSlot, route, body, colorHex = '#16a34a') {
+  activePulses.push({ from: fromSlot, to: toSlot, u: 0, speed: 1.08, rgb: hexRgb(colorHex === '#16a34a' ? '#10f084' : colorHex) });
+  setWhisper(route, body, colorHex);
+}
+function triggerCelebration(msg) {
+  celebrationTimer = 2.0;
+  shockwaveProgress = 0;
+  const ws = curWs();
+  ws.slots.forEach((sl, i) => {
+    if (sl) activePulses.push({ from: -1, to: i, u: -i * 0.08, speed: 1.25, rgb: hexRgb('#10f084') });
+  });
+  setWhisper('Swarm ──✦──▶ Orchestrator', msg, '#16a34a');
+}
+
+function replayLaunchAnimation() {
+  launchElapsedSec = 0;
+  launchStartMs = performance.now();
+  wireGrows = [0, 0, 0, 0];
+  activePulses = [];
+  const ws = curWs();
+  ws.slots.forEach((sl, i) => {
+    if (sl) activePulses.push({ from: -1, to: i, u: -(0.22 + i * 0.12), speed: 1.2, rgb: hexRgb('#10f084') });
+  });
+  setWhisper('★ Center Orchestrator', 'snappy 1.20s SpatialLaunchAnimator active', '#16a34a');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// UI RENDERING
+// ═══════════════════════════════════════════════════════════════════════════
 function renderUI() {
+  enforceAutoFallback();
   const ws = curWs();
   const filled = ws.slots.filter(Boolean);
+  const allWorst = worstHealth(RUNTIMES);
+  const allWorstCol = healthColor(allWorst);
+
   document.getElementById('hdrWsName').textContent = ws.name;
-  document.getElementById('hdrOrbitCount').textContent = `· ${filled.length}/4 in Orbit`;
+  document.getElementById('hdrSwarmCount').textContent = filled.length ? `· 1+${filled.length} Neural Swarm` : '· 1 Solo Orchestrator';
   document.getElementById('stagePath').textContent = ws.path;
   document.getElementById('wsCount').textContent = WORKSPACES.length;
   document.getElementById('tabPanes').textContent = `Panes (${ws.agents.length})`;
   document.getElementById('augPopPods').textContent = `✦ Pop Out Pods (${filled.length})`;
-  const styleMeta = BOT_STYLES.find(b => b.id === selectedBotStyle) || BOT_STYLES[0];
-  document.getElementById('augBot').textContent = `Bot: ${styleMeta.short}`;
 
-  // Workspaces sidebar
+  const styleMeta = BOT_STYLES.find(b => b.id === selectedBotStyle) || BOT_STYLES[0];
+  document.getElementById('augBot').textContent = `3D Bot Style (25): ${styleMeta.short}`;
+
+  // Header Account Quota Trigger
+  const qDot = document.getElementById('hdrQuotaDot');
+  qDot.style.background = allWorstCol;
+  qDot.classList.toggle('pulse', allWorst === 'CRITICAL' || allWorst === 'EXHAUSTED');
+  const qText = document.getElementById('hdrQuotaText');
+  qText.textContent = `⚡ ${compactHeaderSummary()}`;
+  qText.style.color = allWorst === 'HEALTHY' ? 'var(--ink-primary)' : allWorstCol;
+
+  // Dock Orbit visibility when displaced > 2cm
+  const displaced = (freePose.x*freePose.x + freePose.y*freePose.y + freePose.z*freePose.z) > 0.0025;
+  document.getElementById('dockOrbitBtn').style.display = displaced ? 'inline-flex' : 'none';
+  document.getElementById('dockOrbitDiv').style.display = displaced ? 'inline-block' : 'none';
+
+  // Workspaces Sidebar
   const wsList = document.getElementById('wsList');
   wsList.innerHTML = '';
   WORKSPACES.forEach((w, idx) => {
     const gates = w.agents.filter(a => a.status === 'NEEDS_APPROVAL').length;
+    const errs = w.agents.filter(a => a.status === 'ERROR').length;
     const oc = w.slots.filter(Boolean).length;
     const btn = document.createElement('button');
     btn.className = 'ws-row' + (idx === activeWsIdx ? ' selected' : '');
+    const dCol = errs > 0 ? '#dc2626' : (gates > 0 ? '#b45309' : (idx === activeWsIdx ? '#2563eb' : '#16a34a'));
     btn.innerHTML = `
       <div class="ws-top">
-        <span class="ws-name"><span class="dot" style="background:${gates>0?'#b45309':(idx===activeWsIdx?'#2563eb':'#16a34a')}"></span>${w.name}</span>
-        <span style="font-size:11px;font-weight:600;color:${gates>0?'#b45309':'var(--ink-muted)'}">${gates>0?gates+' gate':w.agents.length}</span>
+        <span class="ws-name"><span class="dot" style="background:${dCol}"></span>${w.name}</span>
+        <span style="font-size:11px;font-weight:600;color:${gates>0?'#b45309':(errs>0?'#dc2626':'var(--ink-muted)')}">${gates>0 ? gates+' gate' : (errs>0 ? errs+' err' : w.agents.length)}</span>
       </div>
       <div class="ws-path">${w.path}</div>
-      ${oc>0?`<div class="ws-orbit">${oc}/4 in orbit</div>`:''}
+      ${oc > 0 ? `<div class="ws-orbit">1+${oc} in neural orbit</div>` : '<div class="ws-orbit" style="color:var(--ink-muted);">1 Solo Orchestrator</div>'}
     `;
-    btn.onclick = () => {
-      activeWsIdx = idx;
-      focusedSlot = 0;
-      if (w.coreStyle) { coreSculpture = w.coreStyle; syncSculptureButtons(); }
-      renderUI();
-    };
+    btn.onclick = () => { activeWsIdx = idx; focusedSlot = 0; renderUI(); };
     wsList.appendChild(btn);
   });
 
@@ -690,7 +1456,7 @@ function renderUI() {
     const el = document.createElement('div');
     el.className = 'slot-item' + (sl ? ' filled' : '') + (sl && focusedSlot === idx ? ' focused' : '');
     if (!sl) {
-      el.innerHTML = `<span style="font-size:11px;color:var(--ink-muted);">Slot ${idx+1} · Open</span>`;
+      el.innerHTML = `<span style="font-size:10.5px;color:var(--ink-muted);">Slot ${idx+1} · Open</span>`;
     } else {
       const r = ROLES.find(x => x.id === sl.role);
       const ag = ws.agents.find(a => a.id === sl.agentId);
@@ -699,7 +1465,7 @@ function renderUI() {
         <span class="dot" style="background:${dotCol}"></span>
         <div class="slot-info">
           <div class="slot-title">${r.name}</div>
-          <div class="slot-sub">${ag ? ag.status.replace('_',' ') : sl.rt}</div>
+          <div class="slot-sub">${sl.rt} ${quotaState.providers[sl.rt].pct}% · ${ag ? ag.status.replace('_',' ') : 'READY'}</div>
         </div>
         <button class="eye-close" title="Remove">×</button>
       `;
@@ -714,7 +1480,43 @@ function renderUI() {
     slotStrip.appendChild(el);
   });
 
-  // Focused Agent Strip
+  // Low-Quota Pause & Ask Decision Callout inside 3D Stage
+  const lowIdx = quotaState.policy === 'pause_ask' ? getLowQuotaSlotIndex(ws) : -2;
+  const callout = document.getElementById('decisionCallout');
+  const hint = document.getElementById('stageHint');
+  if (lowIdx >= 0 && ws.slots[lowIdx]) {
+    const sl = ws.slots[lowIdx];
+    const q = quotaState.providers[sl.rt];
+    const fb = bestFallback(sl.rt);
+    const lCol = healthColor(quotaHealthFor(sl.rt));
+    callout.classList.add('show');
+    callout.style.borderColor = lCol + '88';
+    const dTxt = document.getElementById('decisionText');
+    dTxt.textContent = `⚠ ${sl.rt} quota low (${q.pct}% · ${q.reset})`;
+    dTxt.style.color = lCol;
+    const pBtn = document.getElementById('decisionPrimaryBtn');
+    pBtn.textContent = `Switch → ${fb.rt} (${fb.pct}%)`;
+    pBtn.onclick = () => {
+      sl.rt = fb.rt;
+      const ag = ws.agents.find(a => a.id === sl.agentId);
+      if (ag) ag.rt = fb.rt;
+      triggerCelebration(`Switched ${ROLES.find(r=>r.id===sl.role).name} → ${fb.rt} (${fb.pct}% left)!`);
+      renderUI();
+    };
+    document.getElementById('decisionQuotaBtn').onclick = () => setModal('quotaModal', true);
+    document.getElementById('decisionPauseBtn').onclick = () => {
+      pausedLowQuotaSlots.add(`${ws.path}:${lowIdx}:${sl.rt}`);
+      const ag = ws.agents.find(a => a.id === sl.agentId);
+      if (ag) ag.status = 'IDLE';
+      renderUI();
+    };
+    hint.style.display = 'none';
+  } else {
+    callout.classList.remove('show');
+    hint.style.display = 'block';
+  }
+
+  // Focused Agent Quick Action Strip
   const fSlot = ws.slots[focusedSlot] || ws.slots.find(Boolean);
   const fAgent = (fSlot && ws.agents.find(a => a.id === fSlot.agentId)) || ws.agents[0];
   const focusStrip = document.getElementById('focusStrip');
@@ -722,45 +1524,61 @@ function renderUI() {
     const sc = statusColor(fAgent.status);
     let actionBtns = '';
     if (fAgent.status === 'NEEDS_APPROVAL') {
-      actionBtns = `<button class="eye-btn green" id="actApprove">Approve</button><button class="eye-btn red" id="actReject">Reject</button>`;
+      actionBtns = `<button class="eye-btn compact green" id="actApprove">Approve</button><button class="eye-btn compact red" id="actReject">Reject</button>`;
     } else if (fAgent.status === 'ERROR') {
-      actionBtns = `<button class="eye-btn blue" id="actRetry">Retry</button>`;
+      actionBtns = `<button class="eye-btn compact blue" id="actRetry">Retry</button>`;
     }
     focusStrip.innerHTML = `
       <span class="status-inline" style="color:${sc}"><span class="dot" style="background:${sc}"></span>${fAgent.status.replace('_',' ')}</span>
       <div style="flex:1;min-width:0;">
         <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${fAgent.name}</div>
-        <div style="font-size:11px;color:${fAgent.status==='RUNNING'||fAgent.status==='IDLE'?'var(--ink-secondary)':sc};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${fAgent.task}</div>
+        <div style="font-size:10.5px;color:${fAgent.status==='RUNNING'||fAgent.status==='IDLE'?'var(--ink-secondary)':sc};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${fAgent.task}</div>
       </div>
       ${actionBtns}
-      <button class="eye-btn" id="actPod">3D Pod</button>
-      <button class="eye-btn blue" id="actTerm">Terminal</button>
+      <button class="eye-btn compact" id="actPod">3D Pod</button>
+      <button class="eye-btn compact blue" id="actTerm">Terminal</button>
     `;
     const app = document.getElementById('actApprove');
-    if (app) app.onclick = () => { fAgent.status='RUNNING'; fAgent.task='Migration approved & executing cleanly…'; renderUI(); };
+    if (app) app.onclick = () => {
+      fAgent.status = 'RUNNING';
+      fAgent.task = 'Approved — executing cleanly with emerald neural surge!';
+      triggerCelebration(`Approved ${fAgent.name} — emerald neural surge!`);
+      renderUI();
+    };
     const rej = document.getElementById('actReject');
-    if (rej) rej.onclick = () => { fAgent.status='IDLE'; fAgent.task='Standing by (last action rejected)'; renderUI(); };
+    if (rej) rej.onclick = () => { fAgent.status = 'IDLE'; fAgent.task = 'Standing by (action rejected)'; renderUI(); };
     const ret = document.getElementById('actRetry');
-    if (ret) ret.onclick = () => { fAgent.status='RUNNING'; fAgent.task='Retrying russh handshake test…'; renderUI(); };
+    if (ret) ret.onclick = () => {
+      fAgent.status = 'RUNNING';
+      fAgent.task = 'Retrying integration test suite…';
+      triggerCelebration(`Retrying ${fAgent.name} — back in emerald orbit!`);
+      renderUI();
+    };
     document.getElementById('actPod').onclick = () => openPod(fAgent);
     document.getElementById('actTerm').onclick = () => openTerminal(fAgent);
   } else {
-    focusStrip.innerHTML = `<span style="font-size:11px;color:var(--ink-secondary);">Drag roles into the 3D orbit (or tap + Add) to assemble a 4-bot team.</span>`;
+    focusStrip.innerHTML = `<span style="font-size:11px;color:var(--ink-secondary);">1-Bot Solo Orchestrator active · Drag roles from right or click + Add.</span>`;
   }
 
-  // Runtimes
+  // Right Column: AGENT CLI RUNTIME row with live % + 2px hairline bars
   const rtRow = document.getElementById('rtRow');
   rtRow.innerHTML = '';
   RUNTIMES.forEach(rt => {
-    const b = document.createElement('button');
-    b.className = 'eye-btn mono full' + (rt === selectedRt ? ' active' : '');
-    b.style.height = '30px';
-    b.textContent = rt;
-    b.onclick = () => { selectedRt = rt; renderUI(); };
-    rtRow.appendChild(b);
+    const q = quotaState.providers[rt];
+    const h = quotaHealthFor(rt);
+    const hc = healthColor(h);
+    const btn = document.createElement('button');
+    btn.className = 'rt-item' + (rt === selectedRt ? ' selected' : '');
+    const lblColor = rt === selectedRt ? 'var(--pico-blue)' : ((h==='CRITICAL'||h==='EXHAUSTED') ? hc : 'var(--ink-primary)');
+    btn.innerHTML = `
+      <span class="rt-label" style="color:${lblColor}">${rt} ${q.pct}%</span>
+      <div class="hairline-track"><div class="hairline-fill" style="width:${q.pct}%;background:${hc};"></div></div>
+    `;
+    btn.onclick = () => { selectedRt = rt; renderUI(); };
+    rtRow.appendChild(btn);
   });
 
-  // Roles
+  // Right Column: Draggable Role Rows
   const roleList = document.getElementById('roleList');
   roleList.innerHTML = '';
   ROLES.forEach(role => {
@@ -769,7 +1587,7 @@ function renderUI() {
     row.className = 'role-row' + (inOrbit ? ' in-orbit' : '');
     row.draggable = !inOrbit;
     row.innerHTML = `
-      <span class="dot" style="width:10px;height:10px;background:${role.hex}"></span>
+      <span class="dot" style="width:9px;height:9px;background:${role.hex}"></span>
       <div class="role-meta">
         <div class="role-name">${role.name}</div>
         <div class="role-desc">${role.desc}</div>
@@ -783,35 +1601,49 @@ function renderUI() {
     roleList.appendChild(row);
   });
 
-  // Panes tab
+  // Right Column: Panes Tab with CLI + hairline quota bar + Approve/Terminal/3D Pod actions
   const panesView = document.getElementById('panesView');
   panesView.innerHTML = '';
   ws.agents.forEach(ag => {
     const sc = statusColor(ag.status);
+    const rt = ag.rt || 'agy';
+    const q = quotaState.providers[rt];
+    const hc = healthColor(quotaHealthFor(rt));
+    const inOrbit = ws.slots.some(s => s && s.agentId === ag.id);
     const card = document.createElement('div');
     card.className = 'pane-card';
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:13px;">${ag.name}</strong>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong style="font-size:12.5px;">${ag.name}</strong>
         <span class="status-inline" style="color:${sc}"><span class="dot" style="background:${sc}"></span>${ag.status.replace('_',' ')}</span>
       </div>
-      <div style="font-size:10px;color:var(--ink-muted);">${ag.role} • ${ag.model}</div>
-      <div style="font-size:11px;color:var(--ink-secondary);">${ag.task}</div>
-      <div style="display:flex;justify-content:flex-end;gap:4px;">
-        <button class="eye-btn" style="height:28px;font-size:11px;">3D Pod</button>
-        <button class="eye-btn blue" style="height:28px;font-size:11px;">Term</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--ink-muted);">
+        <span>${ag.role} · <strong style="font-family:monospace;color:var(--ink-primary);">${rt}</strong> (${q.pct}% left)</span>
+        <span style="color:${inOrbit?'var(--pico-green)':'var(--pico-blue)'};font-weight:600;">${inOrbit ? 'In Orbit' : '+ Add'}</span>
+      </div>
+      <div class="hairline-track"><div class="hairline-fill" style="width:${q.pct}%;background:${hc};"></div></div>
+      <div style="font-size:10.5px;color:var(--ink-secondary);">${ag.task}</div>
+      <div style="display:flex;justify-content:flex-end;gap:2px;flex-wrap:wrap;">
+        ${ag.status==='NEEDS_APPROVAL' ? '<button class="eye-btn compact green" data-act="approve">Approve</button>' : ''}
+        ${!inOrbit ? '<button class="eye-btn compact blue" data-act="orbit">+ Add</button>' : ''}
+        <button class="eye-btn compact" data-act="pod">3D Pod</button>
+        <button class="eye-btn compact blue" data-act="term">Terminal</button>
       </div>
     `;
-    const btns = card.querySelectorAll('button');
-    btns[0].onclick = () => openPod(ag);
-    btns[1].onclick = () => openTerminal(ag);
+    card.querySelectorAll('button').forEach(b => {
+      const a = b.dataset.act;
+      if (a === 'approve') b.onclick = () => { ag.status='RUNNING'; triggerCelebration(`Approved ${ag.name}!`); renderUI(); };
+      if (a === 'orbit') b.onclick = () => addRole(ag.role, ag.id, rt);
+      if (a === 'pod') b.onclick = () => openPod(ag);
+      if (a === 'term') b.onclick = () => openTerminal(ag);
+    });
     panesView.appendChild(card);
   });
 
-  // Bot Style Modal Grids
+  // 25-Bot Picker Modal
   const featG = document.getElementById('botFeaturedGrid');
-  const tenG = document.getElementById('botTenGrid');
-  featG.innerHTML = ''; tenG.innerHTML = '';
+  const allG = document.getElementById('botAllGrid');
+  featG.innerHTML = ''; allG.innerHTML = '';
   BOT_STYLES.forEach(st => {
     const b = document.createElement('button');
     b.className = 'bot-opt' + (st.id === selectedBotStyle ? ' selected' : '');
@@ -824,26 +1656,155 @@ function renderUI() {
       ${st.id === selectedBotStyle ? '<span style="font-size:11px;font-weight:700;color:var(--pico-blue);">Active</span>' : ''}
     `;
     b.onclick = () => { selectedBotStyle = st.id; renderUI(); };
-    (st.featured ? featG : tenG).appendChild(b);
+    (st.featured ? featG : allG).appendChild(b);
   });
+
+  // Account Quota & Guardrails Modal
+  const qGrid = document.getElementById('quotaCardsGrid');
+  qGrid.innerHTML = '';
+  RUNTIMES.forEach(rt => {
+    const q = quotaState.providers[rt];
+    const h = quotaHealthFor(rt);
+    const hc = healthColor(h);
+    const card = document.createElement('div');
+    card.className = 'quota-card';
+    const secLine = [q.sec ? `${q.sec} ${q.secPct}%` : null, q.credit].filter(Boolean).join(' · ');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="dot" style="background:${hc}"></span>
+          <div>
+            <div style="font-size:13px;font-weight:700;">${q.name} (${rt})</div>
+            <div style="font-size:10.5px;color:var(--ink-secondary);">${q.plan}</div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:17px;font-weight:700;color:${hc};">${q.pct}%</div>
+          ${h!=='HEALTHY' ? `<div style="font-size:9.5px;font-weight:700;color:${hc};">${h}</div>` : ''}
+        </div>
+      </div>
+      <div class="quota-bar-track"><div class="quota-bar-fill" style="width:${q.pct}%;background:${hc};"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="font-size:10.5px;color:var(--ink-secondary);">
+          <div>${q.win} · ${q.reset}</div>
+          ${secLine ? `<div style="color:var(--ink-muted);">${secLine}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:2px;">
+          <button class="eye-btn compact muted" data-adj="-15">-15%</button>
+          <button class="eye-btn compact muted" data-adj="15">+15%</button>
+        </div>
+      </div>
+    `;
+    card.querySelectorAll('button[data-adj]').forEach(btn => {
+      btn.onclick = () => {
+        q.pct = Math.max(0, Math.min(100, q.pct + Number(btn.dataset.adj)));
+        pausedLowQuotaSlots.clear();
+        renderUI();
+      };
+    });
+    qGrid.appendChild(card);
+  });
+
+  document.querySelectorAll('[data-floor]').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.floor) === quotaState.reserveFloor);
+  });
+  document.querySelectorAll('[data-policy]').forEach(b => {
+    b.classList.toggle('active', b.dataset.policy === quotaState.policy);
+  });
+  const policyCopy = {
+    pause_ask: `Pause & Ask: highlights low-quota slots at or below ${quotaState.reserveFloor}% and offers 1-tap fallback switching.`,
+    warn_only: 'Warn Only: tints header & outer orbit ring amber/crimson without stepping forward.',
+    auto_fallback: `Auto-Fallback: automatically routes slots at or below ${quotaState.reserveFloor}% to the healthiest available runtime.`,
+  };
+  document.getElementById('policyDesc').textContent = policyCopy[quotaState.policy];
+
+  // Desk Window Companion Preview
+  renderDeskWindow(ws, lowIdx);
 }
 
-function addRole(roleId) {
+function renderDeskWindow(ws, lowIdx) {
+  const botsRow = document.getElementById('deskStageBots');
+  botsRow.innerHTML = '';
+  const botIds = resolveUniqueSlotBotIds(ws);
+  const items = [{ label:'Orchestrator', id:resolveOrchestratorBotId(), scale:1.05 }];
+  ws.slots.forEach((sl, i) => {
+    if (sl) items.push({ label:`${ROLES.find(r=>r.id===sl.role).name} · ${sl.rt}`, id:botIds[i], scale:0.84 });
+  });
+  items.forEach(it => {
+    const meta = BOT_STYLES.find(b => b.id === it.id) || BOT_STYLES[2];
+    const d = document.createElement('div');
+    d.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;';
+    d.innerHTML = `
+      <div class="pod-orb" style="width:${Math.round(54*it.scale)}px;height:${Math.round(48*it.scale)}px;background:${meta.hex};">
+        <div class="pod-eye" style="width:6px;height:10px;"></div>
+        <div class="pod-eye" style="width:6px;height:10px;"></div>
+      </div>
+      <span style="font-size:10px;font-weight:600;color:var(--ink-secondary);">${it.label}</span>
+    `;
+    botsRow.appendChild(d);
+  });
+
+  const pendingApp = ws.agents.find(a => a.status === 'NEEDS_APPROVAL');
+  const lipDot = document.getElementById('deskLipDot');
+  const lipText = document.getElementById('deskLipText');
+  const lipAct = document.getElementById('deskLipActionBtn');
+  if (pendingApp) {
+    lipDot.style.background = '#b45309';
+    lipText.style.color = '#b45309';
+    lipText.textContent = `⚠ ${pendingApp.name} needs decision`;
+    lipAct.style.display = 'inline-flex';
+    lipAct.textContent = 'Approve';
+    lipAct.onclick = () => { pendingApp.status='RUNNING'; triggerCelebration(`Approved ${pendingApp.name} from Desk!`); renderUI(); };
+  } else if (lowIdx >= 0 && ws.slots[lowIdx]) {
+    const sl = ws.slots[lowIdx];
+    const q = quotaState.providers[sl.rt];
+    const fb = bestFallback(sl.rt);
+    const lc = healthColor(quotaHealthFor(sl.rt));
+    lipDot.style.background = lc;
+    lipText.style.color = lc;
+    lipText.textContent = `⚠ ${sl.rt} ${q.pct}% · ${q.reset}`;
+    lipAct.style.display = 'inline-flex';
+    lipAct.textContent = `Switch → ${fb.rt}`;
+    lipAct.onclick = () => {
+      sl.rt = fb.rt;
+      const ag = ws.agents.find(a => a.id === sl.agentId);
+      if (ag) ag.rt = fb.rt;
+      triggerCelebration(`Switched ${ROLES.find(r=>r.id===sl.role).name} → ${fb.rt} from Desk!`);
+      renderUI();
+    };
+  } else {
+    lipDot.style.background = '#16a34a';
+    lipText.style.color = 'var(--ink-primary)';
+    lipText.textContent = `${ws.name} · 1+${ws.slots.filter(Boolean).length}`;
+    lipAct.style.display = 'none';
+  }
+}
+
+function addRole(roleId, existingAgentId = null, rtOverride = null) {
   const ws = curWs();
   if (ws.slots.some(s => s && s.role === roleId)) return;
   const openIdx = ws.slots.findIndex(s => !s);
   if (openIdx < 0) return;
-  ws.slots[openIdx] = { role: roleId, rt: selectedRt, agentId: null };
+  const rt = rtOverride || selectedRt;
+  ws.slots[openIdx] = { role: roleId, rt, agentId: existingAgentId };
+  wireGrows[openIdx] = 0;
   focusedSlot = openIdx;
+  const rName = ROLES.find(r => r.id === roleId).name;
+  firePulse(-1, openIdx, `Orchestrator ──⚡──▶ ${rName}`, `wired ${rName.toLowerCase()} (${rt})`, '#16a34a');
   renderUI();
 }
 
 function openPod(agent) {
-  const ag = agent || curWs().agents[0];
+  const ws = curWs();
+  const ag = agent || ws.agents[0];
   if (!ag) return;
-  const role = ROLES.find(r => r.id === ag.role) || ROLES[0];
+  const botIds = resolveUniqueSlotBotIds(ws);
+  const slotIdx = ws.slots.findIndex(s => s && s.agentId === ag.id);
+  const bId = slotIdx >= 0 ? botIds[slotIdx] : resolveOrchestratorBotId();
+  const meta = BOT_STYLES.find(b => b.id === bId) || BOT_STYLES[2];
   document.getElementById('podAgentName').textContent = ag.name;
-  document.getElementById('podColorOrb').style.background = role.hex;
+  document.getElementById('podColorOrb').style.background = meta.hex;
+  document.getElementById('podModelCaption').textContent = `${meta.short} · ${ag.rt || 'agy'} · pure GLB`;
   document.getElementById('leftPodWindow').classList.add('open');
 }
 function openTerminal(agent) {
@@ -852,89 +1813,114 @@ function openTerminal(agent) {
   document.getElementById('termTitle').textContent = ag.name;
   document.getElementById('rightTermWindow').classList.add('open');
 }
+function setModal(id, open) {
+  document.getElementById(id).classList.toggle('open', open);
+  isOccluded = ['botModal', 'quotaModal', 'sshModal'].some(m => document.getElementById(m).classList.contains('open'));
+}
 
-// Drag & Drop onto Center 3D Stage
+// ═══════════════════════════════════════════════════════════════════════════
+// EVENT WIRING
+// ═══════════════════════════════════════════════════════════════════════════
 const stageCard = document.getElementById('stageCard');
-stageCard.ondragover = (e) => { e.preventDefault(); stageCard.classList.add('drag-over'); document.getElementById('dropHint').style.display='inline'; };
-stageCard.ondragleave = () => { stageCard.classList.remove('drag-over'); document.getElementById('dropHint').style.display='none'; };
+stageCard.ondragover = (e) => { e.preventDefault(); stageCard.classList.add('drag-over'); };
+stageCard.ondragleave = () => stageCard.classList.remove('drag-over');
 stageCard.ondrop = (e) => {
-  e.preventDefault(); stageCard.classList.remove('drag-over'); document.getElementById('dropHint').style.display='none';
+  e.preventDefault();
+  stageCard.classList.remove('drag-over');
   const roleId = e.dataTransfer.getData('text/plain');
   if (roleId) addRole(roleId);
 };
 
-// Wiring Buttons & Modals
 document.getElementById('tabRoles').onclick = () => {
-  rightTab='roles';
+  rightTab = 'roles';
   document.getElementById('tabRoles').classList.add('active');
+  document.getElementById('tabRoles').classList.remove('muted');
   document.getElementById('tabPanes').classList.remove('active');
-  document.getElementById('rolesView').style.display='flex';
-  document.getElementById('panesView').style.display='none';
+  document.getElementById('tabPanes').classList.add('muted');
+  document.getElementById('rolesView').style.display = 'flex';
+  document.getElementById('panesView').style.display = 'none';
 };
 document.getElementById('tabPanes').onclick = () => {
-  rightTab='panes';
+  rightTab = 'panes';
   document.getElementById('tabPanes').classList.add('active');
+  document.getElementById('tabPanes').classList.remove('muted');
   document.getElementById('tabRoles').classList.remove('active');
-  document.getElementById('rolesView').style.display='none';
-  document.getElementById('panesView').style.display='flex';
+  document.getElementById('tabRoles').classList.add('muted');
+  document.getElementById('rolesView').style.display = 'none';
+  document.getElementById('panesView').style.display = 'flex';
 };
-document.getElementById('clearOrbitBtn').onclick = () => { curWs().slots=[null,null,null,null]; renderUI(); };
-document.getElementById('autoFillBtn').onclick = () => {
-  ['architect','builder','qa','reviewer'].forEach(addRole);
-};
+
+document.getElementById('clearOrbitBtn').onclick = () => { curWs().slots = [null,null,null,null]; focusedSlot = null; renderUI(); };
+document.getElementById('autoFillBtn').onclick = () => ['architect','builder','qa','reviewer'].forEach(r => addRole(r));
 document.getElementById('runTeamBtn').onclick = () => {
   const ws = curWs();
-  if (!ws.slots.some(Boolean)) ['architect','builder','qa','reviewer'].forEach(addRole);
+  if (!ws.slots.some(Boolean)) ['architect','builder','qa','reviewer'].forEach(r => addRole(r));
   const goal = document.getElementById('missionInput').value.trim() || 'Collaborate on workspace';
-  ws.slots.forEach((sl) => {
+  ws.slots.forEach((sl, i) => {
     if (!sl) return;
     if (!sl.agentId) {
-      const id = 'team-' + sl.role;
+      const id = 'team-' + sl.role + '-' + Date.now() + '-' + i;
       const r = ROLES.find(x => x.id === sl.role);
-      ws.agents.push({ id, name:`${r.name} · ${ws.name}`, role:sl.role, status:'RUNNING', task:goal, model:sl.rt });
+      ws.agents.push({ id, name:`${r.name} · ${ws.name}`, role:sl.role, rt:sl.rt, status:'RUNNING', task:goal, model:sl.rt });
       sl.agentId = id;
     } else {
       const ag = ws.agents.find(a => a.id === sl.agentId);
-      if (ag) { ag.status='RUNNING'; ag.task=goal; }
+      if (ag) { ag.status = 'RUNNING'; ag.task = goal; }
     }
   });
+  triggerCelebration(`Launched ${ws.slots.filter(Boolean).length}-bot swarm in ${ws.name}!`);
   renderUI();
 };
 document.getElementById('addWsBtn').onclick = () => {
   const raw = document.getElementById('newWsInput').value.trim();
   if (!raw) return;
-  const styles = ['knot', 'crystal', 'gyro', 'monoliths'];
-  const nextStyle = styles[WORKSPACES.length % styles.length];
-  WORKSPACES.push({ path:raw, name:raw.split('/').filter(Boolean).pop() || raw, coreStyle:nextStyle, agents:[], slots:[null,null,null,null] });
+  WORKSPACES.push({ path:raw, name:raw.split('/').filter(Boolean).pop() || raw, agents:[], slots:[null,null,null,null] });
   activeWsIdx = WORKSPACES.length - 1;
-  coreSculpture = nextStyle;
-  syncSculptureButtons();
+  focusedSlot = null;
   document.getElementById('newWsInput').value = '';
   renderUI();
 };
 
-function syncSculptureButtons() {
-  const map = { knot:'coreKnot', crystal:'coreCrystal', gyro:'coreGyro', monoliths:'coreMonoliths' };
-  Object.entries(map).forEach(([k, id]) => {
-    document.getElementById(id).classList.toggle('active', coreSculpture === k);
-  });
-  document.getElementById('togShards').classList.toggle('active', showThoughtShards);
-  document.getElementById('togHalos').classList.toggle('active', showRoleHalos);
-  document.getElementById('togBase').classList.toggle('active', showRippleBase);
-}
-document.getElementById('coreKnot').onclick = () => { coreSculpture='knot'; curWs().coreStyle='knot'; syncSculptureButtons(); };
-document.getElementById('coreCrystal').onclick = () => { coreSculpture='crystal'; curWs().coreStyle='crystal'; syncSculptureButtons(); };
-document.getElementById('coreGyro').onclick = () => { coreSculpture='gyro'; curWs().coreStyle='gyro'; syncSculptureButtons(); };
-document.getElementById('coreMonoliths').onclick = () => { coreSculpture='monoliths'; curWs().coreStyle='monoliths'; syncSculptureButtons(); };
-document.getElementById('togShards').onclick = () => { showThoughtShards=!showThoughtShards; syncSculptureButtons(); };
-document.getElementById('togHalos').onclick = () => { showRoleHalos=!showRoleHalos; syncSculptureButtons(); };
-document.getElementById('togBase').onclick = () => { showRippleBase=!showRippleBase; syncSculptureButtons(); };
+document.getElementById('dockOrbitBtn').onclick = () => { isReturningOrbit = true; };
+document.getElementById('deskWindowBtn').onclick = () => {
+  document.getElementById('deskWindow').classList.toggle('open');
+  renderUI();
+};
+document.getElementById('closeDeskBtn').onclick = () => document.getElementById('deskWindow').classList.remove('open');
+document.getElementById('deskLipDockBtn').onclick = () => document.getElementById('deskWindow').classList.remove('open');
+document.getElementById('deskLipTermBtn').onclick = () => openTerminal();
 
-function setModal(id, open) {
-  document.getElementById(id).classList.toggle('open', open);
-  isOccluded = document.getElementById('botModal').classList.contains('open') ||
-               document.getElementById('sshModal').classList.contains('open');
-}
+// Story Demo button (1-bot Solo -> Grow wires -> Peer pulse -> Approval approach!)
+document.getElementById('storyBtn').onclick = async () => {
+  if (storyRunning) return;
+  storyRunning = true;
+  const ws = curWs();
+  ws.slots = [null, null, null, null];
+  focusedSlot = null;
+  setWhisper('★ Center Orchestrator', 'Solo 1-bot config awake — spawning specialists…', '#2563eb');
+  renderUI();
+  await new Promise(r => setTimeout(r, 950));
+  addRole('architect', ws.agents[0]?.id || null, 'claude');
+  await new Promise(r => setTimeout(r, 700));
+  addRole('qa', ws.agents[1]?.id || null, 'codex');
+  await new Promise(r => setTimeout(r, 850));
+  firePulse(0, 1, 'Architect ──⚡──▶ QA Tester', 'peer synapse: verify 640dp headroom', '#16a34a');
+  await new Promise(r => setTimeout(r, 1000));
+  const targetAg = ws.agents.find(a => a.id === ws.slots[1]?.agentId) || ws.agents[0];
+  if (targetAg) {
+    targetAg.status = 'NEEDS_APPROVAL';
+    targetAg.task = 'Approve adb install & launch on PICO Space Pro?';
+    focusedSlot = 1;
+    setWhisper('⚠ QA Tester ──⚡──▶ You', 'approaching +0.22m Z — tap Approve!', '#b45309');
+    renderUI();
+  }
+  storyRunning = false;
+};
+
+// Modals & Pop-outs
+document.getElementById('hdrQuotaBtn').onclick = () => setModal('quotaModal', true);
+document.getElementById('quotaModalDone').onclick = () => setModal('quotaModal', false);
+document.getElementById('quotaModal').onclick = () => setModal('quotaModal', false);
 document.getElementById('augBot').onclick = () => setModal('botModal', true);
 document.getElementById('botModalDone').onclick = () => setModal('botModal', false);
 document.getElementById('botModal').onclick = () => setModal('botModal', false);
@@ -945,32 +1931,132 @@ document.getElementById('sshCancelBtn').onclick = () => setModal('sshModal', fal
 document.getElementById('sshSaveBtn').onclick = () => setModal('sshModal', false);
 document.getElementById('sshModal').onclick = () => setModal('sshModal', false);
 document.getElementById('augPopPods').onclick = () => openPod();
+document.getElementById('augRoom').onclick = () => setWhisper('✦ Full Space MR Room Mode', 'Mixed VST + WorldTracking anchors active', '#2563eb');
 document.getElementById('closePodBtn').onclick = () => document.getElementById('leftPodWindow').classList.remove('open');
 document.getElementById('closePodBtn2').onclick = () => document.getElementById('leftPodWindow').classList.remove('open');
+document.getElementById('podOpenTermBtn').onclick = () => openTerminal();
 document.getElementById('closeTermBtn').onclick = () => document.getElementById('rightTermWindow').classList.remove('open');
 document.getElementById('termSendBtn').onclick = () => {
   const inp = document.getElementById('termInput');
   if (!inp.value.trim()) return;
   const d = document.createElement('div');
-  d.style.color = '#7c3aed';
+  d.style.color = '#2563eb';
   d.textContent = '> ' + inp.value.trim();
   document.getElementById('termSurface').appendChild(d);
   inp.value = '';
 };
 
-// ─── Live Bright Studio-Lit 3D WebGL2 Orbit + Abstract Sculptures Renderer ───
-const canvas = document.getElementById('orbitCanvas');
-let isDraggingCam = false, lastX = 0, lastY = 0;
-canvas.addEventListener('pointerdown', (e) => { isDraggingCam = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingCam) return;
-  targetYaw -= (e.clientX - lastX) * 0.008;
-  targetPitch = Math.max(-0.22, Math.min(0.85, targetPitch + (e.clientY - lastY) * 0.006));
-  lastX = e.clientX; lastY = e.clientY;
+// Quota Guardrail & Scenario Buttons
+document.querySelectorAll('[data-floor]').forEach(b => {
+  b.onclick = () => { quotaState.reserveFloor = Number(b.dataset.floor); pausedLowQuotaSlots.clear(); renderUI(); };
 });
-canvas.addEventListener('pointerup', () => { isDraggingCam = false; });
-canvas.addEventListener('pointercancel', () => { isDraggingCam = false; });
+document.querySelectorAll('[data-policy]').forEach(b => {
+  b.onclick = () => { quotaState.policy = b.dataset.policy; pausedLowQuotaSlots.clear(); renderUI(); };
+});
+function applyHealthyScenario() {
+  quotaState.providers = makeDefaultProviders();
+  pausedLowQuotaSlots.clear();
+  curWs().agents.forEach(a => { if (a.status === 'NEEDS_APPROVAL' || a.status === 'ERROR') a.status = 'RUNNING'; });
+  triggerCelebration('All accounts & agents healthy!');
+  renderUI();
+}
+function applyClaudeLowScenario() {
+  quotaState.providers = makeDefaultProviders();
+  quotaState.providers.claude.pct = 10;
+  quotaState.providers.claude.reset = 'resets 42m';
+  quotaState.providers.claude.secPct = 24;
+  pausedLowQuotaSlots.clear();
+  setWhisper('⚠ Claude 5h Quota Low', '10% remaining · resets 42m — 1-tap fallback ready', '#b45309');
+  renderUI();
+}
+function applyClaudeZeroScenario() {
+  quotaState.providers = makeDefaultProviders();
+  quotaState.providers.claude.pct = 0;
+  quotaState.providers.claude.reset = 'resets 42m';
+  quotaState.providers.claude.secPct = 12;
+  pausedLowQuotaSlots.clear();
+  setWhisper('⚠ Claude Exhausted (0%)', 'Claude-backed bot stepped forward — Switch to Codex 92%', '#dc2626');
+  renderUI();
+}
 
+document.getElementById('scHealthy').onclick = applyHealthyScenario;
+document.getElementById('qDemoHealthy').onclick = applyHealthyScenario;
+document.getElementById('scClaudeLow').onclick = applyClaudeLowScenario;
+document.getElementById('qDemoClaudeLow').onclick = applyClaudeLowScenario;
+document.getElementById('scClaudeZero').onclick = applyClaudeZeroScenario;
+document.getElementById('qDemoClaudeZero').onclick = applyClaudeZeroScenario;
+document.getElementById('scApproval').onclick = () => {
+  const ws = curWs();
+  const sl = ws.slots.find(Boolean);
+  const ag = sl ? ws.agents.find(a => a.id === sl.agentId) : ws.agents[0];
+  if (ag) {
+    ag.status = 'NEEDS_APPROVAL';
+    ag.task = 'Confirm cargo release deploy to remote workstation?';
+    focusedSlot = Math.max(0, ws.slots.indexOf(sl));
+    setWhisper(`⚠ ${ag.name} ──⚡──▶ You`, 'approaching +0.22m Z inside 640dp Planar clip plane', '#b45309');
+    renderUI();
+  }
+};
+document.getElementById('scError').onclick = () => {
+  const ws = curWs();
+  const sl = ws.slots[1] || ws.slots.find(Boolean);
+  const ag = sl ? ws.agents.find(a => a.id === sl.agentId) : ws.agents[0];
+  if (ag) {
+    ag.status = 'ERROR';
+    ag.task = 'Stuck: russh handshake timed out — tap Retry to resume';
+    focusedSlot = Math.max(0, ws.slots.indexOf(sl));
+    setWhisper(`✕ ${ag.name} ──⚡──▶ You`, 'stuck on ERROR — approaching +0.22m Z with coral wire', '#dc2626');
+    renderUI();
+  }
+};
+document.getElementById('scReplayLaunch').onclick = replayLaunchAnimation;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DIRECT 3D FREE-DRAGGING OF THE SWARM ORBIT (1:1 OrbitFreeDragMath.kt)
+// ═══════════════════════════════════════════════════════════════════════════
+const canvas = document.getElementById('orbitCanvas');
+let dragActive = false, lastDragX = 0, lastDragY = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  dragActive = true;
+  isReturningOrbit = false;
+  freePose.isDragging = true;
+  lastDragX = e.clientX;
+  lastDragY = e.clientY;
+  canvas.classList.add('grabbing');
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragActive) return;
+  const dx = (e.clientX - lastDragX) * 0.0046;
+  const dy = -(e.clientY - lastDragY) * 0.0046;
+  freePose.x = Math.max(-1.35, Math.min(1.35, freePose.x + dx));
+  freePose.y = Math.max(-0.95, Math.min(0.85, freePose.y + dy));
+  lastDragX = e.clientX;
+  lastDragY = e.clientY;
+  const displaced = (freePose.x*freePose.x + freePose.y*freePose.y + freePose.z*freePose.z) > 0.0025;
+  document.getElementById('dockOrbitBtn').style.display = displaced ? 'inline-flex' : 'none';
+  document.getElementById('dockOrbitDiv').style.display = displaced ? 'inline-block' : 'none';
+});
+function endFreeDrag() {
+  if (!dragActive) return;
+  dragActive = false;
+  freePose.isDragging = false;
+  canvas.classList.remove('grabbing');
+}
+canvas.addEventListener('pointerup', endFreeDrag);
+canvas.addEventListener('pointercancel', endFreeDrag);
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  isReturningOrbit = false;
+  freePose.z = Math.max(-0.35, Math.min(1.05, freePose.z - e.deltaY * 0.0014));
+  const displaced = (freePose.x*freePose.x + freePose.y*freePose.y + freePose.z*freePose.z) > 0.0025;
+  document.getElementById('dockOrbitBtn').style.display = displaced ? 'inline-flex' : 'none';
+  document.getElementById('dockOrbitDiv').style.display = displaced ? 'inline-block' : 'none';
+}, { passive: false });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LIVE WEBGL2 3D ENGINE: PURE DISTINCT 25-BOT SILHOUETTES + EMERALD NEURAL WIRES
+// ═══════════════════════════════════════════════════════════════════════════
 const gl = canvas.getContext('webgl2', { antialias:true, alpha:true, premultipliedAlpha:false });
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNorm;
@@ -985,348 +2071,393 @@ out vec4 o;
 void main(){
   vec3 N=normalize(vN), V=normalize(uCam-vW);
   if (!gl_FrontFacing) N = -N;
-  // 3-Point Bright Studio Lighting matching AgentPod3D.attachStudioLights()!
   vec3 L1=normalize(vec3(1.6, 2.8, 3.6));
   vec3 L2=normalize(vec3(-2.6, 1.4, 2.4));
   vec3 L3=normalize(vec3(0.0, -1.8, -2.6));
   float d1=max((dot(N,L1)+0.35)/1.35,0.0), d2=max((dot(N,L2)+0.35)/1.35,0.0)*0.48, d3=max(dot(N,L3),0.0)*0.24;
   float spec=pow(max(dot(N,normalize(L1+V)),0.0), mix(110.0,18.0,uRough))*mix(0.85,0.14,uRough);
   float fres=pow(1.0-max(dot(N,V),0.0), 2.3);
-  // Subtle Cloud Crystal iridescent rim for abstract glass/porcelain sculptures
   vec3 irid = vec3(0.55 + 0.45*sin(fres*4.2 + 0.4), 0.72 + 0.28*sin(fres*4.2 + 2.2), 0.96);
   vec3 rimCol = mix(mix(uCol.rgb, vec3(1.0), 0.65), irid, uIridesce);
   vec3 lit=uCol.rgb*(0.52+d1*0.62+d2+d3)+uEm+vec3(1.0)*spec+rimCol*fres*(0.24 + uIridesce*0.42);
   lit=lit/(lit+vec3(0.14))*1.12;
-  float outA = clamp(uCol.a + fres*uIridesce*0.26, 0.0, 1.0);
+  float outA = clamp(uCol.a + fres*uIridesce*0.24, 0.0, 1.0);
   o=vec4(lit, outA);
 }`;
-function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x;}
-const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
-const U={proj:gl.getUniformLocation(prog,'uProj'),view:gl.getUniformLocation(prog,'uView'),model:gl.getUniformLocation(prog,'uModel'),norm:gl.getUniformLocation(prog,'uNormMat'),cam:gl.getUniformLocation(prog,'uCam'),col:gl.getUniformLocation(prog,'uCol'),em:gl.getUniformLocation(prog,'uEm'),rough:gl.getUniformLocation(prog,'uRough'),irid:gl.getUniformLocation(prog,'uIridesce')};
+function compileSh(t, s) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }
+const prog = gl.createProgram();
+gl.attachShader(prog, compileSh(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileSh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+const U = {
+  proj:gl.getUniformLocation(prog,'uProj'), view:gl.getUniformLocation(prog,'uView'),
+  model:gl.getUniformLocation(prog,'uModel'), norm:gl.getUniformLocation(prog,'uNormMat'),
+  cam:gl.getUniformLocation(prog,'uCam'), col:gl.getUniformLocation(prog,'uCol'),
+  em:gl.getUniformLocation(prog,'uEm'), rough:gl.getUniformLocation(prog,'uRough'),
+  irid:gl.getUniformLocation(prog,'uIridesce'),
+};
 
 function mMul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
 function mPersp(f,a,n,fa){const t=1/Math.tan(f/2),nf=1/(n-fa);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]);}
 function mLook(e,tg,u){let zx=e[0]-tg[0],zy=e[1]-tg[1],zz=e[2]-tg[2],l=Math.hypot(zx,zy,zz)||1;zx/=l;zy/=l;zz/=l;let xx=u[1]*zz-u[2]*zy,xy=u[2]*zx-u[0]*zz,xz=u[0]*zy-u[1]*zx;l=Math.hypot(xx,xy,xz)||1;xx/=l;xy/=l;xz/=l;let yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;return new Float32Array([xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*e[0]+xy*e[1]+xz*e[2]),-(yx*e[0]+yy*e[1]+yz*e[2]),-(zx*e[0]+zy*e[1]+zz*e[2]),1]);}
 function mTRS(p,r,s){const rx=r[0]*Math.PI/180,ry=r[1]*Math.PI/180,rz=r[2]*Math.PI/180;const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);return new Float32Array([(cy*cz+sy*sx*sz)*s[0],(cx*sz)*s[0],(cy*sx*sz-sy*cz)*s[0],0,(cz*sy*sx-cy*sz)*s[1],(cx*cz)*s[1],(cy*cz*sx+sy*sz)*s[1],0,(cx*sy)*s[2],(-sx)*s[2],(cy*cx)*s[2],0,p[0],p[1],p[2],1]);}
 function nMat(m){const a00=m[0],a01=m[1],a02=m[2],a10=m[4],a11=m[5],a12=m[6],a20=m[8],a21=m[9],a22=m[10];const b01=a22*a11-a12*a21,b11=-a22*a10+a12*a20,b21=a21*a10-a11*a20,id=1/(a00*b01+a01*b11+a02*b21||1);return new Float32Array([b01*id,(-a22*a01+a02*a21)*id,(a12*a01-a02*a11)*id,b11*id,(a22*a00-a02*a20)*id,(-a12*a00+a02*a10)*id,b21*id,(-a21*a00+a01*a20)*id,(a11*a00-a01*a10)*id]);}
-function mkMesh(pts,idx){const norms=new Float32Array(pts.length);for(let i=0;i<idx.length;i+=3){const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;const ux=pts[b]-pts[a],uy=pts[b+1]-pts[a+1],uz=pts[b+2]-pts[a+2],vx=pts[c]-pts[a],vy=pts[c+1]-pts[a+1],vz=pts[c+2]-pts[a+2];const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;norms[a]+=nx;norms[a+1]+=ny;norms[a+2]+=nz;norms[b]+=nx;norms[b+1]+=ny;norms[b+2]+=nz;norms[c]+=nx;norms[c+1]+=ny;norms[c+2]+=nz;}for(let i=0;i<norms.length;i+=3){const l=Math.hypot(norms[i],norms[i+1],norms[i+2])||1;norms[i]/=l;norms[i+1]/=l;norms[i+2]/=l;}const vao=gl.createVertexArray();gl.bindVertexArray(vao);const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,norms,gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);return{vao,count:idx.length,indexed:true};}
-function mkFlatMesh(pts,idx){const outP=[],outN=[];for(let i=0;i<idx.length;i+=3){const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;const ax=pts[a],ay=pts[a+1],az=pts[a+2],bx=pts[b],by=pts[b+1],bz=pts[b+2],cx=pts[c],cy=pts[c+1],cz=pts[c+2];const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;outP.push(ax,ay,az,bx,by,bz,cx,cy,cz);outN.push(nx,ny,nz,nx,ny,nz,nx,ny,nz);}const vao=gl.createVertexArray();gl.bindVertexArray(vao);const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(outP),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(outN),gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);return{vao,count:outP.length/3,indexed:false};}
-function mkContour(fn,thk=0.52,su=60,sv=20){const p=[],i=[];for(let j=0;j<=sv;j++){const lat=(j/sv-0.5)*Math.PI,c=Math.cos(lat),s=Math.sin(lat),xy=Math.pow(Math.max(c,0),0.72),z=Math.sign(s)*Math.pow(Math.abs(s),0.72)*thk;for(let k=0;k<=su;k++){const t=k/su*Math.PI*2,r=fn(t);p.push(Math.cos(t)*r*xy,Math.sin(t)*r*xy,z);}}const st=su+1;for(let j=0;j<sv;j++)for(let k=0;k<su;k++){const a=j*st+k,b=a+st;i.push(a,a+1,b,b,a+1,b+1);}return mkMesh(p,i);}
-function mkTorus(R,r,su=56,sv=16){const p=[],i=[];for(let j=0;j<=sv;j++){const v=j/sv*Math.PI*2,cv=Math.cos(v),svv=Math.sin(v);for(let k=0;k<=su;k++){const u=k/su*Math.PI*2;p.push((R+r*cv)*Math.cos(u),r*svv,(R+r*cv)*Math.sin(u));}}const st=su+1;for(let j=0;j<sv;j++)for(let k=0;k<su;k++){const a=j*st+k,b=a+st;i.push(a,a+1,b,b,a+1,b+1);}return mkMesh(p,i);}
+function mkMesh(pts,idx){const norms=new Float32Array(pts.length);for(let i=0;i<idx.length;i+=3){const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;const ux=pts[b]-pts[a],uy=pts[b+1]-pts[a+1],uz=pts[b+2]-pts[a+2],vx=pts[c]-pts[a],vy=pts[c+1]-pts[a+1],vz=pts[c+2]-pts[a+2];const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;norms[a]+=nx;norms[a+1]+=ny;norms[a+2]+=nz;norms[b]+=nx;norms[b+1]+=ny;norms[b+2]+=nz;norms[c]+=nx;norms[c+1]+=ny;norms[c+2]+=nz;}for(let i=0;i<norms.length;i+=3){const l=Math.hypot(norms[i],norms[i+1],norms[i+2])||1;norms[i]/=l;norms[i+1]/=l;norms[i+2]/=l;}const vao=gl.createVertexArray();gl.bindVertexArray(vao);const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,norms,gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);return{vao,count:idx.length};}
+function mkContour(fn,thk=0.52,su=56,sv=18){const p=[],i=[];for(let j=0;j<=sv;j++){const lat=(j/sv-0.5)*Math.PI,c=Math.cos(lat),s=Math.sin(lat),xy=Math.pow(Math.max(c,0),0.72),z=Math.sign(s)*Math.pow(Math.abs(s),0.72)*thk;for(let k=0;k<=su;k++){const t=k/su*Math.PI*2,r=fn(t);p.push(Math.cos(t)*r*xy,Math.sin(t)*r*xy,z);}}const st=su+1;for(let j=0;j<sv;j++)for(let k=0;k<su;k++){const a=j*st+k,b=a+st;i.push(a,a+1,b,b,a+1,b+1);}return mkMesh(p,i);}
+function mkTorus(R,r,su=56,sv=14){const p=[],i=[];for(let j=0;j<=sv;j++){const v=j/sv*Math.PI*2,cv=Math.cos(v),svv=Math.sin(v);for(let k=0;k<=su;k++){const u=k/su*Math.PI*2;p.push((R+r*cv)*Math.cos(u),r*svv,(R+r*cv)*Math.sin(u));}}const st=su+1;for(let j=0;j<sv;j++)for(let k=0;k<su;k++){const a=j*st+k,b=a+st;i.push(a,a+1,b,b,a+1,b+1);}return mkMesh(p,i);}
+function mkRippleBase(rings=24,segs=56,maxR=1.88){const pts=[],idx=[];for(let r=0;r<=rings;r++){const f=r/rings,rad=0.08+f*(maxR-0.08),wave=Math.cos(f*Math.PI*6.0)*0.036*(1.0-f*0.72)-f*f*0.06;for(let s=0;s<=segs;s++){const th=(s/segs)*Math.PI*2;pts.push(Math.cos(th)*rad,wave,Math.sin(th)*rad*0.56);}}const st=segs+1;for(let r=0;r<rings;r++)for(let s=0;s<segs;s++){const a=r*st+s,b=a+st;idx.push(a,b,a+1,b,b+1,a+1);}return mkMesh(pts,idx);}
+function mkArcEye(){const p=[],i=[];const su=14,sv=8,R=0.13,r=0.045;for(let k=0;k<=su;k++){const u=0.2+k/su*(Math.PI-0.4),cx=Math.cos(u)*R,cy=Math.sin(u)*R;for(let j=0;j<=sv;j++){const v=j/sv*Math.PI*2;p.push(cx+Math.cos(v)*r*Math.cos(u),cy+Math.cos(v)*r*Math.sin(u),Math.sin(v)*r);}}const st=sv+1;for(let k=0;k<su;k++)for(let j=0;j<sv;j++){const a=k*st+j,b=a+st;i.push(a,b,a+1,b,b+1,a+1);}return mkMesh(p,i);}
 
-// Abstract Sculpture 1: Parametric (p=2, q=3) Twisted Torus Knot
-function mkTorusKnot(pK=2, qK=3, R=0.72, rTube=0.17, su=140, sv=18){
-  const pts=[], idx=[];
-  const curve = (t) => {
-    const c=Math.cos(qK*t), s=Math.sin(qK*t), rad = R + 0.30*c;
-    return [rad*Math.cos(pK*t), 0.36*s, rad*Math.sin(pK*t)];
-  };
-  for(let k=0;k<=su;k++){
-    const t=(k/su)*Math.PI*2, dt=0.002;
-    const c0=curve(t), c1=curve(t+dt), c2=curve(t-dt);
-    let tx=c1[0]-c2[0], ty=c1[1]-c2[1], tz=c1[2]-c2[2], tl=Math.hypot(tx,ty,tz)||1;
-    tx/=tl; ty/=tl; tz/=tl;
-    let nx=-c0[0], ny=-c0[1]*0.5, nz=-c0[2];
-    const dot=nx*tx+ny*ty+nz*tz; nx-=dot*tx; ny-=dot*ty; nz-=dot*tz;
-    let nl=Math.hypot(nx,ny,nz)||1; nx/=nl; ny/=nl; nz/=nl;
-    const bx=ty*nz-tz*ny, by=tz*nx-tx*nz, bz=tx*ny-ty*nx;
-    for(let j=0;j<=sv;j++){
-      const v=(j/sv)*Math.PI*2, cv=Math.cos(v), svv=Math.sin(v);
-      pts.push(c0[0]+rTube*(cv*nx+svv*bx), c0[1]+rTube*(cv*ny+svv*by), c0[2]+rTube*(cv*nz+svv*bz));
-    }
-  }
-  const st=sv+1;
-  for(let k=0;k<su;k++)for(let j=0;j<sv;j++){const a=k*st+j,b=a+st;idx.push(a,b,a+1,b,b+1,a+1);}
-  return mkMesh(pts,idx);
-}
-
-// Abstract Sculpture 2: Faceted Crystal Octahedron / Elongated Diamond Prism
-function mkOctahedron(yStretch=1.38){
-  const pts=[0,yStretch,0, 1,0,0, 0,0,1, -1,0,0, 0,0,-1, 0,-yStretch,0];
-  const idx=[0,1,2, 0,2,3, 0,3,4, 0,4,1, 5,2,1, 5,3,2, 5,4,3, 5,1,4];
-  return mkFlatMesh(pts,idx);
-}
-
-// Abstract Sculpture 3: Faceted Architectural Box / Monolith Slab
-function mkBox(){
-  const p=[-1,-1,1, 1,-1,1, 1,1,1, -1,1,1, -1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1];
-  const i=[0,1,2,0,2,3, 5,4,7,5,7,6, 4,0,3,4,3,7, 1,5,6,1,6,2, 3,2,6,3,6,7, 4,5,1,4,1,0];
-  return mkFlatMesh(p,i);
-}
-
-// Abstract Sculpture 4: Concentric Cloud Crystal Topographic Ripple Dish
-function mkRippleBase(rings=28, segs=64, maxR=1.92){
-  const pts=[], idx=[];
-  for(let r=0;r<=rings;r++){
-    const f = r/rings;
-    const rad = 0.08 + f*(maxR - 0.08);
-    // Gentle porcelain acoustic-wave ripples fading at outer edge
-    const wave = Math.cos(f*Math.PI*6.0) * 0.042 * (1.0 - f*0.72) - f*f*0.08;
-    for(let s=0;s<=segs;s++){
-      const th = (s/segs)*Math.PI*2;
-      pts.push(Math.cos(th)*rad, wave, Math.sin(th)*rad*0.56);
-    }
-  }
-  const st=segs+1;
-  for(let r=0;r<rings;r++)for(let s=0;s<segs;s++){const a=r*st+s,b=a+st;idx.push(a,b,a+1,b,b+1,a+1);}
-  return mkMesh(pts,idx);
-}
-
+// Distinct squishy 3D silhouettes matching all 25 Blender bot models!
 const M = {
-  sphere: mkContour(()=>1, 0.95, 36, 20),
-  cloud:  mkContour((t)=>{const o=1/Math.sqrt((Math.cos(t)/1.15)**2+(Math.sin(t)/0.88)**2);return o*(0.88+0.13*Math.abs(Math.cos(3*(t-0.18))));},0.52),
-  star:   mkContour((t)=>0.78+0.21*Math.cos(4*(t-Math.PI/4)),0.48),
-  tri:    mkContour((t)=>{const a=t-Math.PI/2,n=3,s=((a%(2*Math.PI/n))+(2*Math.PI/n))%(2*Math.PI/n)-Math.PI/n,sh=0.62/Math.max(0.48,Math.cos(s));return 0.82/Math.pow((0.82/sh)**2.6+0.38,1/2.6)*1.16;},0.48),
-  drop:   mkContour((t)=>{const s=Math.sin(t);return 0.78+Math.pow(Math.max(s,0),3.3)*0.28-Math.max(s,0)*(1-Math.abs(s))*0.2;},0.58),
-  heart:  mkContour((t)=>{const s=Math.sin(t),c=Math.cos(t);return 0.78+0.24*Math.exp(-((Math.abs(c)-0.62)**2)/0.14)*Math.max(s+0.35,0)+0.14*Math.pow(Math.max(-s,0),2.2)-0.34*Math.pow(Math.max(s,0),6);},0.50),
-  flower: mkContour((t)=>0.80+0.17*Math.cos(5*(t-Math.PI/2)),0.48),
-  hex:    mkContour((t)=>{const n=6,a=t-Math.PI/6,s=((a%(2*Math.PI/n))+(2*Math.PI/n))%(2*Math.PI/n)-Math.PI/n,sh=0.84/Math.max(0.75,Math.cos(s));return 0.92/Math.pow((0.92/sh)**4+0.14,0.25)*1.02;},0.52),
-  torus:  mkTorus(1.0, 0.042),
-  thinTorus: mkTorus(1.0, 0.022, 64, 14),
-  knot:   mkTorusKnot(2, 3, 0.68, 0.16),
-  crystal: mkOctahedron(1.52),
-  shard:  mkOctahedron(1.25),
-  box:    mkBox(),
-  ripple: mkRippleBase(),
+  sphere:    mkContour(() => 1.0, 0.95, 36, 18),
+  cloud:     mkContour(t => { const o = 1/Math.hypot(Math.cos(t)/1.14, Math.sin(t)/0.88); return o*(0.88+0.13*Math.abs(Math.cos(3*(t-0.18)))); }, 0.54),
+  star4:     mkContour(t => 0.78 + 0.21*Math.cos(4*(t - Math.PI/4)), 0.48),
+  tri:       mkContour(t => { const a=t-Math.PI/2,n=3,s=((a%(2*Math.PI/n))+(2*Math.PI/n))%(2*Math.PI/n)-Math.PI/n,sh=0.62/Math.max(0.48,Math.cos(s)); return 0.82/Math.pow((0.82/sh)**2.6+0.38,1/2.6)*1.15; }, 0.48),
+  drop:      mkContour(t => { const s=Math.sin(t); return 0.78 + Math.pow(Math.max(s,0),3.2)*0.28 - Math.max(s,0)*(1-Math.abs(s))*0.2; }, 0.58),
+  heart:     mkContour(t => { const s=Math.sin(t),c=Math.cos(t); return 0.78+0.24*Math.exp(-((Math.abs(c)-0.62)**2)/0.14)*Math.max(s+0.35,0)+0.14*Math.pow(Math.max(-s,0),2.2)-0.32*Math.pow(Math.max(s,0),6); }, 0.50),
+  flower5:   mkContour(t => 0.80 + 0.17*Math.cos(5*(t - Math.PI/2)), 0.48),
+  bean:      mkContour(t => 0.90 + 0.12*Math.sin(t*2), 0.58),
+  hex:       mkContour(t => { const n=6,a=t-Math.PI/6,s=((a%(2*Math.PI/n))+(2*Math.PI/n))%(2*Math.PI/n)-Math.PI/n,sh=0.84/Math.max(0.75,Math.cos(s)); return 0.92/Math.pow((0.92/sh)**4+0.14,0.25)*1.02; }, 0.52),
+  dumpling:  mkContour(t => { const s=Math.sin(t); return (0.98 - 0.18*Math.max(s,0)) + 0.16*Math.exp(-((t-Math.PI/2)**2)/0.08); }, 0.62),
+  clover3:   mkContour(t => 0.78 + 0.22*Math.cos(3*(t - Math.PI/2)), 0.50),
+  ghost:     mkContour(t => { const s=Math.sin(t); return s < -0.2 ? 0.88 + 0.12*Math.cos(10*t) : 0.92; }, 0.54),
+  star5:     mkContour(t => 0.76 + 0.23*Math.cos(5*(t - Math.PI/2)), 0.46),
+  pill_h:    mkContour(t => 1/Math.hypot(Math.cos(t)/1.18, Math.sin(t)/0.76), 0.58),
+  tulip:     mkContour(t => { const s=Math.sin(t); return s > 0.2 ? 0.86 + 0.16*Math.cos(6*t) : 0.92; }, 0.52),
+  diamond:   mkContour(t => 1/Math.pow(Math.pow(Math.abs(Math.cos(t))/0.95, 1.4) + Math.pow(Math.abs(Math.sin(t))/1.08, 1.4), 1/1.4), 0.50),
+  cat:       mkContour(t => 0.92 + 0.22*Math.exp(-((t-1.05)**2)/0.04) + 0.22*Math.exp(-((t-2.09)**2)/0.04), 0.64),
+  butterfly: mkContour(t => 0.74 + 0.28*Math.abs(Math.cos(t)) + 0.08*Math.cos(4*t), 0.48),
+  crown:     mkContour(t => { const s=Math.sin(t); return s > 0.15 ? 0.84 + 0.20*Math.max(0, Math.cos(6*(t-Math.PI/2))) : 0.92; }, 0.50),
+  apple:     mkContour(t => { const s=Math.sin(t); return 0.94 - 0.14*Math.exp(-((t-Math.PI/2)**2)/0.05) + 0.06*(1-Math.abs(s)); }, 0.60),
+  eyeArc:    mkArcEye(),
+  thinTorus: mkTorus(1.0, 0.022, 60, 12),
+  ripple:    mkRippleBase(),
 };
-function hexRgb(h){h=h.replace('#','');return[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];}
-function draw(mesh,model,rgb,emScale=0.36,rough=0.38,alpha=1,irid=0){
+
+function hexRgb(h) { h = h.replace('#',''); return [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255]; }
+function draw(mesh, model, rgb, emScale=0.38, rough=0.36, alpha=1, irid=0) {
   gl.bindVertexArray(mesh.vao);
-  gl.uniformMatrix4fv(U.model,false,model);
-  gl.uniformMatrix3fv(U.norm,false,nMat(model));
-  gl.uniform4f(U.col,rgb[0],rgb[1],rgb[2],alpha);
-  gl.uniform3f(U.em,rgb[0]*emScale,rgb[1]*emScale,rgb[2]*emScale);
-  gl.uniform1f(U.rough,rough);
-  gl.uniform1f(U.irid,irid);
-  if (mesh.indexed) gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
-  else gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  gl.uniformMatrix4fv(U.model, false, model);
+  gl.uniformMatrix3fv(U.norm, false, nMat(model));
+  gl.uniform4f(U.col, rgb[0], rgb[1], rgb[2], alpha);
+  gl.uniform3f(U.em, rgb[0]*emScale, rgb[1]*emScale, rgb[2]*emScale);
+  gl.uniform1f(U.rough, rough);
+  gl.uniform1f(U.irid, irid);
+  gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
 }
 
-let angle = 0.55, clockT = 0;
-function frame() {
-  const dpr = Math.min(window.devicePixelRatio||1,2);
-  const w = canvas.clientWidth*dpr, h = canvas.clientHeight*dpr;
-  if (canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-  gl.viewport(0,0,canvas.width,canvas.height);
-  gl.clearColor(0,0,0,0);
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+// Draw a pure clutter-free squishy bot with living breathing, eye saccades & blinks (ZERO rings/crowns!)
+function drawPureBot(baseM, botId, statusName, lt, scaleVal, isApproaching) {
+  const meta = BOT_STYLES.find(b => b.id === botId) || BOT_STYLES[2];
+  const mesh = M[meta.shape] || M.sphere;
+  const bodyCol = botId === 'cute_dot' ? [0.95, 0.97, 1.0] : hexRgb(meta.hex);
 
-  if (!isOccluded) {
-    const ws = curWs();
-    const running = ws.slots.some(s => s && ws.agents.find(a=>a.id===s.agentId)?.status==='RUNNING');
-    const hasApproval = ws.agents.some(a => a.status==='NEEDS_APPROVAL');
-    angle += running ? 0.011 : 0.005;
-    clockT += 0.016;
+  const bFreq = statusName === 'NEEDS_APPROVAL' ? 10.5 : (statusName === 'ERROR' ? 12.0 : (statusName === 'RUNNING' ? 6.8 : 3.2));
+  const bWave = Math.sin(lt * bFreq);
+  const sqY = 1.0 + bWave * (isApproaching ? 0.06 : 0.04);
+  const sqXZ = 1.0 - bWave * 0.022;
 
-    // Smooth camera damping
-    camYaw += (targetYaw - camYaw) * 0.12;
-    camPitch += (targetPitch - camPitch) * 0.12;
-    const camDist = 4.55;
-    const eye = [
-      Math.sin(camYaw)*Math.cos(camPitch)*camDist,
-      Math.sin(camPitch)*camDist + 0.12,
-      Math.cos(camYaw)*Math.cos(camPitch)*camDist
+  // Natural eye saccades & blinks (locks eyes on viewer when approaching!)
+  const dwell = statusName === 'RUNNING' ? 1.7 : 2.8;
+  const cyc = Math.floor(lt / dwell), frac = (lt - cyc * dwell) / dwell;
+  const sm = Math.min(1, frac / 0.15), ease = sm*sm*(3-2*sm);
+  const hS = n => { const v = Math.sin(n*12.9898 + 78.233)*43758.5453; return (v - Math.floor(v))*2 - 1; };
+  const lookX = isApproaching ? Math.sin(lt * 1.8) * 0.025 : (hS(cyc-1)*0.10 + (hS(cyc)-hS(cyc-1))*0.10*ease);
+  const lookY = isApproaching ? 0.01 : (hS(cyc-1+31)*0.05 + (hS(cyc+31)-hS(cyc-1+31))*0.05*ease);
+  const blLocal = (lt + 0.7) % 3.4;
+  const blDist = Math.abs(blLocal - 0.14);
+  const blClose = blDist < 0.08 ? Math.pow(1 - blDist/0.08, 2) : 0;
+
+  const tiltM = mMul(baseM, mTRS([0, 0, 0], [-lookY*42, lookX*78, Math.sin(lt*0.9)*4], [scaleVal, scaleVal, scaleVal]));
+  draw(mesh, mMul(tiltM, mTRS([0, 0, 0], [0, 0, 0], [sqXZ, sqY, sqXZ])), bodyCol, 0.42, 0.36, 1.0, 0.05);
+
+  const eyeCol = botId === 'cute_dot' ? hexRgb(statusColor(statusName)) : [0.04, 0.05, 0.07];
+  const eyeZ = (meta.shape === 'sphere' ? 0.93 : 0.56);
+  if (meta.eye === 'happy') {
+    const sy = 1.0 * (1 - blClose * 0.65);
+    draw(M.eyeArc, mMul(tiltM, mTRS([-0.22 + lookX, 0.02 + lookY, eyeZ], [0, 0, 0], [1.0, sy, 1.0])), eyeCol, 0, 0.12);
+    draw(M.eyeArc, mMul(tiltM, mTRS([ 0.22 + lookX, 0.02 + lookY, eyeZ], [0, 0, 0], [1.0, sy, 1.0])), eyeCol, 0, 0.12);
+  } else if (meta.eye === 'sleepy') {
+    draw(M.sphere, mMul(tiltM, mTRS([-0.21 + lookX, 0.04 + lookY, eyeZ], [0, 0, 8], [0.16, 0.045, 0.07])), eyeCol, 0, 0.12);
+    draw(M.sphere, mMul(tiltM, mTRS([ 0.21 + lookX, 0.04 + lookY, eyeZ], [0, 0, -8], [0.16, 0.045, 0.07])), eyeCol, 0, 0.12);
+  } else {
+    const eyeH = 0.18 * (1 - blClose * 0.86);
+    const tDeg = meta.eye === 'tilt' ? 14 : 0;
+    draw(M.sphere, mMul(tiltM, mTRS([-0.20 + lookX, 0.04 + lookY, eyeZ], [0, 0, -tDeg], [0.095, eyeH, 0.08])), eyeCol, botId==='cute_dot'?0.9:0, 0.1);
+    draw(M.sphere, mMul(tiltM, mTRS([ 0.20 + lookX, 0.04 + lookY, eyeZ], [0, 0,  tDeg], [0.095, eyeH, 0.08])), eyeCol, botId==='cute_dot'?0.9:0, 0.1);
+  }
+}
+
+// Draw curved 3D Bezier Neural Wire + vivid emerald-green (or amber/coral) light comet
+function drawNeuralWire(rootM, p0, p1, grow, baseRgb, pulseU, pulseRgb) {
+  if (grow <= 0.02) return;
+  const ctrl = [(p0[0]+p1[0])*0.5, Math.max(p0[1], p1[1]) + 0.36, (p0[2]+p1[2])*0.5];
+  const segs = 14;
+  for (let s = 0; s < segs; s++) {
+    const u = (s + 0.5) / segs;
+    if (u > grow) break;
+    const inv = 1 - u;
+    const bx = inv*inv*p0[0] + 2*inv*u*ctrl[0] + u*u*p1[0];
+    const by = inv*inv*p0[1] + 2*inv*u*ctrl[1] + u*u*p1[1];
+    const bz = inv*inv*p0[2] + 2*inv*u*ctrl[2] + u*u*p1[2];
+    const nearPulse = pulseU !== null ? Math.exp(-Math.pow((u - pulseU) * 7.5, 2)) : 0;
+    const rad = 0.020 + nearPulse * 0.036;
+    const col = [
+      baseRgb[0]*(1-nearPulse) + pulseRgb[0]*nearPulse,
+      baseRgb[1]*(1-nearPulse) + pulseRgb[1]*nearPulse,
+      baseRgb[2]*(1-nearPulse) + pulseRgb[2]*nearPulse,
     ];
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.depthMask(true);
-
-    gl.uniformMatrix4fv(U.proj,false,mPersp(34*Math.PI/180, canvas.width/Math.max(1,canvas.height), 0.1, 40));
-    gl.uniformMatrix4fv(U.view,false,mLook(eye, [0,0.02,0], [0,1,0]));
-    gl.uniform3fv(U.cam, eye);
-
-    const root = mTRS([0, -0.06, 0], [6, 0, 0], [1,1,1]);
-    const coreAccent = hasApproval ? [0.96,0.68,0.22] : (running ? [0.22,0.62,0.98] : [0.54,0.74,0.96]);
-    const breath = 1.0 + Math.sin(clockT*(running?3.2:1.6))*0.045;
-    const bobCore = Math.sin(clockT*1.8)*0.045;
-
-    // ─── #1 KINETIC ABSTRACT WORKSPACE CORE (4 Selectable Sculptures) ───
-    if (coreSculpture === 'knot') {
-      // Sculptural Iridescent Porcelain Torus Knot + Inner Floating Pearl + Hairline Halo
-      draw(M.knot, mMul(root, mTRS([0, 0.14+bobCore, 0], [22+Math.sin(clockT)*10, clockT*(running?42:18), 12], [0.46*breath,0.46*breath,0.46*breath])), [0.84,0.92,1.0], 0.28, 0.14, 1.0, 0.85);
-      draw(M.sphere, mMul(root, mTRS([0, 0.14+bobCore, 0], [0,0,0], [0.14,0.14,0.14])), coreAccent, 0.72, 0.10, 1.0, 0.4);
-      draw(M.thinTorus, mMul(root, mTRS([0, 0.14+bobCore, 0], [62, -clockT*52, 18], [0.58,0.58,0.58])), coreAccent, 0.55, 0.18, 1.0, 0.5);
-    } else if (coreSculpture === 'crystal') {
-      // Faceted Crystal Prism Cluster + 3 Orbiting Micro-Shards
-      draw(M.crystal, mMul(root, mTRS([0, 0.16+bobCore, 0], [8, clockT*(running?36:14), 6], [0.30*breath,0.34*breath,0.30*breath])), [0.76,0.90,1.0], 0.32, 0.08, 1.0, 0.95);
-      draw(M.crystal, mMul(root, mTRS([-0.24, 0.02-bobCore*0.6, 0.10], [18, -clockT*28, 22], [0.13,0.16,0.13])), coreAccent, 0.48, 0.10, 1.0, 0.7);
-      draw(M.crystal, mMul(root, mTRS([0.23, 0.24-bobCore*0.5, -0.09], [-14, clockT*32, -20], [0.11,0.14,0.11])), [0.68,0.56,0.98], 0.45, 0.10, 1.0, 0.7);
-      for (let m=0; m<3; m++) {
-        const ma = clockT*1.6 + m*(Math.PI*2/3);
-        draw(M.shard, mMul(root, mTRS([Math.cos(ma)*0.52, 0.14+Math.sin(ma*2)*0.12, Math.sin(ma)*0.52], [ma*40, ma*80, 0], [0.06,0.08,0.06])), coreAccent, 0.65, 0.12, 1.0, 0.6);
-      }
-    } else if (coreSculpture === 'gyro') {
-      // Precision Concentric Gyro Rings around Luminous Glass Heart
-      draw(M.sphere, mMul(root, mTRS([0, 0.15+bobCore, 0], [0,0,0], [0.18*breath,0.18*breath,0.18*breath])), coreAccent, 0.68, 0.08, 1.0, 0.8);
-      draw(M.thinTorus, mMul(root, mTRS([0, 0.15+bobCore, 0], [clockT*48, clockT*28, 0], [0.34,0.34,0.34])), [0.92,0.96,1.0], 0.35, 0.12, 1.0, 0.7);
-      draw(M.thinTorus, mMul(root, mTRS([0, 0.15+bobCore, 0], [-clockT*34, 45, clockT*42], [0.46,0.46,0.46])), coreAccent, 0.52, 0.14, 1.0, 0.65);
-      draw(M.thinTorus, mMul(root, mTRS([0, 0.15+bobCore, 0], [72, -clockT*26, 22], [0.58,0.58,0.58])), [0.70,0.84,0.99], 0.42, 0.16, 1.0, 0.6);
-    } else {
-      // Stacked Floating Porcelain Monoliths (Helix Kinetic Gallery Sculpture)
-      for (let k=0; k<5; k++) {
-        const f = k - 2;
-        const y = 0.16 + f*0.13 + Math.sin(clockT*2.2 + k*0.8)*0.035;
-        const rotY = clockT*(running?34:14) + k*34;
-        const slabCol = k===2 ? coreAccent : [0.90 - k*0.03, 0.94 - k*0.02, 0.99];
-        draw(M.box, mMul(root, mTRS([Math.sin(clockT+k)*0.04, y, Math.cos(clockT+k)*0.04], [4, rotY, 0], [0.32 - Math.abs(f)*0.04, 0.036, 0.18 - Math.abs(f)*0.02])), slabCol, k===2?0.58:0.25, 0.16, 1.0, 0.65);
-      }
-    }
-
-    // Crisp Orbital Track Ring
-    draw(M.thinTorus, mMul(root, mTRS([0,-0.16,0],[0,0,0],[1.58,1.58,0.76])), running?[0.16,0.74,0.62]:[0.26,0.50,0.88], 0.52, 0.18, 1.0, 0.35);
-
-    // ─── ORBITING BOTS + #3 SCULPTURAL ROLE HALOS + #2 THOUGHT SHARDS ───
-    const botPositions = [];
-    ws.slots.forEach((sl, idx) => {
-      const th = angle + (idx/4)*Math.PI*2;
-      const px = Math.cos(th)*1.56, pz = Math.sin(th)*0.75, py = Math.sin(angle*2+idx*1.5)*0.07;
-      botPositions.push({ sl, idx, px, py, pz });
-      const piv = mMul(root, mTRS([px, py, pz], [-6, Math.sin(th)*14, 0], [1,1,1]));
-      if (!sl) {
-        draw(M.thinTorus, mMul(piv, mTRS([0,-0.12,0],[0,0,0],[0.26,0.26,0.26])), [0.46,0.58,0.74], 0.35, 0.3);
-        return;
-      }
-      const role = ROLES.find(r=>r.id===sl.role);
-      const ag = ws.agents.find(a=>a.id===sl.agentId);
-      const botKey = selectedBotStyle === 'swarm_blobs' ? role.blob : selectedBotStyle;
-      const sc = focusedSlot === idx ? 0.50 : 0.42;
-      const botM = mMul(piv, mTRS([0, 0.20, 0], [0,0,0], [sc, sc, sc]));
-
-      // Role & Status Rings
-      draw(M.thinTorus, mMul(piv, mTRS([0,-0.22,0],[0,0,0],[0.42,0.42,0.42])), hexRgb(role.hex), 0.55, 0.2);
-      if (ag) draw(M.thinTorus, mMul(piv, mTRS([0,-0.15,0],[0,0,0],[0.34,0.34,0.34])), hexRgb(statusColor(ag.status)), 0.6, 0.2);
-
-      const styleInfo = BOT_STYLES.find(b => b.id === botKey) || BOT_STYLES[2];
-      const meshMap = {
-        pink_orb:M.sphere, blue_cloud:M.cloud, violet_star:M.star, orange_tri:M.tri,
-        silver_drop:M.drop, mint_heart:M.heart, sunny_flower:M.flower,
-        coral_bean:M.sphere, cyan_hex:M.hex, indigo_moon:M.drop, cute_dot:M.sphere
-      };
-      const bodyCol = botKey === 'cute_dot' ? [0.96,0.97,0.99] : hexRgb(styleInfo.hex);
-      // Living squishy breathing + playful head tilt + natural eye saccades & blinks!
-      const lt = clockT + idx * 1.35;
-      const stName = ag?.status || 'RUNNING';
-      const breathWave = Math.sin(lt * (stName==='NEEDS_APPROVAL'?11.5:(stName==='RUNNING'?7.2:3.3)));
-      const sqY = 1.0 + breathWave * (stName==='NEEDS_APPROVAL'?0.065:0.042);
-      const sqXZ = 1.0 - breathWave * 0.024;
-      const sScale = botKey === 'coral_bean' ? [0.85*sqXZ, 1.15*sqY, 0.8*sqXZ] : [sqXZ, sqY, sqXZ];
-      const dwell = stName==='RUNNING' ? 1.65 : (stName==='ERROR' ? 1.1 : 2.8);
-      const cyc = Math.floor(lt / dwell), frac = (lt - cyc*dwell)/dwell;
-      const sm = Math.min(1, frac / 0.14); const ease = sm*sm*(3-2*sm);
-      const hashS = (n) => { const v = Math.sin(n*12.9898 + 78.233)*43758.5453; return (v - Math.floor(v))*2 - 1; };
-      const tx0 = hashS(cyc-1 + idx*19)*0.11, tx1 = hashS(cyc + idx*19)*0.11;
-      const ty0 = hashS(cyc-1 + idx*37 + 9)*0.06, ty1 = hashS(cyc + idx*37 + 9)*0.06;
-      const lookX = tx0 + (tx1-tx0)*ease, lookY = ty0 + (ty1-ty0)*ease;
-      const blinkP = stName==='IDLE' ? 4.2 : 3.2;
-      const blLocal = (lt + 0.8) % blinkP;
-      const blDist = Math.abs(blLocal - 0.14);
-      const blClose = blDist < 0.085 ? Math.pow(1 - blDist/0.085, 2) : 0;
-      const eyeH = (stName==='NEEDS_APPROVAL' ? 0.20 : 0.18) * (1 - blClose * 0.86);
-      const headTiltM = mMul(botM, mTRS([0, Math.sin(lt*3.5)*0.03, 0], [-lookY*55, lookX*95, Math.sin(lt*0.9)*6], [1,1,1]));
-
-      draw(meshMap[botKey] || M.sphere, mMul(headTiltM, mTRS([0,0,0],[0,0,0],sScale)), bodyCol, 0.40, 0.36);
-
-      // Cute living glossy black eyes (looking around & blinking!)
-      const eyeCol = botKey === 'cute_dot' ? hexRgb(statusColor(stName)) : [0.05,0.06,0.08];
-      const eyeZ = (botKey === 'pink_orb' || botKey === 'cute_dot' ? 0.92 : 0.52) + (lookX*lookX + lookY*lookY)*1.5;
-      draw(M.sphere, mMul(headTiltM, mTRS([-0.20 + lookX, 0.04 + lookY, eyeZ],[0,0,0],[0.10, eyeH, 0.08])), eyeCol, botKey==='cute_dot'?0.9:0.0, 0.1);
-      draw(M.sphere, mMul(headTiltM, mTRS([ 0.20 + lookX, 0.04 + lookY, eyeZ],[0,0,0],[0.10, eyeH, 0.08])), eyeCol, botKey==='cute_dot'?0.9:0.0, 0.1);
-
-      // #3 Sculptural Role Halos floating cleanly near each bot
-      if (showRoleHalos) {
-        const rc = hexRgb(role.hex);
-        if (sl.role === 'architect') {
-          // Tilted precision compass halo + miniature top diamond
-          draw(M.thinTorus, mMul(piv, mTRS([0, 0.62, 0], [24, clockT*65, 12], [0.24,0.24,0.24])), rc, 0.55, 0.12, 1.0, 0.65);
-          draw(M.shard, mMul(piv, mTRS([0, 0.72+Math.sin(clockT*3)*0.03, 0], [0, -clockT*90, 0], [0.06,0.08,0.06])), [0.94,0.98,1.0], 0.5, 0.1, 1.0, 0.8);
-        } else if (sl.role === 'builder') {
-          // 3 tiny floating architectural cubes orbiting the bot crown
-          for (let c=0; c<3; c++) {
-            const ca = clockT*2.2 + c*(Math.PI*2/3);
-            draw(M.box, mMul(piv, mTRS([Math.cos(ca)*0.30, 0.60+Math.sin(ca*2)*0.04, Math.sin(ca)*0.24], [clockT*70, clockT*50, c*30], [0.045,0.045,0.045])), rc, 0.55, 0.16, 1.0, 0.5);
-          }
-        } else if (sl.role === 'qa') {
-          // Intersecting dual ribbon rings
-          draw(M.thinTorus, mMul(piv, mTRS([0, 0.63, 0], [40, clockT*80, 0], [0.20,0.20,0.20])), rc, 0.58, 0.15, 1.0, 0.6);
-          draw(M.thinTorus, mMul(piv, mTRS([0, 0.63, 0], [-40, -clockT*80, 45], [0.16,0.16,0.16])), [0.98,0.92,0.80], 0.5, 0.15, 1.0, 0.6);
-        } else if (sl.role === 'reviewer') {
-          // Floating sculptural prism lens ring
-          draw(M.thinTorus, mMul(piv, mTRS([0, 0.64, 0], [72, clockT*45, 18], [0.22,0.22,0.22])), rc, 0.55, 0.1, 1.0, 0.8);
-        } else {
-          // Researcher: twin floating crystal nodes
-          draw(M.shard, mMul(piv, mTRS([-0.14, 0.64, 0], [18, clockT*75, 0], [0.05,0.09,0.05])), rc, 0.55, 0.12, 1.0, 0.7);
-          draw(M.shard, mMul(piv, mTRS([ 0.14, 0.60, 0], [-18,-clockT*75, 0], [0.04,0.07,0.04])), [0.95,0.92,1.0], 0.55, 0.12, 1.0, 0.7);
-        }
-      }
-
-      // Status-specific Floating Approval / Error Crystal Beacon above Bot
-      if (showThoughtShards && ag && (ag.status === 'NEEDS_APPROVAL' || ag.status === 'ERROR')) {
-        const isErr = ag.status === 'ERROR';
-        const bc = isErr ? [0.92,0.22,0.24] : [0.98,0.62,0.10];
-        const hoverY = 0.82 + Math.sin(clockT*4.5)*0.05;
-        draw(M.crystal, mMul(piv, mTRS([0, hoverY, 0], [isErr?22:0, clockT*110, isErr?22:0], [0.09,0.12,0.09])), bc, 0.80, 0.08, 1.0, 0.6);
-        draw(M.thinTorus, mMul(piv, mTRS([0, hoverY, 0], [75, -clockT*90, 0], [0.18,0.18,0.18])), bc, 0.70, 0.14, 1.0, 0.4);
-      }
-    });
-
-    // ─── #2 ABSTRACT THOUGHT SHARDS & ENERGY ARCS BETWEEN ACTIVE BOTS AND CORE ───
-    if (showThoughtShards) {
-      botPositions.forEach(({ sl, idx, px, py, pz }) => {
-        if (!sl) return;
-        const ag = ws.agents.find(a => a.id === sl.agentId);
-        const isActive = !ag || ag.status === 'RUNNING';
-        if (!isActive) return;
-        const role = ROLES.find(r => r.id === sl.role);
-        const rc = hexRgb(role.hex);
-        // 3 faceted polyhedral thought packets traveling along an arched Bezier trajectory
-        for (let k=0; k<3; k++) {
-          const u = ((clockT * 0.58 + idx*0.23 + k/3) % 1.0);
-          const inv = 1.0 - u;
-          // Quadratic Bezier: bot -> arched apex -> central sculpture
-          const ax = px*0.5, ay = 0.76, az = pz*0.5;
-          const sx = inv*inv*px + 2*inv*u*ax;
-          const sy = inv*inv*(py+0.26) + 2*inv*u*ay + u*u*0.18;
-          const sz = inv*inv*pz + 2*inv*u*az;
-          const szScale = 0.048 * Math.sin(u * Math.PI);
-          draw(M.shard, mMul(root, mTRS([sx, sy, sz], [clockT*140+k*60, clockT*190, u*180], [szScale, szScale*1.35, szScale])), rc, 0.78, 0.08, 1.0, 0.85);
-        }
-      });
-    }
-
-    // ─── #4 TRANSLUCENT CLOUD CRYSTAL TOPOGRAPHIC RIPPLE PEDESTAL (Depth-Sorted Glass Pass) ───
-    if (showRippleBase) {
-      gl.depthMask(false);
-      // Translucent porcelain/frosted-glass acoustic ripple disc grounding the orbit
-      draw(M.ripple, mMul(root, mTRS([0, -0.34, 0], [0, Math.sin(clockT*0.4)*8, 0], [1.0, 1.0, 1.0])), [0.92, 0.96, 1.0], 0.22, 0.14, 0.34, 0.88);
-      // Outer delicate floating crystal halo beneath the ripple dish
-      draw(M.thinTorus, mMul(root, mTRS([0, -0.40, 0], [0, 0, 0], [1.92, 1.0, 1.08])), [0.85, 0.93, 1.0], 0.35, 0.10, 0.55, 0.85);
-      // Subtle translucent Bezier bridge beads for active thoughts
-      if (showThoughtShards) {
-        botPositions.forEach(({ sl, px, py, pz }) => {
-          if (!sl) return;
-          const ag = ws.agents.find(a => a.id === sl.agentId);
-          if (ag && ag.status !== 'RUNNING') return;
-          for (let b=1; b<=7; b++) {
-            const u = b / 8;
-            const inv = 1.0 - u;
-            const bx = inv*inv*px + 2*inv*u*(px*0.5);
-            const by = inv*inv*(py+0.26) + 2*inv*u*0.76 + u*u*0.18;
-            const bz = inv*inv*pz + 2*inv*u*(pz*0.5);
-            draw(M.sphere, mMul(root, mTRS([bx, by, bz], [0,0,0], [0.014,0.014,0.014])), [0.92,0.97,1.0], 0.7, 0.1, 0.45, 0.7);
-          }
-        });
-      }
-      gl.depthMask(true);
+    draw(M.sphere, mMul(rootM, mTRS([bx, by, bz], [0,0,0], [rad, rad, rad])), col, 0.55 + nearPulse*0.95, 0.12, 0.62 + nearPulse*0.38, 0.2);
+  }
+  if (pulseU !== null && pulseU >= 0 && pulseU <= grow) {
+    for (let b = 0; b < 4; b++) {
+      const pu = Math.max(0, pulseU - b * 0.038);
+      const inv = 1 - pu;
+      const bx = inv*inv*p0[0] + 2*inv*pu*ctrl[0] + pu*pu*p1[0];
+      const by = inv*inv*p0[1] + 2*inv*pu*ctrl[1] + pu*pu*p1[1];
+      const bz = inv*inv*p0[2] + 2*inv*pu*ctrl[2] + pu*pu*p1[2];
+      const r = (0.068 - b * 0.011);
+      draw(M.sphere, mMul(rootM, mTRS([bx, by, bz], [0,0,0], [r, r, r])), pulseRgb, 1.35, 0.05, 1.0 - b*0.18, 0.3);
     }
   }
-  requestAnimationFrame(frame);
 }
 
-syncSculptureButtons();
+function projectToScreen(wp, projM, viewM, cssW, cssH) {
+  const pv = mMul(projM, viewM);
+  const x = pv[0]*wp[0] + pv[4]*wp[1] + pv[8]*wp[2] + pv[12];
+  const y = pv[1]*wp[0] + pv[5]*wp[1] + pv[9]*wp[2] + pv[13];
+  const w = pv[3]*wp[0] + pv[7]*wp[1] + pv[11]*wp[2] + pv[15];
+  if (w <= 0.001) return null;
+  const sx = (x / w * 0.5 + 0.5) * cssW;
+  const sy = (-y / w * 0.5 + 0.5) * cssH;
+  return {
+    x: Math.max(76, Math.min(cssW - 76, sx)),
+    y: Math.max(38, Math.min(cssH - 44, sy)),
+  };
+}
+
+let orbitAngle = 0.48, clockSec = 0, lastTs = performance.now(), ambientCd = 1.6, ambientCur = 0;
+
+function renderFrame(nowMs) {
+  const dt = Math.min(0.05, Math.max(0.004, (nowMs - lastTs) / 1000));
+  lastTs = nowMs;
+  clockSec += dt;
+
+  // Apply snappy 1.20s non-blank SpatialLaunchAnimator to 2D Cloud Crystal panels
+  launchElapsedSec = Math.min(LAUNCH_DURATION_SEC, (nowMs - launchStartMs) / 1000);
+  const lf = evalLaunch(launchElapsedSec);
+  const topBar = document.getElementById('topBar');
+  const leftSide = document.getElementById('leftSidebar');
+  const rightCol = document.getElementById('rightColumn');
+  const missionBar = document.getElementById('missionBar');
+  const augBar = document.getElementById('augmentBar');
+  topBar.style.opacity = lf.hA;
+  leftSide.style.opacity = lf.sA;
+  leftSide.style.transform = `translateY(${lf.sOff.toFixed(1)}px)`;
+  rightCol.style.opacity = lf.rA;
+  rightCol.style.transform = `translateY(${lf.rOff.toFixed(1)}px)`;
+  missionBar.style.opacity = lf.bA;
+  missionBar.style.transform = `translateY(${lf.bOff.toFixed(1)}px)`;
+  augBar.style.opacity = lf.augA;
+
+  // Smooth spring return when user clicks ↺ Dock Orbit
+  if (isReturningOrbit) {
+    freePose.x *= 0.84; freePose.y *= 0.84; freePose.z *= 0.84;
+    if (Math.abs(freePose.x) < 0.005 && Math.abs(freePose.y) < 0.005 && Math.abs(freePose.z) < 0.005) {
+      freePose = { x:0, y:0, z:0, isDragging:false };
+      isReturningOrbit = false;
+      document.getElementById('dockOrbitBtn').style.display = 'none';
+      document.getElementById('dockOrbitDiv').style.display = 'none';
+    }
+  }
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssW = canvas.clientWidth || 640, cssH = canvas.clientHeight || 360;
+  const w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  const labelLayer = document.getElementById('botLabelLayer');
+  if (isOccluded) {
+    labelLayer.innerHTML = '';
+    requestAnimationFrame(renderFrame);
+    return;
+  }
+
+  const ws = curWs();
+  const running = ws.slots.some(s => s && ws.agents.find(a => a.id === s.agentId)?.status === 'RUNNING');
+  orbitAngle = (orbitAngle + (running ? 0.42 : 0.20) * dt) % (Math.PI * 2);
+  if (celebrationTimer > 0) celebrationTimer = Math.max(0, celebrationTimer - dt);
+  if (shockwaveProgress < 1.05) shockwaveProgress += dt * 1.15;
+
+  const activeRts = ws.slots.filter(Boolean).map(s => s.rt);
+  const wHealth = worstHealth(activeRts.length ? activeRts : RUNTIMES);
+  const attnSlot = selectAttentionSlot(ws);
+
+  // Ambient vivid emerald light pulses
+  ambientCd -= dt;
+  const occupied = ws.slots.map((s, i) => s ? i : -1).filter(i => i >= 0);
+  if (ambientCd <= 0 && attnSlot < -1 && celebrationTimer <= 0 && occupied.length > 0 && lf.done) {
+    ambientCd = running ? 2.1 : 3.4;
+    const sIdx = occupied[ambientCur % occupied.length];
+    const sendOut = (ambientCur % 2 === 0);
+    ambientCur++;
+    const sl = ws.slots[sIdx];
+    const rName = ROLES.find(r => r.id === sl.role).name;
+    const ag = ws.agents.find(a => a.id === sl.agentId);
+    firePulse(
+      sendOut ? -1 : sIdx,
+      sendOut ? sIdx : -1,
+      sendOut ? `Orchestrator ──⚡──▶ ${rName}` : `${rName} ──⚡──▶ Orchestrator`,
+      ag ? ag.task.slice(0, 44) : 'syncing neural subtask ✓',
+      '#16a34a',
+    );
+  }
+
+  // Advance active pulses
+  activePulses.forEach(p => { p.u += dt * p.speed; });
+  activePulses = activePulses.filter(p => p.u < 1.06);
+
+  // Adaptive tabletop pitch (18° -> 0°) + tactile drag lift (1.04x) + forward pull presence (up to 1.28x)
+  const pitchU = freePose.y >= -0.08 ? 0 : (freePose.y <= -0.45 ? 1 : (-0.08 - freePose.y) / 0.37);
+  const adaptPitch = 18 * (1 - pitchU*pitchU*(3 - 2*pitchU));
+  const pullT = Math.max(0, Math.min(1, freePose.z / 0.8));
+  const adaptScale = (1.0 + 0.24 * pullT) * (freePose.isDragging ? 1.04 : 1.0);
+
+  const eye = [0, 0.92, 4.45];
+  const projM = mPersp(34 * Math.PI / 180, canvas.width / Math.max(1, canvas.height), 0.1, 40);
+  const viewM = mLook(eye, [0, 0.04, 0], [0, 1, 0]);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(true);
+  gl.uniformMatrix4fv(U.proj, false, projM);
+  gl.uniformMatrix4fv(U.view, false, viewM);
+  gl.uniform3fv(U.cam, eye);
+
+  const rootM = mTRS([freePose.x, -0.06 + freePose.y, freePose.z], [adaptPitch - 10, 0, 0], [adaptScale, adaptScale, adaptScale]);
+  const blendStep = Math.min(1, dt * 5.0);
+  const celJump = celebrationTimer > 0 ? Math.max(0, Math.sin((2.0 - celebrationTimer) * Math.PI * 2.6)) * 0.42 * Math.min(1, celebrationTimer) : 0;
+  const celSpin = celJump * 320;
+  const stepBounce = Math.abs(Math.sin(clockSec * 4.8)) * 0.09;
+
+  // Outer Orbit Track Ring (tints emerald -> warm amber -> coral on low quota)
+  const trackCol = wHealth === 'CRITICAL' || wHealth === 'EXHAUSTED'
+    ? [0.96, 0.42, 0.24]
+    : (wHealth === 'WARNING' ? [0.96, 0.66, 0.18] : (attnSlot >= -1 ? [0.96, 0.62, 0.14] : [0.12, 0.78, 0.56]));
+  if (occupied.length > 0 || wHealth !== 'HEALTHY') {
+    draw(M.thinTorus, mMul(rootM, mTRS([0, -0.18, 0], [0, 0, 0], [1.56, 1.56, 0.74])), trackCol, 0.55, 0.18, 0.85, 0.35);
+  }
+
+  // Shockwave Ring (Launch wake-up or Approve celebration)
+  const activeShock = shockwaveProgress < 1.0 ? shockwaveProgress : (lf.shock > 0.01 && lf.shock < 0.99 ? lf.shock : 1.1);
+  if (activeShock < 1.0) {
+    const sr = 0.55 + activeShock * 2.2;
+    draw(M.thinTorus, mMul(rootM, mTRS([0, -0.08, 0], [0, 0, 0], [sr, 1.0, sr * 0.54])), [0.10, 0.94, 0.52], 0.9, 0.1, 1 - activeShock, 0.3);
+  }
+
+  const labelItems = [];
+
+  // 1. CENTER ORCHESTRATOR BOT (Always alive, pure & clutter-free)
+  orchStepBlend += ((attnSlot === -1 ? 1 : 0) - orchStepBlend) * blendStep;
+  const orchPos = [
+    0,
+    0.16 + Math.sin(clockSec * 1.8) * 0.04 + (0.28 + stepBounce) * orchStepBlend + lf.riseY + celJump,
+    1.28 * orchStepBlend,
+  ];
+  const orchScale = (0.56 + 0.20 * orchStepBlend) * lf.orch;
+  const orchId = resolveOrchestratorBotId();
+  drawPureBot(mMul(rootM, mTRS(orchPos, [0, celSpin, 0], [1,1,1])), orchId, attnSlot === -1 ? 'NEEDS_APPROVAL' : (running ? 'RUNNING' : 'IDLE'), clockSec, orchScale, attnSlot === -1);
+  labelItems.push({ pos: [orchPos[0], orchPos[1] - 0.56, orchPos[2]], text: `Orchestrator · agy ${quotaState.providers.agy.pct}%`, cls: attnSlot === -1 ? 'attention' : '' });
+
+  // 2. OUTER SPECIALIST SLOTS (Guaranteed distinct bots, closer +0.22m Z approach on stuck/approval!)
+  const botIds = resolveUniqueSlotBotIds(ws);
+  const slotPositions = [];
+  ws.slots.forEach((sl, i) => {
+    const th = orbitAngle + (i / 4) * Math.PI * 2;
+    const ox = Math.cos(th) * 1.54, oz = Math.sin(th) * 0.72, oy = 0.08 + Math.sin(orbitAngle * 2 + i * 1.57) * 0.06;
+    if (!sl) {
+      wireGrows[i] = Math.max(0, wireGrows[i] - dt * 3);
+      slotStepBlends[i] = Math.max(0, slotStepBlends[i] - dt * 3);
+      slotPositions.push([ox, oy, oz]);
+      return;
+    }
+    const wCap = slotWireCap(launchElapsedSec, i);
+    wireGrows[i] = lf.done ? Math.min(1, wireGrows[i] + dt * 2.4) : wCap;
+    const popSc = lf.done ? 1 : slotBotSpring(launchElapsedSec, i);
+
+    const isAttn = (attnSlot === i);
+    slotStepBlends[i] += ((isAttn ? 1 : 0) - slotStepBlends[i]) * blendStep;
+    const sb = slotStepBlends[i];
+    // Closer +0.22m Z approach inside safe 640dp Planar clip plane (mapped to +1.35 scene units forward!)
+    const px = ox * (1 - sb);
+    const pz = oz * (1 - sb) + 1.38 * sb;
+    const py = oy * (1 - sb) + (0.34 + stepBounce) * sb + celJump * 0.9;
+    slotPositions.push([px, py, pz]);
+
+    const ag = ws.agents.find(a => a.id === sl.agentId);
+    const stName = ag ? ag.status : (running ? 'RUNNING' : 'IDLE');
+    const sc = ((focusedSlot === i ? 0.48 : 0.42) + 0.22 * sb) * popSc;
+    if (popSc > 0.02) {
+      drawPureBot(mMul(rootM, mTRS([px, py, pz], [-sb * 4, celSpin, 0], [1,1,1])), botIds[i], stName, clockSec + (i+1)*1.2, sc, isAttn);
+      const rName = ROLES.find(r => r.id === sl.role).name;
+      const qPct = quotaState.providers[sl.rt].pct;
+      const cls = isAttn ? (stName === 'ERROR' ? 'attention err' : 'attention') : '';
+      labelItems.push({ pos: [px, py - 0.50, pz], text: `${rName} · ${sl.rt} ${qPct}%`, cls });
+    }
+  });
+
+  // 3. CURVED 3D NEURAL WIRES + EMERALD / AMBER / CORAL LIGHT COMETS
+  ws.slots.forEach((sl, i) => {
+    if (!sl || wireGrows[i] <= 0.02) return;
+    const ag = ws.agents.find(a => a.id === sl.agentId);
+    const isAttn = (attnSlot === i);
+    const isErr = isAttn && ag && ag.status === 'ERROR';
+    const pOut = activePulses.find(p => p.from === -1 && p.to === i && p.u >= 0 && p.u <= 1);
+    const pIn = activePulses.find(p => p.from === i && p.to === -1 && p.u >= 0 && p.u <= 1);
+    let pU = null, pCol = [0.06, 0.94, 0.52];
+    if (pOut) { pU = pOut.u; pCol = pOut.rgb; }
+    else if (pIn) { pU = 1 - pIn.u; pCol = pIn.rgb; }
+    else if (isErr) { pU = (clockSec * 1.15) % 1; pCol = [0.96, 0.28, 0.28]; }
+    else if (isAttn) { pU = (clockSec * 1.05) % 1; pCol = [1.0, 0.68, 0.12]; }
+    const baseCol = isErr ? [0.95, 0.30, 0.30] : (isAttn ? [0.98, 0.66, 0.16] : [0.58, 0.78, 0.94]);
+    drawNeuralWire(rootM, orchPos, slotPositions[i], wireGrows[i], baseCol, pU, pCol);
+  });
+
+  // 4. CLOUD CRYSTAL TRANSLUCENT RIPPLE PEDESTAL
+  gl.depthMask(false);
+  const rs = lf.ripple;
+  draw(M.ripple, mMul(rootM, mTRS([0, -0.34, 0], [0, Math.sin(clockSec*0.4)*6, 0], [rs, rs, rs])), [0.92, 0.96, 1.0], 0.22, 0.14, 0.32, 0.85);
+  gl.depthMask(true);
+
+  // Project non-clipping 2D captions over the 3D bots
+  labelLayer.innerHTML = '';
+  labelItems.forEach(item => {
+    // Transform local orbit pos by rootM into world space
+    const p = item.pos;
+    const wx = rootM[0]*p[0] + rootM[4]*p[1] + rootM[8]*p[2] + rootM[12];
+    const wy = rootM[1]*p[0] + rootM[5]*p[1] + rootM[9]*p[2] + rootM[13];
+    const wz = rootM[2]*p[0] + rootM[6]*p[1] + rootM[10]*p[2] + rootM[14];
+    const sc = projectToScreen([wx, wy, wz], projM, viewM, cssW, cssH);
+    if (!sc) return;
+    const chip = document.createElement('div');
+    chip.className = 'bot-chip ' + item.cls;
+    chip.style.left = sc.x.toFixed(1) + 'px';
+    chip.style.top = sc.y.toFixed(1) + 'px';
+    chip.textContent = item.text;
+    labelLayer.appendChild(chip);
+  });
+
+  requestAnimationFrame(renderFrame);
+}
+
 renderUI();
-requestAnimationFrame(frame);
+replayLaunchAnimation();
+requestAnimationFrame(renderFrame);
 </script>
 </body>
 </html>

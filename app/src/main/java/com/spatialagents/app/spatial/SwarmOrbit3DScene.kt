@@ -357,27 +357,37 @@ class SwarmOrbit3DScene private constructor(
             }
         }
 
-        // Find which bot (if any) needs human decision approval right now
-        val approvalSlotIdx = occupiedIndices.firstOrNull { i ->
-            slots[i]?.boundAgentId?.let { agentsById[it]?.status } == AgentStatus.NEEDS_APPROVAL
-        } ?: -2 // -2 = none; -1 = solo orchestrator itself!
-        val soloApproval = !hasWorkers && agentsById.values.any { it.status == AgentStatus.NEEDS_APPROVAL }
-        val effectiveApprovalIdx = if (soloApproval) -1 else approvalSlotIdx
-
-        // When no normal approval is active, a critical/exhausted low-quota slot steps forward in +Z
-        // with a pulsing amber neural wire while keeping all bots pure & uncluttered (zero bot rings).
-        val effectiveLowQuotaIdx = if (effectiveApprovalIdx < -1 && lowQuotaSlotIndex in occupiedIndices) {
-            lowQuotaSlotIndex
-        } else {
-            -2
+        // Determine which bot (if any) needs user attention right now (NEEDS_APPROVAL, ERROR, or low quota)
+        val slotStatuses = List(TeamOrbitHelper.ORBIT_CAPACITY) { i ->
+            val slot = slots.getOrNull(i)
+            if (slot == null) {
+                null
+            } else {
+                slot.boundAgentId?.let { agentsById[it]?.status }
+                    ?: if (isTeamRunning) AgentStatus.RUNNING else AgentStatus.IDLE
+            }
         }
-        val decisionStepSlotIdx = if (effectiveApprovalIdx >= -1) effectiveApprovalIdx else effectiveLowQuotaIdx
+        val anyApprovalGlobal = agentsById.values.any { it.status == AgentStatus.NEEDS_APPROVAL }
+        val anyErrorGlobal = agentsById.values.any { it.status == AgentStatus.ERROR }
+        val decisionStepSlotIdx = NeuralSwarmMath.selectAttentionSlot(
+            slotStatuses = slotStatuses,
+            focusedSlotIndex = focusedSlotIndex,
+            hasWorkers = hasWorkers,
+            anyApproval = anyApprovalGlobal,
+            anyError = anyErrorGlobal,
+            lowQuotaSlotIndex = lowQuotaSlotIndex,
+        )
+        val soloApproval = decisionStepSlotIdx == -1 && anyApprovalGlobal
+        val soloError = decisionStepSlotIdx == -1 && !anyApprovalGlobal && anyErrorGlobal
+        val approachingSlotStatus = decisionStepSlotIdx.takeIf { it in slotStatuses.indices }?.let { slotStatuses[it] }
+        val isApproachError = soloError || approachingSlotStatus == AgentStatus.ERROR
+        val isApproachApproval = soloApproval || approachingSlotStatus == AgentStatus.NEEDS_APPROVAL
 
-        val anyApproval = effectiveApprovalIdx >= -1
         val anyDecisionStep = decisionStepSlotIdx >= -1
         val accentColor = when {
             isDragHovering -> Color4(0.06f, 0.78f, 0.96f, 1f)
-            anyApproval -> Color4(0.96f, 0.62f, 0.14f, 1f)
+            isApproachError -> Color4(0.95f, 0.30f, 0.30f, 1f)
+            isApproachApproval -> Color4(0.96f, 0.62f, 0.14f, 1f)
             quotaHealth == QuotaHealth.CRITICAL || quotaHealth == QuotaHealth.EXHAUSTED ->
                 Color4(0.96f, 0.44f, 0.24f, 1f)
             quotaHealth == QuotaHealth.WARNING ->
@@ -428,6 +438,7 @@ class SwarmOrbit3DScene private constructor(
         usedModels.add(orchAsset)
         val orchStatus = when {
             soloApproval -> AgentStatus.NEEDS_APPROVAL
+            soloError -> AgentStatus.ERROR
             isTeamRunning -> AgentStatus.RUNNING
             else -> AgentStatus.IDLE
         }
@@ -447,15 +458,28 @@ class SwarmOrbit3DScene private constructor(
             orchestratorLoadedAsset = orchAsset
         }
 
-        val wantOrchStep = if (effectiveApprovalIdx == -1) 1f else 0f
-        orchestratorStepBlend += (wantOrchStep - orchestratorStepBlend) * 0.10f
+        val blendStep = (dt * 5.0f).coerceAtMost(1f)
+        val orchApproach = NeuralSwarmMath.computeStuckApproachPose(tabletopMode = tabletopMode, isOrchestrator = true)
+        val subApproach = NeuralSwarmMath.computeStuckApproachPose(tabletopMode = tabletopMode, isOrchestrator = false)
+        val safeOrchApproachZ = if (tabletopMode) {
+            orchApproach.targetZ
+        } else {
+            NeuralSwarmMath.clampHubApproachZ(orchApproach.targetZ, freePose.offsetZ)
+        }
+        val safeSubApproachZ = if (tabletopMode) {
+            subApproach.targetZ
+        } else {
+            NeuralSwarmMath.clampHubApproachZ(subApproach.targetZ, freePose.offsetZ)
+        }
+
+        val wantOrchStep = if (decisionStepSlotIdx == -1) 1f else 0f
+        orchestratorStepBlend += (wantOrchStep - orchestratorStepBlend) * blendStep
         if (orchestratorCatchSquish > 0f) orchestratorCatchSquish = max(0f, orchestratorCatchSquish - dt * 3.2f)
 
         val baseCenterY = (if (tabletopMode) 0.044f else 0.022f) + sin(clockSec * 1.8f) * 0.0045f
-        val stepTargetZ = if (tabletopMode) 0.165f else 0.088f
-        val stepBounce = abs(sin(clockSec * 5.2f)) * 0.012f
-        var orchY = baseCenterY * (1f - orchestratorStepBlend) + (baseCenterY + 0.032f + stepBounce) * orchestratorStepBlend + launchFrame.orchestratorRiseY
-        val orchZ = stepTargetZ * orchestratorStepBlend
+        val stepBounce = abs(sin(clockSec * 4.8f)) * 0.015f
+        var orchY = baseCenterY * (1f - orchestratorStepBlend) + (baseCenterY + orchApproach.liftY + stepBounce) * orchestratorStepBlend + launchFrame.orchestratorRiseY
+        val orchZ = safeOrchApproachZ * orchestratorStepBlend
 
         var celSpin = 0f
         var celScaleY = 1f
@@ -495,11 +519,13 @@ class SwarmOrbit3DScene private constructor(
                 }
             }
         }
-        val orchScale = (0.54f + orchestratorStepBlend * 0.11f) * launchFrame.orchestratorScale
+        val orchScale = (0.54f + orchestratorStepBlend * orchApproach.scaleBonus) * launchFrame.orchestratorScale
+        val orchRestPitch = if (tabletopMode) -4f else -14f
+        val orchPitch = orchRestPitch * (1f - orchestratorStepBlend) + orchApproach.lookPitchDeg * orchestratorStepBlend
         orchHandle.root.components.set(
             TransformComponent(
                 Vector3(0f, 0.008f, 0f),
-                EulerAngles(if (tabletopMode) -4f else -14f, orchYaw + celSpin, 0f),
+                EulerAngles(orchPitch, orchYaw + celSpin, 0f),
                 Vector3(orchScale * celScaleXZ * orchSquishXZ, orchScale * celScaleY * orchSquishY, orchScale * celScaleXZ * orchSquishXZ),
             )
         )
@@ -599,12 +625,12 @@ class SwarmOrbit3DScene private constructor(
             val liveStatus = boundAgent?.status
                 ?: if (isTeamRunning) AgentStatus.RUNNING else AgentStatus.IDLE
 
-            // Break formation & float toward the user's face when NEEDS_APPROVAL or low account quota!
+            // Break formation & swim right up close toward the user's face when NEEDS_APPROVAL, ERROR, or low quota!
             val wantStep = if (decisionStepSlotIdx == i) 1f else 0f
-            slotRig.stepBlend += (wantStep - slotRig.stepBlend) * 0.095f
+            slotRig.stepBlend += (wantStep - slotRig.stepBlend) * blendStep
             val px = orbPos.x * (1f - slotRig.stepBlend)
-            val pz = orbPos.z * (1f - slotRig.stepBlend) + stepTargetZ * slotRig.stepBlend
-            var py = orbPos.y * (1f - slotRig.stepBlend) + (baseCenterY + 0.030f + stepBounce) * slotRig.stepBlend
+            val pz = orbPos.z * (1f - slotRig.stepBlend) + safeSubApproachZ * slotRig.stepBlend
+            var py = orbPos.y * (1f - slotRig.stepBlend) + (baseCenterY + subApproach.liftY + stepBounce) * slotRig.stepBlend
             if (celebrationTimer > 0f) {
                 val elapsed = 2.15f - celebrationTimer
                 val wave = sin(elapsed * PI.toFloat() * 2.6f)
@@ -653,7 +679,7 @@ class SwarmOrbit3DScene private constructor(
             handle.animateLife(timeSec = clockSec, status = liveStatus, phaseOffset = (i + 1) * 1.15f)
 
             val isFocused = focusedSlotIndex == i
-            val baseBotScale = (if (isFocused) 0.48f else 0.42f) + slotRig.stepBlend * 0.11f
+            val baseBotScale = (if (isFocused) 0.48f else 0.42f) + slotRig.stepBlend * subApproach.scaleBonus
             val finalPop = if (launchFrame.isComplete) {
                 slotRig.popScale.coerceAtLeast(0.02f)
             } else {
@@ -674,10 +700,12 @@ class SwarmOrbit3DScene private constructor(
                     sin(orbitAngleRad + i * 1.57f) * 14f
                 }
             }
+            val subRestPitch = if (tabletopMode) -4f else -15f
+            val subPitch = subRestPitch * (1f - slotRig.stepBlend) + subApproach.lookPitchDeg * slotRig.stepBlend
             handle.root.components.set(
                 TransformComponent(
                     Vector3(0f, 0.015f, 0f),
-                    EulerAngles(if (tabletopMode) -4f else -15f, yaw + celSpin, 0f),
+                    EulerAngles(subPitch, yaw + celSpin, 0f),
                     Vector3(baseBotScale * finalPop * celScaleXZ * sqXZ, baseBotScale * finalPop * celScaleY * sqY, baseBotScale * finalPop * celScaleXZ * sqXZ),
                 )
             )
@@ -709,6 +737,7 @@ class SwarmOrbit3DScene private constructor(
             if (!visible) continue
 
             val isApprovalWire = (decisionStepSlotIdx == i)
+            val isErrorWire = isApprovalWire && slotStatuses[i] == AgentStatus.ERROR
             val pOut = activePulses.firstOrNull { it.fromSlot == -1 && it.toSlot == i && it.progress in 0f..1f }
             val pIn = activePulses.firstOrNull { it.fromSlot == i && it.toSlot == -1 && it.progress in 0f..1f }
 
@@ -726,6 +755,12 @@ class SwarmOrbit3DScene private constructor(
                     pulseDir = -1f
                     pulseCol = pIn.color
                 }
+                isErrorWire -> {
+                    // Continuous coral-red light pulse when an agent is stuck on an ERROR!
+                    pulseU = (clockSec * 1.15f) % 1f
+                    pulseDir = 1f
+                    pulseCol = Color4(0.96f, 0.28f, 0.28f, 1f)
+                }
                 isApprovalWire -> {
                     // Continuous warm amber light wave surging back & forth while awaiting decision!
                     pulseU = (clockSec * 1.05f) % 1f
@@ -739,11 +774,11 @@ class SwarmOrbit3DScene private constructor(
                 }
             }
 
-            // Clean neutral-crystal base fiber so the vivid green (or amber) light stream pops unmistakably!
-            val baseWireCol = if (isApprovalWire) {
-                Color4(0.98f, 0.66f, 0.16f, 0.72f)
-            } else {
-                Color4(0.62f, 0.76f, 0.92f, 0.42f)
+            // Clean neutral-crystal base fiber so the vivid green / amber / coral-red light stream pops!
+            val baseWireCol = when {
+                isErrorWire -> Color4(0.95f, 0.30f, 0.30f, 0.74f)
+                isApprovalWire -> Color4(0.98f, 0.66f, 0.16f, 0.72f)
+                else -> Color4(0.62f, 0.76f, 0.92f, 0.42f)
             }
             updateNeuralWireRig(
                 wire = slotRig.wireRig,
