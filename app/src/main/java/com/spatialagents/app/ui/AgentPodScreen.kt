@@ -337,6 +337,7 @@ fun AgentPodScreen(
                     )
                 )
             }
+            AgentPod3D.attachStudioLights(anchor)
             SpatialAudioAlerts.attachSpatialAudio(anchor)
             content.addEntity(anchor)
             podAnchorRoot = anchor

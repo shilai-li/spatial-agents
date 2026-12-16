@@ -2,6 +2,7 @@ package com.spatialagents.app.spatial
 
 import android.content.Context
 import android.util.Log
+import com.pico.spatial.core.ecs.DirectionalLightComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
@@ -59,6 +60,49 @@ object AgentPod3D {
             scale = scale,
             assetPath = assetPath,
         )
+    }
+
+    /**
+     * Attaches a balanced 3-point soft studio lighting rig (Key + Fill + Rim) to a SpatialView
+     * root entity so PBR `.glb` bot models render bright, vivid, and softly shaded on PICO OS 6.3.
+     */
+    fun attachStudioLights(parent: Entity) {
+        val keyLight = Entity().apply {
+            setName("studio_key_light")
+            components.set(
+                TransformComponent(
+                    Vector3(0f, 0f, 0f),
+                    EulerAngles(-24f, 22f, 0f),
+                    Vector3(1f, 1f, 1f),
+                )
+            )
+            components.set(DirectionalLightComponent(Color4(1.0f, 0.99f, 0.97f, 1.0f), 3200f, false))
+        }
+        val fillLight = Entity().apply {
+            setName("studio_fill_light")
+            components.set(
+                TransformComponent(
+                    Vector3(0f, 0f, 0f),
+                    EulerAngles(14f, -36f, 0f),
+                    Vector3(1f, 1f, 1f),
+                )
+            )
+            components.set(DirectionalLightComponent(Color4(0.92f, 0.96f, 1.0f, 1.0f), 1900f, false))
+        }
+        val rimLight = Entity().apply {
+            setName("studio_rim_light")
+            components.set(
+                TransformComponent(
+                    Vector3(0f, 0f, 0f),
+                    EulerAngles(-18f, 165f, 0f),
+                    Vector3(1f, 1f, 1f),
+                )
+            )
+            components.set(DirectionalLightComponent(Color4(0.96f, 0.98f, 1.0f, 1.0f), 1400f, false))
+        }
+        parent.addChild(keyLight)
+        parent.addChild(fillLight)
+        parent.addChild(rimLight)
     }
 }
 

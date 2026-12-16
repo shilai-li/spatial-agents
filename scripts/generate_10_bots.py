@@ -81,12 +81,13 @@ def make_vinyl_material(name: str, hex_color: str, roughness: float = 0.42, coat
         if "Coat Weight" in bsdf.inputs:
             bsdf.inputs["Coat Weight"].default_value = coat
         if "Coat Roughness" in bsdf.inputs:
-            bsdf.inputs["Coat Roughness"].default_value = 0.25
+            bsdf.inputs["Coat Roughness"].default_value = 0.22
         if "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = lin
         if "Emission Strength" in bsdf.inputs:
-            # Subtle self-illumination keeps colors vivid & punchy like the Grok reference!
-            bsdf.inputs["Emission Strength"].default_value = 0.12
+            # Soft vinyl self-illumination keeps colors vivid & bright in PICO SpatialView
+            # while letting studio directional lights sculpt clean 3D shading and highlights.
+            bsdf.inputs["Emission Strength"].default_value = 0.42
     return mat
 
 

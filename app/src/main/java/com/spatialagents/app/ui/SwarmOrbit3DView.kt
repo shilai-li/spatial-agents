@@ -346,6 +346,7 @@ fun SwarmOrbit3DView(
                 )
             }
 
+            AgentPod3D.attachStudioLights(orbitRoot)
             content.addEntity(orbitRoot)
             sceneRig = SwarmOrbitSceneRig(
                 orbitRoot = orbitRoot,
