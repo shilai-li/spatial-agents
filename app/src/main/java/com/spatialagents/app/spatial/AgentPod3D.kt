@@ -37,6 +37,7 @@ interface AgentPod3DRenderer {
         context: Context? = null,
         initialStatus: AgentStatus,
         scale: Float = 1.0f,
+        assetPath: String = AgentPod3D.DEFAULT_GLB_ASSET_PATH,
     ): AgentPod3DHandle
 }
 
@@ -50,8 +51,14 @@ object AgentPod3D {
         context: Context? = null,
         initialStatus: AgentStatus,
         scale: Float = 1.0f,
+        assetPath: String = DEFAULT_GLB_ASSET_PATH,
     ): AgentPod3DHandle {
-        return renderer.createPod(context = context, initialStatus = initialStatus, scale = scale)
+        return renderer.createPod(
+            context = context,
+            initialStatus = initialStatus,
+            scale = scale,
+            assetPath = assetPath,
+        )
     }
 }
 
@@ -83,19 +90,31 @@ class GlbAgentPod3DRenderer(
         context: Context?,
         initialStatus: AgentStatus,
         scale: Float,
+        assetPath: String,
     ): AgentPod3DHandle {
         if (context == null) {
-            return fallback.createPod(context = null, initialStatus = initialStatus, scale = scale)
+            return fallback.createPod(
+                context = null,
+                initialStatus = initialStatus,
+                scale = scale,
+                assetPath = assetPath,
+            )
         }
 
+        val resolvedAsset = assetPath.ifBlank { this.assetPath }
         val loadedModel = runCatching {
-            context.assets.open(assetPath).use { stream ->
+            context.assets.open(resolvedAsset).use { stream ->
                 Entity.load(stream, ModelFormat.GLTF)
             }
         }.onFailure { err ->
-            Log.w(TAG, "Failed to load $assetPath; falling back to procedural pod", err)
+            Log.w(TAG, "Failed to load $resolvedAsset; falling back to procedural pod", err)
         }.getOrNull()
-            ?: return fallback.createPod(context = context, initialStatus = initialStatus, scale = scale)
+            ?: return fallback.createPod(
+                context = context,
+                initialStatus = initialStatus,
+                scale = scale,
+                assetPath = resolvedAsset,
+            )
 
         val root = Entity().apply {
             setName("agent_pod_root")
@@ -197,6 +216,7 @@ class ProceduralAgentPod3DRenderer : AgentPod3DRenderer {
         context: Context?,
         initialStatus: AgentStatus,
         scale: Float,
+        assetPath: String,
     ): AgentPod3DHandle {
         val root = Entity()
         root.setName("agent_pod_root")

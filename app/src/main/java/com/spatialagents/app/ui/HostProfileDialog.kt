@@ -104,9 +104,11 @@ fun HostProfileDialog(
         Column(
             modifier = Modifier
                 .width(640.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(SpatialPalette.CardBg)
-                .border(1.dp, SpatialPalette.CardBorder, RoundedCornerShape(20.dp))
+                .crystalSurface(
+                    cornerRadius = 24.dp,
+                    fill = SpatialPalette.PanelBg,
+                    borderWidth = 1.2.dp,
+                )
                 .padding(22.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -3,6 +3,7 @@ package com.spatialagents.app.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,8 @@ import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.TeamOrbitHelper
 import com.spatialagents.app.spatial.AgentPod3D
 import com.spatialagents.app.spatial.AgentPod3DHandle
+import com.spatialagents.app.spatial.BotStyleCatalog
+import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.RgbColor
 import kotlinx.coroutines.delay
 import kotlin.math.sin
@@ -40,6 +43,7 @@ private class OrbitSlotRig(
     val roleHalo: ModelEntity,
     val roleHaloMaterial: UnlitMaterial,
     var podHandle: AgentPod3DHandle? = null,
+    var loadedAssetPath: String? = null,
 )
 
 private class SwarmOrbitSceneRig(
@@ -68,14 +72,23 @@ fun SwarmOrbit3DView(
     focusedSlotIndex: Int?,
     isTeamRunning: Boolean,
     isDragHovering: Boolean,
+    isOccluded: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val selectedBotStyle by BotStyleController.style.collectAsState()
     var sceneRig by remember { mutableStateOf<SwarmOrbitSceneRig?>(null) }
     var orbitAngle by remember { mutableFloatStateOf(0.45f) }
 
-    // Smooth ~30 FPS orbital motion; accelerates subtly when the 4-bot team is running together.
-    LaunchedEffect(isTeamRunning, isDragHovering) {
+    // Immediately hide the 3D orbit whenever a 2D modal overlay (SSH Host Profile / Bot Picker) is open
+    // so 3D entities extruded forward in +Z never poke through or overlap the dialog.
+    LaunchedEffect(sceneRig, isOccluded) {
+        sceneRig?.orbitRoot?.enabled = !isOccluded
+    }
+
+    // Smooth ~30 FPS orbital motion; pauses while occluded by a modal dialog.
+    LaunchedEffect(isTeamRunning, isDragHovering, isOccluded) {
+        if (isOccluded) return@LaunchedEffect
         while (true) {
             delay(33L)
             val step = when {
@@ -88,8 +101,9 @@ fun SwarmOrbit3DView(
     }
 
     Box3D(modifier = modifier.requiredDepth(240.dp)) {
-        // Observe orbitAngle in composition so SpatialView's update block runs every frame cleanly.
+        // Observe orbitAngle & isOccluded in composition so SpatialView's update runs immediately.
         val currentOrbitAngle = orbitAngle
+        val occludedNow = isOccluded
 
         SpatialView(
             modifier = Modifier
@@ -97,6 +111,8 @@ fun SwarmOrbit3DView(
                 .requiredDepth(240.dp),
             update = { _, _ ->
                 val rig = sceneRig ?: return@SpatialView
+                rig.orbitRoot.enabled = !occludedNow
+                if (occludedNow) return@SpatialView
 
                 // 1. Update core & orbital track glow based on drag-hover / running state
                 val trackColor = when {
@@ -172,15 +188,31 @@ fun SwarmOrbit3DView(
                         val liveStatus = boundAgent?.status
                             ?: if (isTeamRunning) AgentStatus.RUNNING else AgentStatus.IDLE
 
-                        // Lazily instantiate Cute Dot .glb once per slot and reuse cleanly
-                        val handle = slotRig.podHandle ?: AgentPod3D.createPod(
-                            context = context,
-                            initialStatus = liveStatus,
-                            scale = 0.44f,
-                        ).also { created ->
+                        val desiredAsset = BotStyleCatalog.resolveAssetPath(
+                            selectedStyle = selectedBotStyle,
+                            role = assignment.role,
+                            agentId = boundAgent?.id,
+                            agentName = boundAgent?.name,
+                            agentRole = boundAgent?.role,
+                        )
+
+                        // Hot-swap 3D .glb entity cleanly whenever Bot Style or slot role changes
+                        if (slotRig.podHandle == null || slotRig.loadedAssetPath != desiredAsset) {
+                            slotRig.podHandle?.root?.let { oldRoot ->
+                                oldRoot.removeFromParent()
+                                oldRoot.destroy(true)
+                            }
+                            val created = AgentPod3D.createPod(
+                                context = context,
+                                initialStatus = liveStatus,
+                                scale = 0.44f,
+                                assetPath = desiredAsset,
+                            )
                             slotRig.pivot.addChild(created.root)
                             slotRig.podHandle = created
+                            slotRig.loadedAssetPath = desiredAsset
                         }
+                        val handle = slotRig.podHandle!!
                         handle.root.enabled = true
                         handle.updateStatus(liveStatus)
 

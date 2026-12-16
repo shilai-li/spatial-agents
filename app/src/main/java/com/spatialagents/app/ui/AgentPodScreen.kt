@@ -49,6 +49,8 @@ import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.spatial.AgentPod3D
 import com.spatialagents.app.spatial.AgentPod3DHandle
+import com.spatialagents.app.spatial.BotStyleCatalog
+import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.PodInspectorGazeState
 import com.spatialagents.app.spatial.SpatialAlertTracker
 import com.spatialagents.app.spatial.SpatialAudioAlerts
@@ -77,13 +79,24 @@ fun AgentPodScreen(
 ) {
     val context = LocalContext.current
     val agents by backend.agents.collectAsState()
+    val selectedBotStyle by BotStyleController.style.collectAsState()
     val agent = remember(agents, agentId) {
         agents.firstOrNull { it.id == agentId } ?: agents.firstOrNull()
     }
     val resolvedId = agent?.id ?: agentId
     val status = agent?.status ?: AgentStatus.IDLE
+    val desiredAssetPath = remember(selectedBotStyle, resolvedId, agent?.name, agent?.role) {
+        BotStyleCatalog.resolveAssetPath(
+            selectedStyle = selectedBotStyle,
+            agentId = resolvedId,
+            agentName = agent?.name,
+            agentRole = agent?.role,
+        )
+    }
 
+    var podAnchorRoot by remember { mutableStateOf<Entity?>(null) }
     var podHandle by remember { mutableStateOf<AgentPod3DHandle?>(null) }
+    var loadedAssetPath by remember { mutableStateOf<String?>(null) }
     var inspectorEntity by remember { mutableStateOf<Entity?>(null) }
     var audioMuted by remember { mutableStateOf(false) }
 
@@ -138,11 +151,11 @@ fun AgentPodScreen(
     }
 
     // Play a directional 3D spatial alert from the pod when it enters NEEDS_APPROVAL or ERROR.
-    LaunchedEffect(podHandle, resolvedId, status) {
-        val handle = podHandle ?: return@LaunchedEffect
+    LaunchedEffect(podAnchorRoot, resolvedId, status) {
+        val anchor = podAnchorRoot ?: return@LaunchedEffect
         val cue = alertTracker.onAgentStatus(resolvedId, status)
         if (cue != null) {
-            SpatialAudioAlerts.playAlertOnEntity(handle.root, cue)
+            SpatialAudioAlerts.playAlertOnEntity(anchor, cue)
         }
     }
 
@@ -150,6 +163,22 @@ fun AgentPodScreen(
         SpatialView(
             modifier = Modifier.fillMaxSize(),
             update = { _, _ ->
+                val anchor = podAnchorRoot
+                if (anchor != null && loadedAssetPath != desiredAssetPath) {
+                    podHandle?.root?.let { old ->
+                        old.removeFromParent()
+                        old.destroy(true)
+                    }
+                    val fresh = AgentPod3D.createPod(
+                        context = context,
+                        initialStatus = status,
+                        scale = 1.0f,
+                        assetPath = desiredAssetPath,
+                    )
+                    anchor.addChild(fresh.root)
+                    podHandle = fresh
+                    loadedAssetPath = desiredAssetPath
+                }
                 podHandle?.updateStatus(status)
                 inspectorEntity?.enabled = gazeState.isOpen
             },
@@ -297,16 +326,31 @@ fun AgentPodScreen(
                 }
             },
         ) { content, attachments ->
+            val anchor = Entity().apply {
+                setName("agent_pod_anchor")
+                components.set(
+                    TransformComponent(
+                        Vector3(0f, 0f, 0f),
+                        EulerAngles(0f, 0f, 0f),
+                        Vector3(1f, 1f, 1f),
+                    )
+                )
+            }
+            SpatialAudioAlerts.attachSpatialAudio(anchor)
+            content.addEntity(anchor)
+            podAnchorRoot = anchor
+
             val handle = AgentPod3D.createPod(
                 context = context,
                 initialStatus = status,
                 scale = 1.0f,
+                assetPath = desiredAssetPath,
             )
-            SpatialAudioAlerts.attachSpatialAudio(handle.root)
-            content.addEntity(handle.root)
+            anchor.addChild(handle.root)
             podHandle = handle
+            loadedAssetPath = desiredAssetPath
 
-            // Attach floating nameplate directly above the Cute Dot at native 1:1 system scale
+            // Attach floating nameplate directly above the bot at native 1:1 system scale
             attachments.entity(POD_NAMEPLATE_ATTACHMENT_ID)?.let { panelEntity ->
                 panelEntity.components.set(
                     TransformComponent(
@@ -315,10 +359,10 @@ fun AgentPodScreen(
                         Vector3(1.0f, 1.0f, 1.0f),
                     )
                 )
-                handle.root.addChild(panelEntity)
+                anchor.addChild(panelEntity)
             }
 
-            // Attach Inspector window as a child of the Cute Dot so it follows the bot everywhere!
+            // Attach Inspector window as a child of the anchor so it follows the bot everywhere!
             attachments.entity(POD_INSPECTOR_ATTACHMENT_ID)?.let { panelEntity ->
                 panelEntity.components.set(
                     TransformComponent(
@@ -328,7 +372,7 @@ fun AgentPodScreen(
                     )
                 )
                 panelEntity.enabled = gazeState.isOpen
-                handle.root.addChild(panelEntity)
+                anchor.addChild(panelEntity)
                 inspectorEntity = panelEntity
             }
         }

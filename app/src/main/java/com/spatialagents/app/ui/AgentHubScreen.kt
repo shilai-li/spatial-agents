@@ -66,6 +66,7 @@ import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.ProjectWorkspaceGroup
 import com.spatialagents.app.backend.SwitchableAgentBackend
 import com.spatialagents.app.backend.TeamOrbitHelper
+import com.spatialagents.app.spatial.BotStyleController
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -86,9 +87,11 @@ fun AgentHubScreen(
     val savedProfiles by backend.savedProfiles.collectAsState()
     val activeProfile by backend.activeProfile.collectAsState()
     val themeMode by UiThemeController.mode.collectAsState()
+    val selectedBotStyle by BotStyleController.style.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
     var showHostDialog by remember { mutableStateOf(false) }
+    var showBotStyleDialog by remember { mutableStateOf(false) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
     var newWorkspaceInput by remember { mutableStateOf("") }
     var selectedWorkspacePath by remember { mutableStateOf("") }
@@ -483,6 +486,17 @@ fun AgentHubScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(
+                                onClick = { showBotStyleDialog = true },
+                                size = ButtonDefaults.Small,
+                                colors = CrystalButtons.auxiliary(),
+                            ) {
+                                Text(
+                                    "Bot: ${selectedBotStyle.shortLabel}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Button(
                                 onClick = {
                                     val boundIds = filledSlots.mapNotNull { it.boundAgentId }
                                         .ifEmpty { workspaceAgents.take(4).map { it.id } }
@@ -490,7 +504,7 @@ fun AgentHubScreen(
                                         statusBanner = "Run the team first to spawn live agents, then pop out their 3D pods."
                                     } else {
                                         boundIds.forEach { onOpenPod(it) }
-                                        statusBanner = "Popped out ${boundIds.size} 3D Cute Dot pod(s) into Shared Space!"
+                                        statusBanner = "Popped out ${boundIds.size} 3D bot pod(s) into Shared Space!"
                                     }
                                 },
                                 size = ButtonDefaults.Small,
@@ -525,6 +539,7 @@ fun AgentHubScreen(
                             focusedSlotIndex = focusedSlotIndex,
                             isTeamRunning = isTeamRunning,
                             isDragHovering = isDragHovering,
+                            isOccluded = showHostDialog || showBotStyleDialog,
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -938,6 +953,17 @@ fun AgentHubScreen(
                     fontWeight = FontWeight.Bold,
                 )
             }
+        }
+
+        if (showBotStyleDialog) {
+            BotStylePickerDialog(
+                selectedStyle = selectedBotStyle,
+                onSelect = { style ->
+                    BotStyleController.select(style)
+                    statusBanner = "Switched 3D bot style to ${style.displayName}."
+                },
+                onDismiss = { showBotStyleDialog = false },
+            )
         }
 
         if (showHostDialog) {

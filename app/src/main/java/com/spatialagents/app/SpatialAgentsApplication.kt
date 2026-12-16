@@ -22,6 +22,7 @@ import com.pico.spatial.ui.platform.resize.ContainerResizeRestriction
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import com.pico.spatial.ui.platform.resize.VolumeBasePanelType
 import com.spatialagents.app.backend.AgentBackendRegistry
+import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.PinnedAnchorStore
 import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
@@ -202,8 +203,9 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
 class SpatialAgentsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Initialize on-device theme preference, HostProfileStore, and default offline DemoAgentBackend.
+        // Initialize on-device theme preference, 3D bot style, HostProfileStore, and DemoAgentBackend.
         UiThemeController.init(this)
+        BotStyleController.init(this)
         AgentBackendRegistry.init(this)
         launch(::spatialAgentsApp)
     }

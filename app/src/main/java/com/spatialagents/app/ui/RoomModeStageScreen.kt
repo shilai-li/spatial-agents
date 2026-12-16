@@ -58,6 +58,8 @@ import com.spatialagents.app.backend.AgentSession
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.spatial.AgentPod3D
 import com.spatialagents.app.spatial.AgentPod3DHandle
+import com.spatialagents.app.spatial.BotStyleCatalog
+import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.DetectedSurfaceInfo
 import com.spatialagents.app.spatial.PinSurfaceKind
 import com.spatialagents.app.spatial.PinnedAgentAnchor
@@ -90,6 +92,7 @@ fun RoomModeStageScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val agents by backend.agents.collectAsState()
+    val selectedBotStyle by BotStyleController.style.collectAsState()
     val hasPermission by SpatialPermissionHelper.granted.collectAsState()
 
     var sceneContent by remember { mutableStateOf<SpatialViewContent?>(null) }
@@ -115,10 +118,18 @@ fun RoomModeStageScreen(
             existing.updateStatus(status)
             return
         }
+        val matchedAgent = agents.firstOrNull { it.id == agentId }
+        val assetPath = BotStyleCatalog.resolveAssetPath(
+            selectedStyle = selectedBotStyle,
+            agentId = agentId,
+            agentName = matchedAgent?.name,
+            agentRole = matchedAgent?.role,
+        )
         val handle = AgentPod3D.createPod(
             context = context,
             initialStatus = status,
             scale = 1.0f,
+            assetPath = assetPath,
         )
         handle.root.components.set(TransformComponent(transform))
         SpatialAudioAlerts.attachSpatialAudio(handle.root)
