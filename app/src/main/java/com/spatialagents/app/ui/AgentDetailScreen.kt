@@ -52,6 +52,7 @@ import com.pico.spatial.ui.design.TextField
 import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.backend.TerminalAttachment
+import com.spatialagents.app.spatial.NeuralChoreographyController
 import com.spatialagents.app.terminal.TerminalKey
 import com.spatialagents.app.terminal.TerminalLine
 import com.spatialagents.app.terminal.TerminalSnapshot
@@ -247,7 +248,10 @@ fun AgentDetailScreen(
         } else if (agent != null) {
             coroutineScope.launch {
                 when (key) {
-                    TerminalKey.YES -> backend.approve(agent.id)
+                    TerminalKey.YES -> {
+                        backend.approve(agent.id)
+                        NeuralChoreographyController.triggerCelebration("Approved ${agent.name} via Terminal!")
+                    }
                     TerminalKey.NO -> backend.reject(agent.id)
                     TerminalKey.CTRL_C -> backend.stop(agent.id)
                     else -> Unit
@@ -391,7 +395,12 @@ fun AgentDetailScreen(
                     CrystalEyeButton(
                         label = "Approve",
                         contentColor = SpatialPalette.StatusRunning,
-                        onClick = { coroutineScope.launch { backend.approve(agent.id) } },
+                        onClick = {
+                            coroutineScope.launch {
+                                backend.approve(agent.id)
+                                NeuralChoreographyController.triggerCelebration("Approved ${agent.name}!")
+                            }
+                        },
                         hoverKey = "detail_approve_${agent.id}",
                     )
                     CrystalEyeButton(

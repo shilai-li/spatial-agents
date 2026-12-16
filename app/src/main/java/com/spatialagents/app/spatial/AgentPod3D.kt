@@ -257,57 +257,30 @@ class GlbAgentPod3DRenderer(
         }
 
         val ringMaterial = UnlitMaterial.create()
-        val coreMaterial = PhysicallyBasedMaterial.create().apply {
-            setMetallic(0.30f)
-            setRoughness(0.18f)
+
+        // Keep every 3D bot model pure and simple: hide any upper/lower rings, beacons, or base
+        // orbs embedded in the GLB so only the cute squishy creature + living eyes are shown.
+        val accessoryNodesToHide = listOf(
+            "pod_status_ring",
+            "pod_beacon",
+            "pod_base_glow_ring",
+            "pod_core_orb",
+        )
+        for (nodeName in accessoryNodesToHide) {
+            loadedModel.findEntity(nodeName)?.enabled = false
         }
 
-        val ringNodes = STATUS_RING_NODE_NAMES.mapNotNull { loadedModel.findEntity(it) }
-        val primaryRingNode = loadedModel.findEntity(STATUS_RING_PRIMARY_NODE)
-        val coreNode = loadedModel.findEntity(CORE_ORB_NODE_NAME)
-
-        for (node in ringNodes) {
-            bindMaterial(node, ringMaterial)
-        }
-        if (coreNode != null) {
-            bindMaterial(coreNode, coreMaterial)
-        }
-
-        // If the GLB had none of the expected named emissive nodes, add a subtle halo ring overlay
-        // so status color feedback always stays unmistakable.
-        val overlayRing: ModelEntity? = if (ringNodes.isEmpty()) {
-            ModelEntity(MeshResource.createTorus(0.108f, 0.092f), ringMaterial).apply {
-                setName("pod_status_ring_overlay")
-                components.set(
-                    TransformComponent(
-                        Vector3(0f, 0.006f, 0f),
-                        EulerAngles(14f, 0f, 8f),
-                        Vector3(1f, 1f, 1f),
-                    )
-                )
-            }.also { root.addChild(it) }
-        } else {
-            null
+        // Cute Dot's glowing eyes (`pod_eye_*`) still reflect live status cleanly; Grok blobs
+        // use `blob_eye_*` and stay crisp glossy black.
+        val glowingEyeNodes = listOf("pod_eye_left", "pod_eye_right")
+            .mapNotNull { loadedModel.findEntity(it) }
+        for (eyeNode in glowingEyeNodes) {
+            bindMaterial(eyeNode, ringMaterial)
         }
 
         fun applyStatus(status: AgentStatus) {
             val ringC = SpatialPodStyle.ringColorFor(status).toColor4()
-            val coreC = SpatialPodStyle.coreColorFor(status).toColor4()
-            val pulse = SpatialPodStyle.pulseScaleFor(status)
-
             ringMaterial.setBaseColor(ringC)
-            coreMaterial.setBaseColor(coreC)
-            coreMaterial.setEmissiveColor(ringC.adjustBrightness(0.85f))
-
-            val pulseTarget = primaryRingNode ?: overlayRing
-            if (pulseTarget != null) {
-                val existing = pulseTarget.components.get(TransformComponent::class.java)
-                val pos = existing?.position ?: Vector3(0f, 0.006f, 0f)
-                val rot = existing?.eulerAngles ?: EulerAngles(0f, 0f, 0f)
-                pulseTarget.components.set(
-                    TransformComponent(pos, rot, Vector3(pulse, pulse, pulse))
-                )
-            }
         }
 
         fun applyLife(timeSec: Float, status: AgentStatus, phaseOffset: Float) {
@@ -397,7 +370,10 @@ class ProceduralAgentPod3DRenderer : AgentPod3DRenderer {
             setMetallic(0.72f)
             setRoughness(0.28f)
         }
-        val baseEntity = ModelEntity(MeshResource.createCylinder(0.088f, 0.024f), baseMaterial).apply {
+        val baseEntity = ModelEntity(
+            MeshResource.createCylinder(height = 0.024f, radius = 0.088f),
+            baseMaterial,
+        ).apply {
             setName("pod_chassis")
             components.set(
                 TransformComponent(

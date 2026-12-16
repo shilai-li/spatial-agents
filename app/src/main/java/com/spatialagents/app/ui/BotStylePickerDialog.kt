@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -32,7 +33,7 @@ import com.spatialagents.app.spatial.CoreSculptureOption
 
 /**
  * Cloud Crystal Day modal studio with eye-focus-only capsule rows letting users switch live
- * between Swarm Blobs (Mix), Cute Dot, all 10 individual squishy 3D bot models,
+ * between Swarm Blobs (Mix), Cute Dot, all 25 individual squishy 3D bot models,
  * the abstract Workspace Core sculpture, and ambient abstract 3D layers.
  */
 @Composable
@@ -50,7 +51,7 @@ fun BotStylePickerDialog(
     onDismiss: () -> Unit,
 ) {
     val featured = listOf(BotStyleOption.SWARM_BLOBS, BotStyleOption.CUTE_DOT)
-    val blobPairs = BotStyleOption.TEN_BLOB_STYLES.chunked(2)
+    val blobPairs = BotStyleOption.ALL_BLOB_STYLES.chunked(2)
 
     Box(
         modifier = Modifier
@@ -174,7 +175,7 @@ fun BotStylePickerDialog(
             HorizontalDivider(color = SpatialPalette.DividerColor)
 
             Text(
-                text = "10 SQUISHY 3D BOT STYLES",
+                text = "25 SQUISHY 3D BOT STYLES",
                 color = SpatialPalette.TextMuted,
                 style = PicoTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
@@ -196,6 +197,9 @@ fun BotStylePickerDialog(
                                 modifier = Modifier.weight(1f),
                                 onClick = { onSelect(opt) },
                             )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

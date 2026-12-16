@@ -1,10 +1,19 @@
 package com.spatialagents.app.spatial
 
+import com.spatialagents.app.backend.AgentRuntimeOption
 import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.TeamOrbitHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicLong
+
+data class SlotRuntimeSwitchRequest(
+    val seq: Long,
+    val workspacePath: String,
+    val slotIndex: Int,
+    val newRuntime: AgentRuntimeOption,
+)
 
 /**
  * Snapshot of the active workspace's 4-bot 3D Orbit so the embedded Hub, the freestanding
@@ -24,6 +33,10 @@ object SwarmOrbitStateController {
     private val _snapshot = MutableStateFlow(SwarmOrbitSnapshot())
     val snapshot: StateFlow<SwarmOrbitSnapshot> = _snapshot.asStateFlow()
 
+    private val switchSeq = AtomicLong(0L)
+    private val _runtimeSwitchRequest = MutableStateFlow<SlotRuntimeSwitchRequest?>(null)
+    val runtimeSwitchRequest: StateFlow<SlotRuntimeSwitchRequest?> = _runtimeSwitchRequest.asStateFlow()
+
     fun publish(
         workspacePath: String,
         workspaceName: String,
@@ -37,6 +50,25 @@ object SwarmOrbitStateController {
             slots = slots,
             focusedSlotIndex = focusedSlotIndex,
             isTeamRunning = isTeamRunning,
+        )
+    }
+
+    /**
+     * Switches a slot's CLI runtime immediately in the shared snapshot and emits a sync request
+     * so both Desk Orbit and the main Hub stay in lockstep.
+     */
+    fun requestSlotRuntimeSwitch(slotIndex: Int, newRuntime: AgentRuntimeOption) {
+        val cur = _snapshot.value
+        if (slotIndex !in cur.slots.indices) return
+        val updatedSlots = cur.slots.mapIndexed { idx, slot ->
+            if (idx == slotIndex && slot != null) slot.copy(runtime = newRuntime) else slot
+        }
+        _snapshot.value = cur.copy(slots = updatedSlots)
+        _runtimeSwitchRequest.value = SlotRuntimeSwitchRequest(
+            seq = switchSeq.incrementAndGet(),
+            workspacePath = cur.workspacePath,
+            slotIndex = slotIndex,
+            newRuntime = newRuntime,
         )
     }
 

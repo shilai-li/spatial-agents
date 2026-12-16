@@ -36,12 +36,18 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.material.backgroundMaterial
 import com.pico.spatial.ui.platform.Material
+import com.spatialagents.app.backend.AccountQuotaController
 import com.spatialagents.app.backend.AgentBackend
+import com.spatialagents.app.backend.AgentRuntimeOption
 import com.spatialagents.app.backend.AgentStatus
+import com.spatialagents.app.backend.LowQuotaPolicy
+import com.spatialagents.app.backend.QuotaHealth
 import com.spatialagents.app.spatial.AbstractSculptureCatalog
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.CoreSculptureOption
+import com.spatialagents.app.spatial.NeuralChoreographyController
+import com.spatialagents.app.spatial.SpatialAudioAlerts
 import com.spatialagents.app.spatial.SwarmOrbit3DScene
 import com.spatialagents.app.spatial.SwarmOrbitStateController
 import kotlinx.coroutines.delay
@@ -72,11 +78,34 @@ fun SwarmOrbitDeskScreen(
     val showThoughtShards by CoreSculptureController.showThoughtShards.collectAsState()
     val showRoleHalos by CoreSculptureController.showRoleHalos.collectAsState()
     val showRippleBase by CoreSculptureController.showRippleBase.collectAsState()
+    val celebrationSeq by NeuralChoreographyController.celebrationSeq.collectAsState()
+    val pulseEvent by NeuralChoreographyController.pulseEvent.collectAsState()
+    val liveMessage by NeuralChoreographyController.liveMessage.collectAsState()
+    val quotaState by AccountQuotaController.state.collectAsState()
 
     val agentsById = remember(agents) { agents.associateBy { it.id } }
     val activeCore = remember(selectedCoreStyle, snapshot.workspacePath) {
         AbstractSculptureCatalog.resolveConcreteSculpture(selectedCoreStyle, snapshot.workspacePath)
     }
+
+    val activeRuntimes = remember(snapshot.slots) {
+        snapshot.slots.mapNotNull { it?.runtime }.ifEmpty { AgentRuntimeOption.entries }
+    }
+    val worstQuotaHealth = remember(quotaState, activeRuntimes) {
+        quotaState.worstHealth(activeRuntimes)
+    }
+    val lowQuotaSlotIndex = remember(snapshot.slots, quotaState) {
+        snapshot.slots.indexOfFirst { slot ->
+            if (slot == null) false
+            else {
+                val h = quotaState.healthFor(slot.runtime)
+                h == QuotaHealth.CRITICAL || h == QuotaHealth.EXHAUSTED
+            }
+        }.takeIf { it >= 0 } ?: -2
+    }
+    val lowQuotaSlot = lowQuotaSlotIndex.takeIf { it >= 0 }?.let { snapshot.slots.getOrNull(it) }
+    val lowQuotaInfo = lowQuotaSlot?.let { quotaState.quotaFor(it.runtime) }
+    val lowQuotaFallback = lowQuotaSlot?.let { quotaState.bestFallback(it.runtime) }
 
     val pendingApprovalAgent = remember(snapshot.slots, agentsById) {
         snapshot.slots.firstNotNullOfOrNull { slot ->
@@ -93,6 +122,14 @@ fun SwarmOrbitDeskScreen(
     var orbitAngle by remember { mutableFloatStateOf(0.45f) }
     var clockSec by remember { mutableFloatStateOf(0f) }
 
+    // Play a directional 3D Spatial Audio chime right from your physical desk when a bot asks for a decision!
+    LaunchedEffect(orbitScene, pendingApprovalAgent?.id) {
+        val scene = orbitScene ?: return@LaunchedEffect
+        if (pendingApprovalAgent != null) {
+            SpatialAudioAlerts.pingEntityForStatus(scene.root, AgentStatus.NEEDS_APPROVAL)
+        }
+    }
+
     LaunchedEffect(snapshot.isTeamRunning) {
         while (true) {
             delay(33L)
@@ -105,6 +142,10 @@ fun SwarmOrbitDeskScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         val currentAngle = orbitAngle
         val currentClock = clockSec
+        val celSeq = celebrationSeq
+        val pulseNow = pulseEvent
+        val lowQuotaIdxNow = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) lowQuotaSlotIndex else -2
+        val quotaHealthNow = worstQuotaHealth
 
         SpatialView(
             modifier = Modifier.fillMaxSize(),
@@ -123,6 +164,10 @@ fun SwarmOrbitDeskScreen(
                     showThoughtShards = showThoughtShards,
                     showRoleHalos = showRoleHalos,
                     showRippleBase = showRippleBase,
+                    celebrationSeq = celSeq,
+                    pulseEvent = pulseNow,
+                    lowQuotaSlotIndex = lowQuotaIdxNow,
+                    quotaHealth = quotaHealthNow,
                 )
             },
             attachments = {
@@ -133,8 +178,10 @@ fun SwarmOrbitDeskScreen(
                     alignment = AttachmentPanelComponent.Alignment.CENTER,
                 ) {
                     val activeCount = snapshot.slots.count { it != null }
+                    val lowQuotaColor = quotaHealthColor(worstQuotaHealth)
                     val dotColor = when {
                         pendingApprovalAgent != null -> SpatialPalette.StatusApproval
+                        lowQuotaInfo != null -> lowQuotaColor
                         snapshot.isTeamRunning -> SpatialPalette.StatusRunning
                         else -> SpatialPalette.Accent
                     }
@@ -156,9 +203,18 @@ fun SwarmOrbitDeskScreen(
                                 .background(dotColor)
                         )
                         Text(
-                            text = "${snapshot.workspaceName} · $activeCount/4",
-                            color = SpatialPalette.TextPrimary,
-                            fontSize = 16.sp,
+                            text = when {
+                                pendingApprovalAgent != null -> "⚠ ${pendingApprovalAgent.name} needs decision"
+                                lowQuotaInfo != null -> "⚠ ${lowQuotaInfo.runtime.label} ${lowQuotaInfo.remainingPercent}% · ${lowQuotaInfo.resetLabel}"
+                                liveMessage != null -> liveMessage!!.routeLabel
+                                else -> "${snapshot.workspaceName} · 1+$activeCount"
+                            },
+                            color = when {
+                                pendingApprovalAgent != null -> SpatialPalette.StatusApproval
+                                lowQuotaInfo != null -> lowQuotaColor
+                                else -> SpatialPalette.TextPrimary
+                            },
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -188,9 +244,31 @@ fun SwarmOrbitDeskScreen(
                                 onClick = {
                                     coroutineScope.launch {
                                         backend.approve(pendingApprovalAgent.id)
+                                        NeuralChoreographyController.triggerCelebration(
+                                            "Approved ${pendingApprovalAgent.name} from Desk!"
+                                        )
                                     }
                                 },
                                 hoverKey = "desk_approve",
+                            )
+                        } else if (lowQuotaSlot != null && lowQuotaFallback != null) {
+                            CrystalBarDivider()
+                            CrystalEyeButton(
+                                label = "Switch → ${lowQuotaFallback.runtime.label}",
+                                contentColor = SpatialPalette.StatusRunning,
+                                fontSize = 14.sp,
+                                height = 42.dp,
+                                horizontalPadding = 12.dp,
+                                onClick = {
+                                    SwarmOrbitStateController.requestSlotRuntimeSwitch(
+                                        slotIndex = lowQuotaSlotIndex,
+                                        newRuntime = lowQuotaFallback.runtime,
+                                    )
+                                    NeuralChoreographyController.triggerCelebration(
+                                        "Switched ${lowQuotaSlot.role.displayName} → ${lowQuotaFallback.runtime.label} (${lowQuotaFallback.remainingPercent}%) from Desk!"
+                                    )
+                                },
+                                hoverKey = "desk_quota_switch_${lowQuotaSlotIndex}_${lowQuotaFallback.runtime.cliName}",
                             )
                         }
                         if (focusedAgent != null) {
@@ -235,6 +313,7 @@ fun SwarmOrbitDeskScreen(
                     Vector3(1.52f, 1.52f, 1.52f),
                 )
             )
+            SpatialAudioAlerts.attachSpatialAudio(scene.root)
             content.addEntity(scene.root)
             orbitScene = scene
 

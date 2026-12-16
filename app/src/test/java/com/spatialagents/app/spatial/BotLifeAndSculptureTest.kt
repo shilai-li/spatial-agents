@@ -65,7 +65,7 @@ class BotLifeAndSculptureTest {
     @Test
     fun abstractSculptureResolutionMapsWorkspacesDeterministically() {
         assertEquals(
-            CoreSculptureOption.TORUS_KNOT,
+            CoreSculptureOption.GYRO_RINGS,
             AbstractSculptureCatalog.resolveConcreteSculpture(
                 CoreSculptureOption.AUTO_WORKSPACE,
                 "~/Projects/spatial-agents",

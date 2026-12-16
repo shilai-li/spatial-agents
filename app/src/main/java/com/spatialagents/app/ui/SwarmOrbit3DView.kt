@@ -8,21 +8,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.layout.Box3D
 import com.pico.spatial.ui.foundation.layout.requiredDepth
+import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import com.spatialagents.app.backend.AgentSession
 import com.spatialagents.app.backend.OrbitSlotAssignment
+import com.spatialagents.app.backend.QuotaHealth
 import com.spatialagents.app.spatial.AbstractSculptureCatalog
+import com.spatialagents.app.spatial.BotStyleCatalog
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
+import com.spatialagents.app.spatial.NeuralChoreographyController
+import com.spatialagents.app.spatial.OrbitFreeDragMath
+import com.spatialagents.app.spatial.OrbitFreePose
+import com.spatialagents.app.spatial.SpatialLaunchAnimator
 import com.spatialagents.app.spatial.SwarmOrbit3DScene
-import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.abs
 
 /**
  * Embedded 3D Volumetric-style orbital stage living directly inside the 2D Planar Hub window.
@@ -38,14 +51,25 @@ fun SwarmOrbit3DView(
     isDragHovering: Boolean,
     workspacePath: String = "",
     isOccluded: Boolean = false,
+    lowQuotaSlotIndex: Int = -2,
+    quotaHealth: QuotaHealth = QuotaHealth.HEALTHY,
+    launchElapsedSec: Float = SpatialLaunchAnimator.LAUNCH_DURATION_SEC,
+    freePose: OrbitFreePose = OrbitFreePose(),
+    onFreePoseChange: (OrbitFreePose) -> Unit = {},
+    onSceneReady: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lengthConverter = LocalPhysicalLengthConverter.current
+    val latestFreePose by rememberUpdatedState(freePose)
+    val latestOnFreePoseChange by rememberUpdatedState(onFreePoseChange)
     val selectedBotStyle by BotStyleController.style.collectAsState()
     val selectedCoreStyle by CoreSculptureController.coreStyle.collectAsState()
     val showThoughtShards by CoreSculptureController.showThoughtShards.collectAsState()
     val showRoleHalos by CoreSculptureController.showRoleHalos.collectAsState()
     val showRippleBase by CoreSculptureController.showRippleBase.collectAsState()
+    val celebrationSeq by NeuralChoreographyController.celebrationSeq.collectAsState()
+    val pulseEvent by NeuralChoreographyController.pulseEvent.collectAsState()
 
     val activeCore = remember(selectedCoreStyle, workspacePath) {
         AbstractSculptureCatalog.resolveConcreteSculpture(selectedCoreStyle, workspacePath)
@@ -61,18 +85,24 @@ fun SwarmOrbit3DView(
         orbitScene?.root?.enabled = !isOccluded
     }
 
-    // Smooth ~30 FPS orbital motion & living eye/body animation; pauses while occluded by a modal dialog.
+    // Vsync-locked orbital motion & living eye/body animation; pauses while occluded by a modal dialog.
     LaunchedEffect(isTeamRunning, isDragHovering, isOccluded) {
         if (isOccluded) return@LaunchedEffect
+        var lastFrameNs = 0L
         while (true) {
-            delay(33L)
-            val step = when {
-                isDragHovering -> 0.005f
-                isTeamRunning -> 0.019f
-                else -> 0.0085f
+            withFrameNanos { frameNs ->
+                if (lastFrameNs != 0L) {
+                    val dt = ((frameNs - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                    val omega = when {
+                        isDragHovering -> 0.15f
+                        isTeamRunning -> 0.58f
+                        else -> 0.26f
+                    }
+                    orbitAngle = (orbitAngle + omega * dt) % (PI.toFloat() * 2f)
+                    lifeClockSec += dt
+                }
+                lastFrameNs = frameNs
             }
-            orbitAngle = (orbitAngle + step) % (PI.toFloat() * 2f)
-            lifeClockSec += 0.033f
         }
     }
 
@@ -84,11 +114,55 @@ fun SwarmOrbit3DView(
         val shardsOn = showThoughtShards
         val halosOn = showRoleHalos
         val baseOn = showRippleBase
+        val celSeq = celebrationSeq
+        val pulseNow = pulseEvent
+        val lowQuotaIdxNow = lowQuotaSlotIndex
+        val quotaHealthNow = quotaHealth
+        val launchSecNow = launchElapsedSec
+        val freePoseNow = freePose
 
         SpatialView(
             modifier = Modifier
                 .fillMaxSize()
-                .requiredDepth(240.dp),
+                .requiredDepth(240.dp)
+                .pointerInput(context, orbitScene, lengthConverter) {
+                    val target = orbitScene?.let { TargetEntity.hit(it.root) } ?: TargetEntity.any()
+                    fun pxToMeters(px: Float): Float {
+                        if (px == 0f) return 0f
+                        val mag = with(lengthConverter) { dpToLength(abs(px).toDp(), LengthUnit.Meters) }
+                        return if (px < 0f) -mag else mag
+                    }
+                    detectSpatialDragGesture(
+                        context = context,
+                        targetedToEntity = target,
+                        onDragStart = { _, _ ->
+                            val started = latestFreePose.copy(isDragging = true)
+                            orbitScene?.applyExternalOffset(started)
+                            latestOnFreePoseChange(started)
+                        },
+                        onDrag = { value ->
+                            val d = value.dragAmount
+                            val next = OrbitFreeDragMath.applySpatialDeltaMeters(
+                                current = latestFreePose.copy(isDragging = true),
+                                dxMeters = pxToMeters(d.x),
+                                dyMeters = -pxToMeters(d.y),
+                                dzMeters = pxToMeters(d.z),
+                            )
+                            orbitScene?.applyExternalOffset(next)
+                            latestOnFreePoseChange(next)
+                        },
+                        onDragEnd = {
+                            val ended = latestFreePose.copy(isDragging = false)
+                            orbitScene?.applyExternalOffset(ended)
+                            latestOnFreePoseChange(ended)
+                        },
+                        onDragCancel = {
+                            val cancelled = latestFreePose.copy(isDragging = false)
+                            orbitScene?.applyExternalOffset(cancelled)
+                            latestOnFreePoseChange(cancelled)
+                        },
+                    )
+                },
             update = { _, _ ->
                 val scene = orbitScene ?: return@SpatialView
                 scene.root.enabled = !occludedNow
@@ -108,6 +182,12 @@ fun SwarmOrbit3DView(
                     showThoughtShards = shardsOn,
                     showRoleHalos = halosOn,
                     showRippleBase = baseOn,
+                    celebrationSeq = celSeq,
+                    pulseEvent = pulseNow,
+                    lowQuotaSlotIndex = lowQuotaIdxNow,
+                    quotaHealth = quotaHealthNow,
+                    launchElapsedSec = launchSecNow,
+                    freePose = freePoseNow,
                 )
             },
         ) { content, _ ->
@@ -116,9 +196,11 @@ fun SwarmOrbit3DView(
                 tabletopMode = false,
                 scale = 1.0f,
                 attachLights = true,
+                initialOrchestratorAsset = BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle),
             )
             content.addEntity(scene.root)
             orbitScene = scene
+            onSceneReady()
         }
     }
 }

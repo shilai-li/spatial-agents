@@ -75,9 +75,9 @@ object AbstractSculptureCatalog {
         if (selected != CoreSculptureOption.AUTO_WORKSPACE) return selected
         val normalized = workspacePath.trim().lowercase()
         return when {
-            normalized.contains("spatial-agents") -> CoreSculptureOption.TORUS_KNOT
+            normalized.contains("spatial-agents") -> CoreSculptureOption.GYRO_RINGS
             normalized.contains("herdr") -> CoreSculptureOption.CRYSTAL_PRISM
-            normalized.isBlank() -> CoreSculptureOption.TORUS_KNOT
+            normalized.isBlank() -> CoreSculptureOption.GYRO_RINGS
             else -> {
                 val idx = abs(normalized.hashCode()) % CoreSculptureOption.CONCRETE_SCULPTURES.size
                 CoreSculptureOption.CONCRETE_SCULPTURES[idx]

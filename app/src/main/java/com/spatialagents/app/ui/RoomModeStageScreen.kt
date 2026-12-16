@@ -66,6 +66,7 @@ import com.spatialagents.app.spatial.BotStyleCatalog
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.DetectedSurfaceInfo
+import com.spatialagents.app.spatial.NeuralChoreographyController
 import com.spatialagents.app.spatial.PinSurfaceKind
 import com.spatialagents.app.spatial.PinnedAgentAnchor
 import com.spatialagents.app.spatial.PinnedAnchorStore
@@ -106,6 +107,8 @@ fun RoomModeStageScreen(
     val showThoughtShards by CoreSculptureController.showThoughtShards.collectAsState()
     val showRoleHalos by CoreSculptureController.showRoleHalos.collectAsState()
     val showRippleBase by CoreSculptureController.showRippleBase.collectAsState()
+    val celebrationSeq by NeuralChoreographyController.celebrationSeq.collectAsState()
+    val pulseEvent by NeuralChoreographyController.pulseEvent.collectAsState()
     val orbitSnapshot by SwarmOrbitStateController.snapshot.collectAsState()
     val hasPermission by SpatialPermissionHelper.granted.collectAsState()
 
@@ -506,6 +509,8 @@ fun RoomModeStageScreen(
                     showThoughtShards = showThoughtShards,
                     showRoleHalos = showRoleHalos,
                     showRippleBase = showRippleBase,
+                    celebrationSeq = celebrationSeq,
+                    pulseEvent = pulseEvent,
                 )
             },
             attachments = {

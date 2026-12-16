@@ -23,6 +23,7 @@ import com.pico.spatial.ui.platform.resize.CaptionBarType
 import com.pico.spatial.ui.platform.resize.ContainerResizeRestriction
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import com.pico.spatial.ui.platform.resize.VolumeBasePanelType
+import com.spatialagents.app.backend.AccountQuotaController
 import com.spatialagents.app.backend.AgentBackendRegistry
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
@@ -280,10 +281,11 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
 class SpatialAgentsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Initialize on-device theme preference, 3D bot style, abstract 3D sculptures, HostProfileStore, and DemoAgentBackend.
+        // Initialize on-device theme preference, 3D bot style, abstract 3D sculptures, account quotas, HostProfileStore, and DemoAgentBackend.
         UiThemeController.init(this)
         BotStyleController.init(this)
         CoreSculptureController.init(this)
+        AccountQuotaController.init(this)
         AgentBackendRegistry.init(this)
         launch(::spatialAgentsApp)
     }
