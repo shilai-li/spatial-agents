@@ -131,57 +131,35 @@ fun HostProfileDialog(
                         fontSize = 12.sp,
                     )
                 }
-                Button(
+                CrystalEyeButton(
+                    label = "Close",
+                    contentColor = SpatialPalette.TextSecondary,
                     onClick = onDismiss,
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.SecondaryButtonBg,
-                        contentColor = SpatialPalette.TextSecondary,
-                    ),
-                ) {
-                    Text("Close", fontSize = 13.sp)
-                }
+                    hoverKey = "host_close",
+                )
             }
 
             if (savedProfiles.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     for (p in savedProfiles) {
-                        val selected = p.id == editingId
-                        Button(
+                        CrystalEyeButton(
+                            label = p.displayLabel(),
+                            active = p.id == editingId,
                             onClick = { loadIntoForm(p) },
-                            size = ButtonDefaults.Small,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selected) {
-                                    SpatialPalette.Accent.copy(alpha = 0.25f)
-                                } else {
-                                    SpatialPalette.TerminalBg
-                                },
-                                contentColor = if (selected) {
-                                    SpatialPalette.Accent
-                                } else {
-                                    SpatialPalette.TextSecondary
-                                },
-                            ),
-                        ) {
-                            Text(p.displayLabel(), fontSize = 12.sp)
-                        }
+                            hoverKey = "host_prof_${p.id}",
+                        )
                     }
-                    Button(
-                        onClick = {
-                            loadIntoForm(HostProfile())
-                        },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.SecondaryButtonBg,
-                            contentColor = SpatialPalette.TextPrimary,
-                        ),
-                    ) {
-                        Text("+ New", fontSize = 12.sp)
-                    }
+                    CrystalBarDivider()
+                    CrystalEyeButton(
+                        label = "+ New",
+                        contentColor = SpatialPalette.Accent,
+                        onClick = { loadIntoForm(HostProfile()) },
+                        hoverKey = "host_new",
+                    )
                 }
             }
 
@@ -241,26 +219,19 @@ fun HostProfileDialog(
                     color = SpatialPalette.TextSecondary,
                     fontSize = 13.sp,
                 )
-                Button(
+                CrystalEyeButton(
+                    label = "Private Key (PEM)",
+                    active = usePrivateKey,
                     onClick = { usePrivateKey = true },
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (usePrivateKey) SpatialPalette.PrimaryButtonBg else SpatialPalette.SecondaryButtonBg,
-                        contentColor = if (usePrivateKey) Color.White else SpatialPalette.TextPrimary,
-                    ),
-                ) {
-                    Text("Private Key (PEM)", fontSize = 12.sp)
-                }
-                Button(
+                    hoverKey = "host_auth_key",
+                )
+                CrystalBarDivider()
+                CrystalEyeButton(
+                    label = "Password",
+                    active = !usePrivateKey,
                     onClick = { usePrivateKey = false },
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (!usePrivateKey) SpatialPalette.PrimaryButtonBg else SpatialPalette.SecondaryButtonBg,
-                        contentColor = if (!usePrivateKey) Color.White else SpatialPalette.TextPrimary,
-                    ),
-                ) {
-                    Text("Password", fontSize = 12.sp)
-                }
+                    hoverKey = "host_auth_pw",
+                )
             }
 
             if (usePrivateKey) {
@@ -315,16 +286,13 @@ fun HostProfileDialog(
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.weight(1f),
                     )
-                    Button(
+                    CrystalEyeButton(
+                        label = "Reset Key",
+                        contentColor = SpatialPalette.StatusApproval,
+                        fontSize = 11.sp,
                         onClick = { fingerprint = "" },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.SecondaryButtonBg,
-                            contentColor = SpatialPalette.StatusApproval,
-                        ),
-                    ) {
-                        Text("Reset Key", fontSize = 11.sp)
-                    }
+                        hoverKey = "host_reset_key",
+                    )
                 }
             }
 
@@ -336,35 +304,35 @@ fun HostProfileDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (savedProfiles.any { it.id == editingId }) {
-                    Button(
+                    CrystalEyeButton(
+                        label = "Delete",
+                        contentColor = SpatialPalette.StatusError,
+                        fontSize = 13.sp,
                         onClick = {
                             onDelete(editingId)
                             onDismiss()
                         },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.RejectButtonBg,
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("Delete", fontSize = 13.sp)
-                    }
+                        hoverKey = "host_delete",
+                    )
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                Button(
+                CrystalEyeButton(
+                    label = "Cancel",
+                    contentColor = SpatialPalette.TextSecondary,
+                    fontSize = 13.sp,
                     onClick = onDismiss,
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.SecondaryButtonBg,
-                        contentColor = SpatialPalette.TextPrimary,
-                    ),
-                ) {
-                    Text("Cancel", fontSize = 13.sp)
-                }
+                    hoverKey = "host_cancel",
+                )
 
-                Button(
+                CrystalEyeButton(
+                    label = "Save & Connect",
+                    enabled = canConnect,
+                    contentColor = SpatialPalette.Accent,
+                    fontSize = 14.sp,
+                    height = 38.dp,
+                    horizontalPadding = 16.dp,
                     onClick = {
                         val profile = HostProfile(
                             id = editingId,
@@ -379,15 +347,8 @@ fun HostProfileDialog(
                         )
                         onSaveAndConnect(profile)
                     },
-                    enabled = canConnect,
-                    size = ButtonDefaults.Regular,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.PrimaryButtonBg,
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    Text("Save & Connect", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
+                    hoverKey = "host_save_connect",
+                )
             }
         }
     }

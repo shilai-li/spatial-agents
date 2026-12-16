@@ -24,18 +24,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pico.spatial.ui.design.Button
-import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.spatialagents.app.spatial.BotStyleOption
 
 /**
- * Cloud Crystal modal picker letting users switch live between:
- * - Role-matched Grok-style [BotStyleOption.SWARM_BLOBS]
- * - Classic [BotStyleOption.CUTE_DOT]
- * - Any of the 10 individual squishy 3D bot models (`bot_01`..`bot_10`).
+ * Cloud Crystal Day modal picker with eye-focus-only capsule rows letting users switch live
+ * between Swarm Blobs (Mix), Cute Dot, and all 10 individual squishy 3D bot models.
  */
 @Composable
 fun BotStylePickerDialog(
@@ -60,7 +56,7 @@ fun BotStylePickerDialog(
                 .crystalSurface(
                     cornerRadius = 26.dp,
                     fill = SpatialPalette.PanelBg,
-                    borderWidth = 1.2.dp,
+                    borderWidth = 1.dp,
                 )
                 .clickable(enabled = false, onClick = {})
                 .padding(20.dp),
@@ -84,24 +80,23 @@ fun BotStylePickerDialog(
                         fontSize = 12.sp,
                     )
                 }
-                Button(
+                CrystalEyeButton(
+                    label = "Done",
+                    contentColor = SpatialPalette.Accent,
+                    fontSize = 13.sp,
                     onClick = onDismiss,
-                    size = ButtonDefaults.Small,
-                    colors = CrystalButtons.borderless(),
-                ) {
-                    Text("Done", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
+                    hoverKey = "bot_picker_done",
+                )
             }
 
-            HorizontalDivider(color = SpatialPalette.CardBorder)
+            HorizontalDivider(color = SpatialPalette.DividerColor)
 
-            // Featured modes: Swarm Blobs (Mix) & Cute Dot
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (opt in featured) {
-                    BotStyleOptionCard(
+                    BotStyleOptionRow(
                         option = opt,
                         selected = opt == selectedStyle,
                         modifier = Modifier.weight(1f),
@@ -119,15 +114,15 @@ fun BotStylePickerDialog(
 
             LazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items(blobPairs) { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (opt in pair) {
-                            BotStyleOptionCard(
+                            BotStyleOptionRow(
                                 option = opt,
                                 selected = opt == selectedStyle,
                                 modifier = Modifier.weight(1f),
@@ -142,57 +137,59 @@ fun BotStylePickerDialog(
 }
 
 @Composable
-private fun BotStyleOptionCard(
+private fun BotStyleOptionRow(
     option: BotStyleOption,
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val swatch = Color(option.accentHex)
-    Row(
-        modifier = modifier
-            .crystalSurface(
-                cornerRadius = 16.dp,
-                fill = if (selected) swatch.copy(alpha = 0.16f) else SpatialPalette.SubCardBg,
-                borderColor = if (selected) swatch.copy(alpha = 0.85f) else SpatialPalette.CardBorder,
-                borderWidth = if (selected) 1.5.dp else 1.dp,
-                hoverable = true,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    CrystalEyeItemContainer(
+        selected = selected,
+        showSelectedCapsule = true,
+        cornerRadius = 18.dp,
+        hoverKey = "bot_opt_${option.id}",
+        modifier = modifier,
+        onClick = onClick,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .background(swatch)
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = option.displayName,
-                color = SpatialPalette.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
             )
-            Text(
-                text = option.subtitle,
-                color = SpatialPalette.TextSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (selected) {
-            Text(
-                text = "Active",
-                color = swatch,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = option.displayName,
+                    color = if (selected) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = option.subtitle,
+                    color = SpatialPalette.TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selected) {
+                Text(
+                    text = "Active",
+                    color = SpatialPalette.Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }

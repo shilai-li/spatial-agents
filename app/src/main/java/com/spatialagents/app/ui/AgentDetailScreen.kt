@@ -332,26 +332,20 @@ fun AgentDetailScreen(
                 }
 
                 if (onTogglePinOpen != null && isPinnedOpen != null) {
-                    Button(
+                    CrystalEyeButton(
+                        label = if (isPinnedOpen) "Pinned" else "Pin",
+                        active = isPinnedOpen,
                         onClick = onTogglePinOpen,
-                        size = ButtonDefaults.Small,
-                        colors = if (isPinnedOpen) {
-                            CrystalButtons.tinted(SpatialPalette.Accent)
-                        } else {
-                            CrystalButtons.auxiliary()
-                        },
-                    ) {
-                        Text(if (isPinnedOpen) "Pinned" else "Pin", fontSize = 12.sp)
-                    }
+                        hoverKey = "detail_pin_$resolvedId",
+                    )
                 }
 
-                Button(
+                CrystalEyeButton(
+                    label = "Close",
+                    contentColor = SpatialPalette.TextSecondary,
                     onClick = onCloseWindow,
-                    size = ButtonDefaults.Small,
-                    colors = CrystalButtons.borderless(),
-                ) {
-                    Text("Close", fontSize = 12.sp)
-                }
+                    hoverKey = "detail_close_$resolvedId",
+                )
             }
         }
 
@@ -393,27 +387,19 @@ fun AgentDetailScreen(
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CrystalEyeButton(
+                        label = "Approve",
+                        contentColor = SpatialPalette.StatusRunning,
                         onClick = { coroutineScope.launch { backend.approve(agent.id) } },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.ApproveButtonBg,
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("Approve", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Button(
+                        hoverKey = "detail_approve_${agent.id}",
+                    )
+                    CrystalEyeButton(
+                        label = "Reject",
+                        contentColor = SpatialPalette.StatusError,
                         onClick = { coroutineScope.launch { backend.reject(agent.id) } },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.RejectButtonBg,
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("Reject", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                        hoverKey = "detail_reject_${agent.id}",
+                    )
                 }
             }
         }
@@ -444,16 +430,12 @@ fun AgentDetailScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Button(
+                CrystalEyeButton(
+                    label = "Retry",
+                    contentColor = SpatialPalette.Accent,
                     onClick = { coroutineScope.launch { backend.retry(agent.id) } },
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.PrimaryButtonBg,
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                    hoverKey = "detail_retry_${agent.id}",
+                )
             }
         }
 
@@ -480,49 +462,22 @@ fun AgentDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(
+                    CrystalEyeButton(
+                        label = "Live Terminal",
+                        active = activeTab == InspectorTerminalTab.LIVE_TERMINAL,
                         onClick = { activeTab = InspectorTerminalTab.LIVE_TERMINAL },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (activeTab == InspectorTerminalTab.LIVE_TERMINAL) {
-                                SpatialPalette.PrimaryButtonBg
-                            } else {
-                                SpatialPalette.SecondaryButtonBg
-                            },
-                            contentColor = if (activeTab == InspectorTerminalTab.LIVE_TERMINAL) {
-                                Color.White
-                            } else {
-                                SpatialPalette.TextSecondary
-                            },
-                        ),
-                    ) {
-                        Text("Live Terminal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Button(
+                        hoverKey = "detail_tab_live",
+                    )
+                    CrystalBarDivider()
+                    CrystalEyeButton(
+                        label = if (historyLoading) "Loading History…" else "Full History",
+                        active = activeTab == InspectorTerminalTab.FULL_HISTORY,
                         onClick = {
                             activeTab = InspectorTerminalTab.FULL_HISTORY
                             loadFullHistory()
                         },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (activeTab == InspectorTerminalTab.FULL_HISTORY) {
-                                SpatialPalette.PrimaryButtonBg
-                            } else {
-                                SpatialPalette.SecondaryButtonBg
-                            },
-                            contentColor = if (activeTab == InspectorTerminalTab.FULL_HISTORY) {
-                                Color.White
-                            } else {
-                                SpatialPalette.TextSecondary
-                            },
-                        ),
-                    ) {
-                        Text(
-                            if (historyLoading) "Loading History…" else "Full History",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                        hoverKey = "detail_tab_hist",
+                    )
                 }
 
                 Row(
@@ -536,7 +491,11 @@ fun AgentDetailScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Button(
+                    CrystalEyeButton(
+                        label = "↓ Latest",
+                        contentColor = SpatialPalette.TextSecondary,
+                        fontSize = 11.sp,
+                        height = 30.dp,
                         onClick = {
                             coroutineScope.launch {
                                 if (activeTab == InspectorTerminalTab.LIVE_TERMINAL) {
@@ -548,14 +507,8 @@ fun AgentDetailScreen(
                                 }
                             }
                         },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.SecondaryButtonBg,
-                            contentColor = SpatialPalette.TextSecondary,
-                        ),
-                    ) {
-                        Text("↓ Latest", fontSize = 11.sp)
-                    }
+                        hoverKey = "detail_latest",
+                    )
                 }
             }
 
@@ -590,29 +543,20 @@ fun AgentDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (key in TerminalKey.entries) {
-                Button(
+                CrystalEyeButton(
+                    label = key.label,
+                    contentColor = if (key == TerminalKey.CTRL_C) {
+                        SpatialPalette.StatusError
+                    } else {
+                        SpatialPalette.TextPrimary
+                    },
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    height = 32.dp,
+                    horizontalPadding = 10.dp,
                     onClick = { sendTerminalKey(key) },
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (key == TerminalKey.CTRL_C) {
-                            SpatialPalette.RejectButtonBg.copy(alpha = 0.25f)
-                        } else {
-                            SpatialPalette.SecondaryButtonBg
-                        },
-                        contentColor = if (key == TerminalKey.CTRL_C) {
-                            SpatialPalette.StatusError
-                        } else {
-                            SpatialPalette.TextPrimary
-                        },
-                    ),
-                ) {
-                    Text(
-                        text = key.label,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+                    hoverKey = "term_key_${key.name}",
+                )
             }
         }
 
@@ -640,17 +584,16 @@ fun AgentDetailScreen(
                 keyboardActions = KeyboardActions(onSend = { submitPrompt() }),
                 colors = SpatialPalette.textFieldColors(),
             )
-            Button(
-                onClick = { submitPrompt() },
+            CrystalEyeButton(
+                label = "Send",
                 enabled = promptText.isNotBlank(),
-                size = ButtonDefaults.Regular,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SpatialPalette.PrimaryButtonBg,
-                    contentColor = Color.White,
-                ),
-            ) {
-                Text("Send", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
+                contentColor = SpatialPalette.Accent,
+                fontSize = 14.sp,
+                height = 38.dp,
+                horizontalPadding = 16.dp,
+                onClick = { submitPrompt() },
+                hoverKey = "detail_send",
+            )
         }
     }
 }

@@ -53,6 +53,8 @@ import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.foundation.material.backgroundMaterial
+import com.pico.spatial.ui.platform.Material
 import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentSession
 import com.spatialagents.app.backend.AgentStatus
@@ -428,9 +430,10 @@ private fun RoomModeHudPanel(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(22.dp))
-            .background(SpatialPalette.PanelBg)
-            .border(1.dp, SpatialPalette.CardBorder, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(26.dp))
+            .backgroundMaterial(enable = true, style = Material.Regular)
+            .background(SpatialPalette.WindowOverlayBg)
+            .border(0.75.dp, SpatialPalette.CardBorder, RoundedCornerShape(26.dp))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -456,50 +459,32 @@ private fun RoomModeHudPanel(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val themeMode by UiThemeController.mode.collectAsState()
-                Button(
-                    onClick = { UiThemeController.toggle() },
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.SecondaryButtonBg,
-                        contentColor = SpatialPalette.TextPrimary,
-                    ),
-                ) {
-                    Text(if (themeMode == UiThemeMode.DAY) "☀ Day" else "☾ Night", fontSize = 12.sp)
-                }
-                Button(
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CrystalEyeButton(
+                    label = if (audioMuted) "Audio: OFF" else "3D Audio: ON",
+                    active = !audioMuted,
+                    contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
                     onClick = onToggleAudioMute,
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.SecondaryButtonBg,
-                        contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
-                    ),
-                ) {
-                    Text(if (audioMuted) "Audio: OFF" else "3D Audio: ON", fontSize = 12.sp)
-                }
+                    hoverKey = "mr_audio",
+                )
                 if (pinnedRecords.isNotEmpty()) {
-                    Button(
+                    CrystalBarDivider()
+                    CrystalEyeButton(
+                        label = "Clear All (${pinnedRecords.size})",
+                        contentColor = SpatialPalette.StatusError,
                         onClick = onClearAllPins,
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SpatialPalette.RejectButtonBg,
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("Clear All (${pinnedRecords.size})", fontSize = 12.sp)
-                    }
+                        hoverKey = "mr_clear_all",
+                    )
                 }
-                Button(
+                CrystalBarDivider()
+                CrystalEyeButton(
+                    label = "Exit to Shared Space",
                     onClick = onExitRoomMode,
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.SecondaryButtonBg,
-                        contentColor = SpatialPalette.TextPrimary,
-                    ),
-                ) {
-                    Text("Exit to Shared Space", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                    hoverKey = "mr_exit",
+                )
             }
         }
 
@@ -526,16 +511,12 @@ private fun RoomModeHudPanel(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Button(
+                CrystalEyeButton(
+                    label = "Grant Permission",
+                    contentColor = SpatialPalette.Accent,
                     onClick = onRequestPermission,
-                    size = ButtonDefaults.Small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SpatialPalette.PrimaryButtonBg,
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    Text("Grant Permission", fontSize = 12.sp)
-                }
+                    hoverKey = "mr_grant_perm",
+                )
             }
         }
 
@@ -566,24 +547,14 @@ private fun RoomModeHudPanel(
                         surface.widthMeters,
                         surface.heightMeters,
                     )
-                    Button(
+                    CrystalEyeButton(
+                        label = "${surface.surfaceKind.displayLabel} ($dims)",
+                        active = selected,
+                        fontSize = 11.sp,
+                        height = 30.dp,
                         onClick = { onSelectSurface(surface.uuid) },
-                        size = ButtonDefaults.Small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selected) {
-                                SpatialPalette.Accent.copy(alpha = 0.25f)
-                            } else {
-                                SpatialPalette.CardBg
-                            },
-                            contentColor = if (selected) {
-                                SpatialPalette.Accent
-                            } else {
-                                SpatialPalette.TextSecondary
-                            },
-                        ),
-                    ) {
-                        Text("${surface.surfaceKind.displayLabel} ($dims)", fontSize = 11.sp)
-                    }
+                        hoverKey = "mr_surf_${surface.uuid}",
+                    )
                 }
             }
         }
@@ -639,50 +610,37 @@ private fun RoomModeHudPanel(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         if (pin != null) {
-                            Button(
+                            CrystalEyeButton(
+                                label = "Ping 3D",
+                                contentColor = SpatialPalette.Accent,
                                 onClick = { onPingAgent(agent) },
-                                size = ButtonDefaults.Small,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = SpatialPalette.PrimaryButtonBg,
-                                    contentColor = Color.White,
-                                ),
-                            ) {
-                                Text("Ping 3D", fontSize = 12.sp)
-                            }
-                            Button(
+                                hoverKey = "mr_ping_${agent.id}",
+                            )
+                            CrystalEyeButton(
+                                label = "Unpin",
+                                contentColor = SpatialPalette.StatusError,
                                 onClick = { onUnpinAgent(agent.id) },
-                                size = ButtonDefaults.Small,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = SpatialPalette.RejectButtonBg,
-                                    contentColor = Color.White,
-                                ),
-                            ) {
-                                Text("Unpin", fontSize = 12.sp)
-                            }
+                                hoverKey = "mr_unpin_${agent.id}",
+                            )
                         } else {
-                            Button(
+                            CrystalEyeButton(
+                                label = "Pin to Wall/Desk",
+                                contentColor = SpatialPalette.StatusRunning,
                                 onClick = { onPinAgent(agent) },
-                                size = ButtonDefaults.Small,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = SpatialPalette.ApproveButtonBg,
-                                    contentColor = Color.White,
-                                ),
-                            ) {
-                                Text("Pin to Wall/Desk", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                                hoverKey = "mr_pin_${agent.id}",
+                            )
                         }
-                        Button(
+                        CrystalBarDivider()
+                        CrystalEyeButton(
+                            label = "Detail",
                             onClick = { onInspectAgent(agent.id) },
-                            size = ButtonDefaults.Small,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = SpatialPalette.SecondaryButtonBg,
-                                contentColor = SpatialPalette.TextPrimary,
-                            ),
-                        ) {
-                            Text("Detail", fontSize = 12.sp)
-                        }
+                            hoverKey = "mr_detail_${agent.id}",
+                        )
                     }
                 }
             }

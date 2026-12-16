@@ -243,7 +243,9 @@ fun AgentPodScreen(
                                 gazeState.isGazingInspect -> "Opening…"
                                 else -> "Inspect"
                             }
-                            Button(
+                            CrystalEyeButton(
+                                label = inspectLabel,
+                                active = gazeState.isOpen || gazeState.isGazingInspect,
                                 onClick = {
                                     gazeState = if (gazeState.isOpen) {
                                         gazeState.closeManually()
@@ -253,33 +255,29 @@ fun AgentPodScreen(
                                 },
                                 modifier = Modifier.trackPointerHover { inspectHoveredByPointer = it },
                                 interactionSource = inspectInteraction,
-                                size = ButtonDefaults.Small,
-                                colors = if (gazeState.isOpen || gazeState.isGazingInspect) {
-                                    CrystalButtons.primary()
-                                } else {
-                                    CrystalButtons.auxiliary()
-                                },
-                            ) {
-                                Text(inspectLabel, fontWeight = FontWeight.SemiBold)
-                            }
-                            Button(
+                                fontSize = 14.sp,
+                                height = 38.dp,
+                                hoverKey = "pod_inspect_$resolvedId",
+                            )
+                            CrystalBarDivider()
+                            CrystalEyeButton(
+                                label = if (audioMuted) "Muted" else "Audio On",
+                                active = !audioMuted,
+                                contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
                                 onClick = { audioMuted = !audioMuted },
-                                size = ButtonDefaults.Small,
-                                colors = if (audioMuted) {
-                                    CrystalButtons.borderless()
-                                } else {
-                                    CrystalButtons.auxiliary()
-                                },
-                            ) {
-                                Text(if (audioMuted) "Muted" else "Audio On")
-                            }
-                            Button(
+                                fontSize = 14.sp,
+                                height = 38.dp,
+                                hoverKey = "pod_audio_$resolvedId",
+                            )
+                            CrystalBarDivider()
+                            CrystalEyeButton(
+                                label = "Close",
+                                contentColor = SpatialPalette.TextSecondary,
                                 onClick = onClosePod,
-                                size = ButtonDefaults.Small,
-                                colors = CrystalButtons.borderless(),
-                            ) {
-                                Text("Close")
-                            }
+                                fontSize = 14.sp,
+                                height = 38.dp,
+                                hoverKey = "pod_close_$resolvedId",
+                            )
                         }
                     }
                 }
@@ -326,11 +324,14 @@ fun AgentPodScreen(
                 }
             },
         ) { content, attachments ->
+            // Position the 3D bot near the right side of the Volumetric container so when the pod
+            // opens on the LEFT of the main board (`Placement.left`), the bot appears right beside
+            // the board's left edge, and its follow-along Inspector expands safely to the LEFT.
             val anchor = Entity().apply {
                 setName("agent_pod_anchor")
                 components.set(
                     TransformComponent(
-                        Vector3(0f, 0f, 0f),
+                        Vector3(0.34f, 0f, 0f),
                         EulerAngles(0f, 0f, 0f),
                         Vector3(1f, 1f, 1f),
                     )
@@ -362,13 +363,14 @@ fun AgentPodScreen(
                 anchor.addChild(panelEntity)
             }
 
-            // Attach Inspector window as a child of the anchor so it follows the bot everywhere!
+            // Attach Inspector window to the LEFT of the bot so it follows the bot everywhere
+            // without overlapping the main board on the right!
             attachments.entity(POD_INSPECTOR_ATTACHMENT_ID)?.let { panelEntity ->
                 panelEntity.components.set(
                     TransformComponent(
-                        Vector3(0.56f, 0.02f, 0.02f),
-                        EulerAngles(0f, -8f, 0f),
-                        Vector3(1.18f, 1.18f, 1.18f),
+                        Vector3(-0.54f, 0.02f, 0.02f),
+                        EulerAngles(0f, 8f, 0f),
+                        Vector3(1.12f, 1.12f, 1.12f),
                     )
                 )
                 panelEntity.enabled = gazeState.isOpen

@@ -39,6 +39,25 @@
 
 ---
 
+## UI & Interaction Rules (PICO OS 6.3 Cloud Crystal Day Theme)
+
+Match native PICO OS 6.3 system Settings and `gliff-space` across all screens, dialogs, and floating controls:
+
+- **Cloud Crystal Day Theme (not dark/black):**
+  - Use PICO SpatialUI `PicoTheme` (`com.pico.spatial.ui.design.PicoTheme`) with light/daylight colors (`android:Theme.DeviceDefault.Light.NoActionBar` in `themes.xml`, keeping `windowBackground = @android:color/transparent` and `windowIsTranslucent = true` so Planar `materialbackground=1`, Volumetric 3D pods, and Mixed MR Stages refract cleanly).
+  - Ink & accents: crisp dark ink `#1C1E21` primary, `#B31C1E21` secondary, `#801C1E21` muted, and PICO semantic interaction blue `#2563EB` / `#3377FF` for active states.
+  - Never paint an opaque dark or heavy white fill over `materialbackground = 1` windows or `Augment` containers (`enableMaterialBackground = true`, `cornerRadius = 32.dp`) — keep their root background `Color.Transparent` so PICO OS 6.3 native frosted-glass Cloud Crystal refracts cleanly.
+  - Anchor bottom floating control bars outside the window bottom edge via `Augment` (`anchor = NormalizedPoint3D.BottomFront`, `alignment = AugmentContentAlignment.TopCenter`, `offset = DpOffset3D(0.dp, 24.dp, 16.dp)`, `cornerRadius = 32.dp`, `enableMaterialBackground = true`, `focusable = false`) so they never overlap window content.
+- **Eye-Focus-Only Button Capsule Interaction:**
+  - At rest (not eye-focused), buttons, chips, and tabs show **only crisp text/icons directly on the translucent Cloud Crystal glass** — no permanent button box, border, or solid fill. Indicate active toggles with PICO blue text (`#2563EB`) rather than permanent opaque pill boxes (selected sidebar rows may use a clean frosted-white capsule like PICO Settings).
+  - **Only** the currently eye-focused / hovered button reveals a frosted-white Cloud Crystal capsule (`Color(0xEBFFFFFF)`, `RoundedCornerShape(18.dp)`).
+  - Always use compositor-level `Modifier.spatialHoverEffect` + `SpatialHoverEffectGroup` (`CrystalEyeButton`, `CrystalEyeItemContainer`, `CrystalEyeCloseButton` in `ui/CrystalControls.kt`) — do **not** rely on Compose `HoverInteraction` alone. Give each button its own `SpatialHoverEffectGroup.obtain()`, attach `Behavior.Trigger` on the outer clickable `Box`, and place a `matchParentSize()` background `Box` behind the content with `Behavior.TriggerAndResponder` + `spatialHoverEffect { ctx -> animation(tween(durationMillis = 120)) { alpha(if (ctx.isActive) 1f else 0f) } }` + `.background(Color(0xEBFFFFFF))`.
+- **Window Placement & 3D Depth Rules:**
+  - Pop-out **Terminal** (`AGENT_DETAIL_ID`) opens on the **right** side of the main board (`Placement.right`); **3D Pods** (`AGENT_POD_ID`) open on the **left** side (`Placement.left`).
+  - When opening a 2D modal overlay over a Planar window containing an embedded 3D `SpatialView` (`SwarmOrbit3DView`), set `isOccluded = true` so 3D entities extruded in `+Z` never poke through the dialog.
+
+---
+
 ## Linux Development Environment Notes
 
 - Host OS is **Omarchy Linux** (Hyprland).

@@ -1,8 +1,6 @@
 package com.spatialagents.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,17 +44,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pico.spatial.ui.design.Button
-import com.pico.spatial.ui.design.ButtonDefaults
-import com.pico.spatial.ui.design.ChipsDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.PicoTheme
-import com.pico.spatial.ui.design.SegmentControl
-import com.pico.spatial.ui.design.SegmentControlDefaults
-import com.pico.spatial.ui.design.SegmentItem
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.TextField
-import com.pico.spatial.ui.design.ToggleableChip
 import com.spatialagents.app.backend.AgentRolePreset
 import com.spatialagents.app.backend.AgentRuntimeOption
 import com.spatialagents.app.backend.AgentSession
@@ -86,7 +77,6 @@ fun AgentHubScreen(
     val agents by backend.agents.collectAsState()
     val savedProfiles by backend.savedProfiles.collectAsState()
     val activeProfile by backend.activeProfile.collectAsState()
-    val themeMode by UiThemeController.mode.collectAsState()
     val selectedBotStyle by BotStyleController.style.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -102,24 +92,20 @@ fun AgentHubScreen(
     var statusBanner by remember { mutableStateOf("Drag roles into the 3D orbit (or tap +) to assemble a 4-bot team.") }
     var focusedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
-    // Per-workspace 4-slot orbital team state
     val orbitByWorkspace = remember { mutableStateMapOf<String, List<OrbitSlotAssignment?>>() }
 
-    // Drag-and-drop state (root-window coordinates)
     var orbitStageBounds by remember { mutableStateOf(Rect.Zero) }
     var draggedRole by remember { mutableStateOf<AgentRolePreset?>(null) }
     var dragRootOffset by remember { mutableStateOf(Offset.Zero) }
     val isDragHovering = draggedRole != null && orbitStageBounds.contains(dragRootOffset)
 
     val isDemoMode = connectionState.mode == BackendMode.DEMO
-    val isDark = SpatialPalette.current.isDark
     val agentsById = remember(agents) { agents.associateBy { it.id } }
 
     val workspaceGroups = remember(agents, customWorkspacePaths) {
         TeamOrbitHelper.groupByWorkspace(agents, customWorkspacePaths)
     }
 
-    // Ensure a valid selected workspace at all times
     LaunchedEffect(workspaceGroups) {
         if (workspaceGroups.isNotEmpty() && workspaceGroups.none { it.path == selectedWorkspacePath }) {
             selectedWorkspacePath = workspaceGroups.first().path
@@ -133,7 +119,6 @@ fun AgentHubScreen(
     val activeWorkspacePath = activeWorkspace?.path ?: "~/Projects/spatial-agents"
     val workspaceAgents = activeWorkspace?.agents ?: emptyList()
 
-    // Lazily seed a workspace's 3D orbital slots from its existing live panes on first visit
     LaunchedEffect(activeWorkspacePath, workspaceAgents) {
         if (activeWorkspacePath.isNotBlank() && !orbitByWorkspace.containsKey(activeWorkspacePath)) {
             val seeded = MutableList<OrbitSlotAssignment?>(TeamOrbitHelper.ORBIT_CAPACITY) { null }
@@ -185,6 +170,17 @@ fun AgentHubScreen(
         }
     }
 
+    fun popOutOrbitPods() {
+        val boundIds = filledSlots.mapNotNull { it.boundAgentId }
+            .ifEmpty { workspaceAgents.take(4).map { it.id } }
+        if (boundIds.isEmpty()) {
+            statusBanner = "Run the team first to spawn live agents, then pop out their 3D pods."
+        } else {
+            boundIds.forEach { onOpenPod(it) }
+            statusBanner = "Popped out ${boundIds.size} 3D bot pod(s) on the left side!"
+        }
+    }
+
     val focusedSlot = focusedSlotIndex?.let { currentSlots.getOrNull(it) }
         ?: currentSlots.firstOrNull { it != null }
     val focusedAgent = focusedSlot?.boundAgentId?.let { agentsById[it] }
@@ -192,37 +188,22 @@ fun AgentHubScreen(
 
     val fieldColors = SpatialPalette.textFieldColors()
 
-    // Official PICO Cloud Crystal SegmentControl colors (adapts smoothly to Light & Dark glass)
-    val segmentBg = if (isDark) Color(0x2EFFFFFF) else Color(0x260F172A)
-    val segmentColors = if (isDark) {
-        SegmentControlDefaults.colors(
-            itemBackgroundColor = Color.Transparent,
-            itemContentColor = SpatialPalette.TextSecondary,
-            selectedItemBackgroundColor = Color(0xD9FFFFFF),
-            selectedItemContentColor = Color(0xFF0F172A),
-        )
-    } else {
-        SegmentControlDefaults.colors()
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
-        // Transparent root in Day Mode so PICO OS 6.3's native `materialbackground=1` Cloud Crystal
-        // optical frosted glass shines directly behind all cards and the 3D orbit stage.
+        // Transparent root over native PICO OS 6.3 `materialbackground=1` Cloud Crystal Day glass
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(SpatialPalette.WindowOverlayBg)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // ── TOP BAR: Cloud Crystal Title, Live Status Pill, SegmentControl & Glass Controls ─
+            // ── TOP BAR (Minimal native PICO Settings style: clean ink directly on glass) ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -235,15 +216,12 @@ fun AgentHubScreen(
                         softWrap = false,
                     )
                     Row(
-                        modifier = Modifier
-                            .crystalSurface(cornerRadius = 999.dp, fill = SpatialPalette.SubCardBg)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (connectionState.connected) SpatialPalette.StatusRunning
@@ -253,120 +231,87 @@ fun AgentHubScreen(
                         Text(
                             text = connectionState.statusMessage,
                             color = SpatialPalette.TextSecondary,
-                            style = PicoTheme.typography.bodySmall,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
 
-                // Official PICO Cloud Crystal Controls Cluster
+                // Right-side quiet status & quick Clear trigger (text-only until eye-focused)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    SegmentControl(
-                        modifier = Modifier.width(196.dp),
-                        backgroundColor = segmentBg,
-                        cornerRadius = 999.dp,
-                    ) {
-                        SegmentItem(
-                            selected = isDemoMode,
-                            onClick = { if (!isDemoMode) backend.switchToDemo() },
-                            colors = segmentColors,
-                            modifier = Modifier.weight(1f),
-                            title = { Text("Demo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                        )
-                        SegmentItem(
-                            selected = !isDemoMode,
-                            onClick = {
-                                val profile = activeProfile
-                                if (profile != null && profile.isValid()) {
-                                    if (isDemoMode) backend.connectLive(profile)
-                                } else {
-                                    showHostDialog = true
-                                }
-                            },
-                            colors = segmentColors,
-                            modifier = Modifier.weight(1f),
-                            title = { Text("Live SSH", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                        )
-                    }
-
-                    Button(
-                        onClick = { showHostDialog = true },
-                        size = ButtonDefaults.Small,
-                        colors = CrystalButtons.auxiliary(),
-                    ) {
-                        Text(
-                            text = activeProfile?.displayLabel()?.let { "Host: $it" } ?: "SSH Host…",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-
-                    Button(
-                        onClick = { UiThemeController.toggle() },
-                        size = ButtonDefaults.Small,
-                        colors = CrystalButtons.auxiliary(),
-                    ) {
-                        Text(
-                            text = if (themeMode == UiThemeMode.DAY) "☀ Crystal" else "☾ Dark",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-
-                    Button(
-                        onClick = onEnterRoomMode,
-                        size = ButtonDefaults.Small,
-                        colors = CrystalButtons.auxiliary(),
-                    ) {
-                        Text("✦ Room Mode", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    Text(
+                        text = activeWorkspace?.name ?: "spatial-agents",
+                        color = SpatialPalette.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "· ${filledSlots.size}/4 in Orbit",
+                        color = SpatialPalette.Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    CrystalBarDivider()
+                    CrystalEyeButton(
+                        label = "Clear Orbit",
+                        contentColor = SpatialPalette.TextSecondary,
+                        onClick = {
+                            setCurrentSlots(List(TeamOrbitHelper.ORBIT_CAPACITY) { null })
+                            focusedSlotIndex = null
+                            statusBanner = "Cleared orbital slots for ${activeWorkspace?.name ?: activeWorkspacePath}."
+                        },
+                        hoverKey = "clear_orbit",
+                    )
                 }
             }
 
-            // ── MAIN 3-COLUMN CLOUD CRYSTAL DECK ──────────────────────────────────────
+            // ── MAIN 3-COLUMN CLOUD CRYSTAL LAYOUT (Native PICO Settings Sidebar + Glass Cards) ─
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // LEFT COLUMN (232.dp): Herdr Project Workspaces
+                // LEFT SIDEBAR (228.dp): Bare translucent Cloud Crystal glass (like PICO Settings sidebar!)
                 Column(
                     modifier = Modifier
-                        .width(232.dp)
+                        .width(228.dp)
                         .fillMaxHeight()
-                        .crystalSurface(cornerRadius = 22.dp)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = "WORKSPACES",
                             color = SpatialPalette.TextMuted,
-                            style = PicoTheme.typography.labelSmall,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "${workspaceGroups.size} projects",
-                            color = SpatialPalette.TextSecondary,
-                            style = PicoTheme.typography.labelSmall,
+                            text = "${workspaceGroups.size}",
+                            color = SpatialPalette.TextMuted,
+                            fontSize = 11.sp,
                         )
                     }
 
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         items(workspaceGroups, key = { it.path }) { group ->
-                            WorkspaceItemCard(
+                            WorkspaceItemRow(
                                 group = group,
                                 selected = group.path == activeWorkspacePath,
                                 orbitCount = orbitByWorkspace[group.path]?.count { it != null } ?: 0,
@@ -378,9 +323,9 @@ fun AgentHubScreen(
                         }
                     }
 
-                    HorizontalDivider(color = SpatialPalette.CardBorder)
+                    HorizontalDivider(color = SpatialPalette.DividerColor)
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextField(
                             value = newWorkspaceInput,
                             onValueChange = { newWorkspaceInput = it },
@@ -391,7 +336,11 @@ fun AgentHubScreen(
                             singleLine = true,
                             colors = fieldColors,
                         )
-                        Button(
+                        CrystalEyeButton(
+                            label = "+ Add Workspace",
+                            contentColor = SpatialPalette.Accent,
+                            fillWidth = true,
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 val norm = TeamOrbitHelper.normalizePath(newWorkspaceInput)
                                 if (norm.isNotEmpty()) {
@@ -403,130 +352,55 @@ fun AgentHubScreen(
                                     statusBanner = "Switched to workspace $norm — drag roles into orbit!"
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            size = ButtonDefaults.Small,
-                            colors = CrystalButtons.auxiliary(),
-                        ) {
-                            Text("+ Add Workspace", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                            hoverKey = "add_workspace",
+                        )
                     }
                 }
 
-                // CENTER COLUMN (weight 1f): Embedded 3D Orbit Stage + Drop Zone + Slot Pills
+                // CENTER STAGE (weight 1f): Soft Cloud Crystal card holding the live 3D Orbit + Slot Strip
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .onGloballyPositioned { orbitStageBounds = it.boundsInRoot() }
                         .crystalSurface(
-                            cornerRadius = 24.dp,
+                            cornerRadius = 22.dp,
                             fill = SpatialPalette.StageBg,
                             borderColor = when {
                                 isDragHovering -> SpatialPalette.Accent
-                                isTeamRunning -> SpatialPalette.StatusRunning.copy(alpha = 0.55f)
                                 else -> SpatialPalette.CardBorder
                             },
-                            borderWidth = if (isDragHovering) 2.dp else 1.dp,
+                            borderWidth = if (isDragHovering) 1.5.dp else 0.75.dp,
                         )
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Stage Header Row
+                    // Subtle stage caption
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = activeWorkspace?.name ?: "spatial-agents",
-                                    color = SpatialPalette.TextPrimary,
-                                    style = PicoTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .crystalSurface(
-                                            cornerRadius = 999.dp,
-                                            fill = if (isDragHovering) {
-                                                SpatialPalette.Accent.copy(alpha = 0.22f)
-                                            } else {
-                                                SpatialPalette.SubCardBg
-                                            },
-                                        )
-                                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        text = if (isDragHovering) {
-                                            "Drop ${draggedRole?.displayName} into 3D Orbit"
-                                        } else {
-                                            "${filledSlots.size}/4 in 3D Orbit"
-                                        },
-                                        color = if (isDragHovering) SpatialPalette.Accent else SpatialPalette.TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
+                        Text(
+                            text = activeWorkspacePath,
+                            color = SpatialPalette.TextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isDragHovering && draggedRole != null) {
                             Text(
-                                text = activeWorkspacePath,
-                                color = SpatialPalette.TextMuted,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                text = "Drop ${draggedRole?.displayName} into 3D Orbit",
+                                color = SpatialPalette.Accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                             )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(
-                                onClick = { showBotStyleDialog = true },
-                                size = ButtonDefaults.Small,
-                                colors = CrystalButtons.auxiliary(),
-                            ) {
-                                Text(
-                                    "Bot: ${selectedBotStyle.shortLabel}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    val boundIds = filledSlots.mapNotNull { it.boundAgentId }
-                                        .ifEmpty { workspaceAgents.take(4).map { it.id } }
-                                    if (boundIds.isEmpty()) {
-                                        statusBanner = "Run the team first to spawn live agents, then pop out their 3D pods."
-                                    } else {
-                                        boundIds.forEach { onOpenPod(it) }
-                                        statusBanner = "Popped out ${boundIds.size} 3D bot pod(s) into Shared Space!"
-                                    }
-                                },
-                                size = ButtonDefaults.Small,
-                                colors = CrystalButtons.auxiliary(),
-                            ) {
-                                Text("✦ Pop Out Pods", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Button(
-                                onClick = {
-                                    setCurrentSlots(List(TeamOrbitHelper.ORBIT_CAPACITY) { null })
-                                    focusedSlotIndex = null
-                                    statusBanner = "Cleared orbital slots for ${activeWorkspace?.name ?: activeWorkspacePath}."
-                                },
-                                size = ButtonDefaults.Small,
-                                colors = CrystalButtons.borderless(),
-                            ) {
-                                Text("Clear", fontSize = 12.sp)
-                            }
                         }
                     }
 
-                    // Live Embedded 3D Cute Dot Orbital Stage
+                    // Live Embedded 3D Bot Orbital Stage
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -544,31 +418,26 @@ fun AgentHubScreen(
                         )
 
                         if (filledSlots.isEmpty() && !isDragHovering) {
-                            Box(
+                            Text(
+                                text = "Drag roles from the right into this 3D orbit, or click Auto-Fill 4-Bot Team",
+                                color = SpatialPalette.TextSecondary,
+                                fontSize = 12.sp,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = 8.dp)
-                                    .crystalSurface(cornerRadius = 999.dp, fill = SpatialPalette.CardBg)
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                            ) {
-                                Text(
-                                    text = "Drag roles from the right into this 3D orbit, or click Auto-Fill 4-Bot Team",
-                                    color = SpatialPalette.TextSecondary,
-                                    fontSize = 11.sp,
-                                )
-                            }
+                                    .padding(bottom = 8.dp),
+                            )
                         }
                     }
 
-                    // 4 Orbital Slot Pills
+                    // 4 Eye-Focus-Only Orbital Slot Controls (no boxes at rest; frosted capsule on gaze)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         for (i in 0 until TeamOrbitHelper.ORBIT_CAPACITY) {
                             val slot = currentSlots.getOrNull(i)
                             val bound = slot?.boundAgentId?.let { agentsById[it] }
-                            OrbitSlotPill(
+                            OrbitSlotRow(
                                 slotIndex = i,
                                 slot = slot,
                                 boundAgent = bound,
@@ -588,13 +457,14 @@ fun AgentHubScreen(
                         }
                     }
 
-                    // Focused Agent Quick Action Strip (Cloud Crystal Glass)
+                    HorizontalDivider(color = SpatialPalette.DividerColor)
+
+                    // Focused Agent Quick Action Strip (clean text on glass; capsules only on eye focus)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .crystalSurface(cornerRadius = 16.dp, fill = SpatialPalette.CardBg)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (focusedAgent != null) {
@@ -625,38 +495,41 @@ fun AgentHubScreen(
 
                             when (focusedAgent.status) {
                                 AgentStatus.NEEDS_APPROVAL -> {
-                                    Button(
+                                    CrystalEyeButton(
+                                        label = "Approve",
+                                        contentColor = SpatialPalette.StatusRunning,
                                         onClick = { coroutineScope.launch { backend.approve(focusedAgent.id) } },
-                                        size = ButtonDefaults.Min,
-                                        colors = CrystalButtons.positive(),
-                                    ) { Text("Approve", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-                                    Button(
+                                        hoverKey = "focus_approve_${focusedAgent.id}",
+                                    )
+                                    CrystalEyeButton(
+                                        label = "Reject",
+                                        contentColor = SpatialPalette.StatusError,
                                         onClick = { coroutineScope.launch { backend.reject(focusedAgent.id) } },
-                                        size = ButtonDefaults.Min,
-                                        colors = CrystalButtons.danger(),
-                                    ) { Text("Reject", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                                        hoverKey = "focus_reject_${focusedAgent.id}",
+                                    )
                                 }
                                 AgentStatus.ERROR -> {
-                                    Button(
+                                    CrystalEyeButton(
+                                        label = "Retry",
+                                        contentColor = SpatialPalette.Accent,
                                         onClick = { coroutineScope.launch { backend.retry(focusedAgent.id) } },
-                                        size = ButtonDefaults.Min,
-                                        colors = CrystalButtons.primary(),
-                                    ) { Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                                        hoverKey = "focus_retry_${focusedAgent.id}",
+                                    )
                                 }
                                 else -> Unit
                             }
 
-                            Button(
+                            CrystalEyeButton(
+                                label = "3D Pod",
                                 onClick = { onOpenPod(focusedAgent.id) },
-                                size = ButtonDefaults.Min,
-                                colors = CrystalButtons.auxiliary(),
-                            ) { Text("3D Pod", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-
-                            Button(
+                                hoverKey = "focus_pod_${focusedAgent.id}",
+                            )
+                            CrystalEyeButton(
+                                label = "Terminal",
+                                contentColor = SpatialPalette.Accent,
                                 onClick = { onPopOutAgent(focusedAgent.id) },
-                                size = ButtonDefaults.Min,
-                                colors = CrystalButtons.auxiliary(),
-                            ) { Text("Terminal", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                                hoverKey = "focus_term_${focusedAgent.id}",
+                            )
                         } else {
                             Text(
                                 text = statusBanner,
@@ -670,86 +543,83 @@ fun AgentHubScreen(
                     }
                 }
 
-                // RIGHT COLUMN (310.dp): Official SegmentControl (Role Orbit <-> Panes) + ToggleableChips
+                // RIGHT COLUMN (296.dp): Soft Cloud Crystal card with eye-focus-only tabs, runtimes & roles
                 Column(
                     modifier = Modifier
-                        .width(310.dp)
+                        .width(296.dp)
                         .fillMaxHeight()
-                        .crystalSurface(cornerRadius = 22.dp)
+                        .crystalSurface(cornerRadius = 22.dp, fill = SpatialPalette.CardBg)
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SegmentControl(
+                    // Eye-focus-only Tab Switcher (PICO blue active text, no heavy track box)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = segmentBg,
-                        cornerRadius = 999.dp,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SegmentItem(
-                            selected = rightTab == RightColumnTab.ROLE_ORBIT,
+                        CrystalEyeButton(
+                            label = "Role Orbit",
+                            active = rightTab == RightColumnTab.ROLE_ORBIT,
+                            fillWidth = true,
+                            modifier = Modifier.weight(1f),
                             onClick = { rightTab = RightColumnTab.ROLE_ORBIT },
-                            colors = segmentColors,
-                            modifier = Modifier.weight(1f),
-                            title = { Text("Role Orbit", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                            hoverKey = "tab_role_orbit",
                         )
-                        SegmentItem(
-                            selected = rightTab == RightColumnTab.PROJECT_PANES,
-                            onClick = { rightTab = RightColumnTab.PROJECT_PANES },
-                            colors = segmentColors,
+                        CrystalBarDivider()
+                        CrystalEyeButton(
+                            label = "Panes (${workspaceAgents.size})",
+                            active = rightTab == RightColumnTab.PROJECT_PANES,
+                            fillWidth = true,
                             modifier = Modifier.weight(1f),
-                            title = {
-                                Text(
-                                    "Panes (${workspaceAgents.size})",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            },
+                            onClick = { rightTab = RightColumnTab.PROJECT_PANES },
+                            hoverKey = "tab_panes",
                         )
                     }
 
+                    HorizontalDivider(color = SpatialPalette.DividerColor)
+
                     if (rightTab == RightColumnTab.ROLE_ORBIT) {
-                        // Official PICO Cloud Crystal SegmentControl for Agent CLI Runtime
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Eye-focus-only CLI Runtime row (active in PICO blue #2563EB, no permanent pill boxes)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = "AGENT CLI RUNTIME",
                                 color = SpatialPalette.TextMuted,
-                                style = PicoTheme.typography.labelSmall,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp),
                             )
-                            SegmentControl(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                backgroundColor = segmentBg,
-                                cornerRadius = 999.dp,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 for (rt in AgentRuntimeOption.entries) {
-                                    SegmentItem(
-                                        selected = rt == selectedRuntime,
-                                        onClick = { selectedRuntime = rt },
-                                        colors = segmentColors,
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                    CrystalEyeButton(
+                                        label = rt.label,
+                                        active = rt == selectedRuntime,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        height = 30.dp,
+                                        horizontalPadding = 8.dp,
+                                        fillWidth = true,
                                         modifier = Modifier.weight(1f),
-                                        title = {
-                                            Text(
-                                                text = rt.label,
-                                                fontSize = 11.sp,
-                                                fontFamily = FontFamily.Monospace,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                            )
-                                        },
+                                        onClick = { selectedRuntime = rt },
+                                        hoverKey = "rt_${rt.cliName}",
                                     )
                                 }
                             }
                         }
 
-                        // Draggable / Tappable Role Cards with spatialHoverEffect
+                        HorizontalDivider(color = SpatialPalette.DividerColor)
+
+                        // Draggable / Tappable Role Rows (ghost-on-glass; capsule revealed only on eye gaze)
                         LazyColumn(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             items(AgentRolePreset.entries, key = { it.id }) { role ->
                                 val alreadyInOrbit = currentSlots.any { it?.role == role }
-                                DraggableRoleCard(
+                                DraggableRoleRow(
                                     role = role,
                                     runtime = selectedRuntime,
                                     inOrbit = alreadyInOrbit,
@@ -777,20 +647,23 @@ fun AgentHubScreen(
                             }
                         }
 
-                        // Primary Button (single primary CTA in right panel)
-                        Button(
+                        HorizontalDivider(color = SpatialPalette.DividerColor)
+
+                        CrystalEyeButton(
+                            label = "✦ Auto-Fill 4-Bot Team",
+                            contentColor = SpatialPalette.Accent,
+                            fontSize = 13.sp,
+                            height = 38.dp,
+                            fillWidth = true,
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 val filled = TeamOrbitHelper.autoFillFourTeam(currentSlots, selectedRuntime)
                                 setCurrentSlots(filled)
                                 focusedSlotIndex = 0
                                 statusBanner = "Auto-filled 4-bot team (${selectedRuntime.label}) in 3D orbit!"
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            size = ButtonDefaults.Small,
-                            colors = CrystalButtons.primary(),
-                        ) {
-                            Text("✦ Auto-Fill 4-Bot Team", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                            hoverKey = "auto_fill_team",
+                        )
                     } else {
                         if (workspaceAgents.isEmpty()) {
                             Box(
@@ -802,7 +675,7 @@ fun AgentHubScreen(
                                 Text(
                                     text = "No live panes in this workspace yet.\nDrag roles into orbit & click Run Team Together.",
                                     color = SpatialPalette.TextSecondary,
-                                    style = PicoTheme.typography.bodySmall,
+                                    fontSize = 12.sp,
                                 )
                             }
                         } else {
@@ -829,28 +702,21 @@ fun AgentHubScreen(
                 }
             }
 
-            // ── BOTTOM SHARED MISSION BAR (Cloud Crystal Capsule Bar) ─────────────────
+            // ── BOTTOM SHARED MISSION BAR (Soft Cloud Crystal glass row) ──────────────
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .crystalSurface(cornerRadius = 999.dp)
+                    .crystalSurface(cornerRadius = 20.dp, fill = SpatialPalette.CardBg)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(SpatialPalette.Accent.copy(alpha = 0.16f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = "${filledSlots.size}/4 in Orbit",
-                        color = SpatialPalette.Accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                Text(
+                    text = "Mission",
+                    color = SpatialPalette.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
 
                 TextField(
                     value = missionGoal,
@@ -867,10 +733,16 @@ fun AgentHubScreen(
                     colors = fieldColors,
                 )
 
-                // Accessible Positive CTA (PICO design guideline: green start action button)
-                Button(
+                CrystalBarDivider()
+
+                CrystalEyeButton(
+                    label = if (isLaunchingTeam) "Launching…" else "▶ Run Team Together",
+                    contentColor = SpatialPalette.StatusRunning,
+                    fontSize = 13.sp,
+                    height = 36.dp,
+                    horizontalPadding = 14.dp,
                     onClick = {
-                        if (isLaunchingTeam) return@Button
+                        if (isLaunchingTeam) return@CrystalEyeButton
                         val launchSlots = if (filledSlots.isEmpty()) {
                             val auto = TeamOrbitHelper.autoFillFourTeam(currentSlots, selectedRuntime)
                             setCurrentSlots(auto)
@@ -907,15 +779,8 @@ fun AgentHubScreen(
                             }
                         }
                     },
-                    size = ButtonDefaults.Small,
-                    colors = CrystalButtons.positive(),
-                ) {
-                    Text(
-                        text = if (isLaunchingTeam) "Launching…" else "▶ Run Team Together",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                    hoverKey = "run_team_together",
+                )
             }
         }
 
@@ -932,9 +797,9 @@ fun AgentHubScreen(
                     }
                     .crystalSurface(
                         cornerRadius = 999.dp,
-                        fill = SpatialPalette.PanelBg,
+                        fill = SpatialPalette.HoverCapsuleBg,
                         borderColor = roleColor,
-                        borderWidth = 1.5.dp,
+                        borderWidth = 1.2.dp,
                     )
                     .padding(horizontal = 16.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -942,7 +807,7 @@ fun AgentHubScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(9.dp)
                         .clip(CircleShape)
                         .background(roleColor)
                 )
@@ -950,10 +815,32 @@ fun AgentHubScreen(
                     text = "${role.displayName} (${selectedRuntime.label})",
                     color = SpatialPalette.TextPrimary,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
+
+        // Floating Cloud Crystal Bottom Control Bar anchored strictly BELOW the window edge
+        HubControlAugment(
+            isDemoMode = isDemoMode,
+            connected = connectionState.connected,
+            hostLabel = activeProfile?.displayLabel(),
+            botStyleLabel = selectedBotStyle.shortLabel,
+            orbitCount = filledSlots.size,
+            onSelectDemo = { if (!isDemoMode) backend.switchToDemo() },
+            onSelectLiveSsh = {
+                val profile = activeProfile
+                if (profile != null && profile.isValid()) {
+                    if (isDemoMode) backend.connectLive(profile)
+                } else {
+                    showHostDialog = true
+                }
+            },
+            onHostClick = { showHostDialog = true },
+            onBotStyleClick = { showBotStyleDialog = true },
+            onPopOutPodsClick = { popOutOrbitPods() },
+            onRoomModeClick = onEnterRoomMode,
+        )
 
         if (showBotStyleDialog) {
             BotStylePickerDialog(
@@ -982,90 +869,94 @@ fun AgentHubScreen(
 }
 
 @Composable
-private fun WorkspaceItemCard(
+private fun WorkspaceItemRow(
     group: ProjectWorkspaceGroup,
     selected: Boolean,
     orbitCount: Int,
     onClick: () -> Unit,
 ) {
-    val borderColor = when {
-        selected -> SpatialPalette.Accent.copy(alpha = 0.85f)
-        group.needsApprovalCount > 0 -> SpatialPalette.StatusApproval.copy(alpha = 0.65f)
-        else -> SpatialPalette.CardBorder
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .crystalSurface(
-                cornerRadius = 14.dp,
-                fill = if (selected) SpatialPalette.Accent.copy(alpha = 0.14f) else SpatialPalette.SubCardBg,
-                borderColor = borderColor,
-                borderWidth = if (selected) 1.5.dp else 1.dp,
-                hoverable = true,
-            )
-            .clickable(onClick = onClick)
-            .padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    // Matches PICO Settings sidebar rows: bare ink on glass at rest, crisp frosted-white capsule when
+    // selected or eye-focused!
+    CrystalEyeItemContainer(
+        selected = selected,
+        showSelectedCapsule = true,
+        cornerRadius = 18.dp,
+        hoverKey = "ws_${group.path}",
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = group.name,
-                color = SpatialPalette.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (group.needsApprovalCount > 0) SpatialPalette.StatusApproval.copy(alpha = 0.20f)
-                        else SpatialPalette.CardBg
-                    )
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    group.needsApprovalCount > 0 -> SpatialPalette.StatusApproval
+                                    selected -> SpatialPalette.Accent
+                                    else -> SpatialPalette.StatusRunning
+                                }
+                            )
+                    )
+                    Text(
+                        text = group.name,
+                        color = if (selected) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     text = if (group.needsApprovalCount > 0) {
                         "${group.needsApprovalCount} gate"
                     } else {
-                        "${group.agents.size} bot${if (group.agents.size == 1) "" else "s"}"
+                        "${group.agents.size}"
                     },
                     color = if (group.needsApprovalCount > 0) {
                         SpatialPalette.StatusApproval
-                    } else SpatialPalette.TextSecondary,
-                    fontSize = 10.sp,
+                    } else SpatialPalette.TextMuted,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-        }
-        Text(
-            text = group.path,
-            color = SpatialPalette.TextMuted,
-            fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (orbitCount > 0) {
             Text(
-                text = "● $orbitCount/4 in orbit",
-                color = SpatialPalette.Accent,
+                text = group.path,
+                color = SpatialPalette.TextMuted,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (orbitCount > 0) {
+                Text(
+                    text = "$orbitCount/4 in orbit",
+                    color = SpatialPalette.Accent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun OrbitSlotPill(
+private fun OrbitSlotRow(
     slotIndex: Int,
     slot: OrbitSlotAssignment?,
     boundAgent: AgentSession?,
@@ -1077,71 +968,68 @@ private fun OrbitSlotPill(
     val accent = when {
         boundAgent != null -> SpatialPalette.colorFor(boundAgent.status)
         slot != null -> Color(slot.role.accentHex)
-        else -> SpatialPalette.CardBorder
+        else -> SpatialPalette.TextMuted
     }
 
-    Row(
-        modifier = modifier
-            .crystalSurface(
-                cornerRadius = 14.dp,
-                fill = if (isFocused && slot != null) accent.copy(alpha = 0.16f) else SpatialPalette.SubCardBg,
-                borderColor = if (slot != null) accent.copy(alpha = 0.65f) else SpatialPalette.CardBorder,
-                borderWidth = if (isFocused && slot != null) 1.5.dp else 1.dp,
-                hoverable = slot != null,
-            )
-            .clickable(enabled = slot != null, onClick = onSelect)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    CrystalEyeItemContainer(
+        selected = isFocused && slot != null,
+        showSelectedCapsule = false,
+        enabled = slot != null,
+        cornerRadius = 16.dp,
+        hoverKey = "slot_${slotIndex}_${slot?.role?.id}",
+        modifier = modifier,
+        onClick = onSelect,
     ) {
-        if (slot == null) {
-            Text(
-                text = "Slot ${slotIndex + 1} · Open",
-                color = SpatialPalette.TextMuted,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(accent)
-            )
-            Column(modifier = Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (slot == null) {
                 Text(
-                    text = slot.role.displayName,
-                    color = SpatialPalette.TextPrimary,
+                    text = "Slot ${slotIndex + 1} · Open",
+                    color = SpatialPalette.TextMuted,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = boundAgent?.status?.label ?: slot.runtime.label,
-                    color = SpatialPalette.TextMuted,
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = slot.role.displayName,
+                        color = if (isFocused) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = boundAgent?.status?.label ?: slot.runtime.label,
+                        color = SpatialPalette.TextMuted,
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                CrystalEyeCloseButton(
+                    onClick = onRemove,
+                    hoverKey = "slot_close_$slotIndex",
                 )
             }
-            Text(
-                text = "×",
-                color = SpatialPalette.TextSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onRemove)
-                    .padding(horizontal = 4.dp),
-            )
         }
     }
 }
 
 @Composable
-private fun DraggableRoleCard(
+private fun DraggableRoleRow(
     role: AgentRolePreset,
     runtime: AgentRuntimeOption,
     inOrbit: Boolean,
@@ -1154,16 +1042,15 @@ private fun DraggableRoleCard(
     val roleColor = Color(role.accentHex)
     var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    Row(
+    CrystalEyeItemContainer(
+        selected = inOrbit,
+        showSelectedCapsule = false,
+        enabled = !inOrbit,
+        cornerRadius = 16.dp,
+        hoverKey = "role_${role.id}_$inOrbit",
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { cardRootOrigin = it.positionInRoot() }
-            .crystalSurface(
-                cornerRadius = 14.dp,
-                fill = if (inOrbit) roleColor.copy(alpha = 0.14f) else SpatialPalette.SubCardBg,
-                borderColor = if (inOrbit) roleColor.copy(alpha = 0.60f) else SpatialPalette.CardBorder,
-                hoverable = !inOrbit,
-            )
             .pointerInput(role, runtime, inOrbit) {
                 if (!inOrbit) {
                     detectDragGestures(
@@ -1178,48 +1065,43 @@ private fun DraggableRoleCard(
                         onDragCancel = onDragCancel,
                     )
                 }
-            }
-            .clickable(enabled = !inOrbit, onClick = onQuickAdd)
-            .padding(horizontal = 11.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+            },
+        onClick = onQuickAdd,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(11.dp)
-                .clip(CircleShape)
-                .background(roleColor)
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = role.displayName,
-                color = SpatialPalette.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = role.shortDesc,
-                color = SpatialPalette.TextSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(
-                    if (inOrbit) SpatialPalette.StatusRunning.copy(alpha = 0.16f)
-                    else roleColor.copy(alpha = 0.16f)
-                )
-                .padding(horizontal = 9.dp, vertical = 4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(roleColor)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = role.displayName,
+                    color = if (inOrbit) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = if (inOrbit) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = role.shortDesc,
+                    color = SpatialPalette.TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
-                text = if (inOrbit) "In Orbit" else "Drag / +",
-                color = if (inOrbit) SpatialPalette.StatusRunning else roleColor,
-                fontSize = 10.sp,
+                text = if (inOrbit) "In Orbit" else "+ Add",
+                color = if (inOrbit) SpatialPalette.StatusRunning else SpatialPalette.Accent,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -1237,21 +1119,10 @@ private fun CompactPaneCard(
     onStart: () -> Unit,
     onStop: () -> Unit,
 ) {
-    val borderColor = when (agent.status) {
-        AgentStatus.NEEDS_APPROVAL -> SpatialPalette.StatusApproval.copy(alpha = 0.65f)
-        AgentStatus.ERROR -> SpatialPalette.StatusError.copy(alpha = 0.65f)
-        else -> SpatialPalette.CardBorder
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .crystalSurface(
-                cornerRadius = 14.dp,
-                fill = SpatialPalette.SubCardBg,
-                borderColor = borderColor,
-                hoverable = true,
-            )
+            .crystalSurface(cornerRadius = 16.dp, fill = SpatialPalette.SubCardBg)
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -1295,58 +1166,84 @@ private fun CompactPaneCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when (agent.status) {
                 AgentStatus.NEEDS_APPROVAL -> {
-                    Button(
+                    CrystalEyeButton(
+                        label = "Approve",
+                        contentColor = SpatialPalette.StatusRunning,
+                        fontSize = 11.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
                         onClick = onApprove,
-                        size = ButtonDefaults.Min,
-                        colors = CrystalButtons.positive(),
-                    ) { Text("Approve", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
-                    Button(
+                        hoverKey = "pane_app_${agent.id}",
+                    )
+                    CrystalEyeButton(
+                        label = "Reject",
+                        contentColor = SpatialPalette.StatusError,
+                        fontSize = 11.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
                         onClick = onReject,
-                        size = ButtonDefaults.Min,
-                        colors = CrystalButtons.danger(),
-                    ) { Text("Reject", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+                        hoverKey = "pane_rej_${agent.id}",
+                    )
                 }
                 AgentStatus.ERROR -> {
-                    Button(
+                    CrystalEyeButton(
+                        label = "Retry",
+                        contentColor = SpatialPalette.Accent,
+                        fontSize = 11.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
                         onClick = onRetry,
-                        size = ButtonDefaults.Min,
-                        colors = CrystalButtons.primary(),
-                    ) { Text("Retry", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+                        hoverKey = "pane_ret_${agent.id}",
+                    )
                 }
                 AgentStatus.RUNNING -> {
-                    Button(
+                    CrystalEyeButton(
+                        label = "Pause",
+                        contentColor = SpatialPalette.TextSecondary,
+                        fontSize = 11.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
                         onClick = onStop,
-                        size = ButtonDefaults.Min,
-                        colors = CrystalButtons.auxiliary(),
-                    ) { Text("Pause", fontSize = 10.sp) }
+                        hoverKey = "pane_stop_${agent.id}",
+                    )
                 }
                 AgentStatus.IDLE -> {
-                    Button(
+                    CrystalEyeButton(
+                        label = "Resume",
+                        contentColor = SpatialPalette.Accent,
+                        fontSize = 11.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
                         onClick = onStart,
-                        size = ButtonDefaults.Min,
-                        colors = CrystalButtons.auxiliary(),
-                    ) { Text("Resume", fontSize = 10.sp) }
+                        hoverKey = "pane_start_${agent.id}",
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            Button(
+            CrystalEyeButton(
+                label = "3D Pod",
+                fontSize = 11.sp,
+                height = 28.dp,
+                horizontalPadding = 8.dp,
                 onClick = onOpenPod,
-                size = ButtonDefaults.Min,
-                colors = CrystalButtons.auxiliary(),
-            ) { Text("3D Pod", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
-
-            Button(
+                hoverKey = "pane_pod_${agent.id}",
+            )
+            CrystalEyeButton(
+                label = "Term",
+                contentColor = SpatialPalette.Accent,
+                fontSize = 11.sp,
+                height = 28.dp,
+                horizontalPadding = 8.dp,
                 onClick = onPopOut,
-                size = ButtonDefaults.Min,
-                colors = CrystalButtons.auxiliary(),
-            ) { Text("Term", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+                hoverKey = "pane_term_${agent.id}",
+            )
         }
     }
 }
@@ -1355,7 +1252,6 @@ private fun inferRolePreset(
     agent: AgentSession,
     used: Set<AgentRolePreset>,
 ): AgentRolePreset {
-    // Check agent name first so "Docs & Reviewer" (role "Architecture & PR Check") maps cleanly to Reviewer
     val nameLower = agent.name.lowercase()
     val roleLower = agent.role.lowercase()
     fun matchText(t: String): AgentRolePreset? = when {

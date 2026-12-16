@@ -1,10 +1,12 @@
 package com.spatialagents.app
 
 import android.app.Application
+import android.util.Log
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
 import androidx.core.os.bundleOf
 import com.pico.spatial.ui.design.PicoTheme
+import com.pico.spatial.ui.foundation.dsl.ContainerProxy
 import com.pico.spatial.ui.foundation.dsl.DefaultWindowContainer
 import com.pico.spatial.ui.foundation.dsl.Form
 import com.pico.spatial.ui.foundation.dsl.Immersion
@@ -58,6 +60,14 @@ object SpatialWindows {
     }
 }
 
+private fun findMainHubAnchor(containers: List<ContainerProxy>): ContainerProxy? =
+    containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }
+        ?: containers.firstOrNull {
+            it.id != SpatialWindows.AGENT_DETAIL_ID && it.id != SpatialWindows.AGENT_POD_ID
+        }
+        ?: containers.firstOrNull { it.state.isFocused }
+        ?: containers.firstOrNull()
+
 fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
     val anchorStore = PinnedAnchorStore(scope.context.applicationContext)
 
@@ -107,16 +117,21 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         defaultCaptionBarType = CaptionBarType.Default,
         placement = {
             val req = SpatialWindows.consumeDetailAnchor()
-            val anchor = req?.let { r ->
-                containers.firstOrNull {
-                    it.id == r.containerId && (r.tag == null || it.tag == r.tag)
-                } ?: containers.firstOrNull { it.id == r.containerId }
+            val hubAnchor = findMainHubAnchor(containers)
+            val anchor = when {
+                req != null && req.containerId != SpatialWindows.MAIN_HUB_ID -> {
+                    containers.firstOrNull {
+                        it.id == req.containerId && (req.tag == null || it.tag == req.tag)
+                    } ?: hubAnchor
+                }
+                else -> hubAnchor
             }
-                ?: containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }
-                ?: containers.firstOrNull()
+            Log.i(
+                "SpatialPlacement",
+                "Terminal(right) anchor=${anchor?.id}(tag=${anchor?.tag}) all=${containers.map { "${it.id}:${it.tag}" }}",
+            )
             if (anchor != null) {
-                val gap = if (anchor.id == SpatialWindows.AGENT_POD_ID) 20.dp else 28.dp
-                Placement.right(anchor, gap)
+                Placement.right(anchor, 24.dp)
             } else {
                 Placement.none()
             }
@@ -136,13 +151,15 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
 
     // 3. Shared Space 3D Volumetric WindowContainer: Swappable 3D Agent Status Pod
     //    plus attached follow-along gaze-activated Inspector panel.
+    //    Opens cleanly on the LEFT side of the main board with the 3D bot positioned near the
+    //    container's right edge (right beside the board) and its Inspector expanding leftward.
     WindowContainer(
         id = SpatialWindows.AGENT_POD_ID,
         form = Form.Volumetric,
         defaultSize = WindowContainerSize(
-            width = 1.85f,
-            height = 0.80f,
-            depth = 0.54f,
+            width = 1.24f,
+            height = 0.72f,
+            depth = 0.48f,
             unit = LengthUnit.Meters,
         ),
         resizeType = ContainerResizeType.Automatic,
@@ -151,10 +168,14 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         defaultVolumeBasePanelType = VolumeBasePanelType.None,
         defaultCaptionBarType = CaptionBarType.Default,
         placement = {
-            val anchor = containers.firstOrNull { it.id == SpatialWindows.MAIN_HUB_ID }
-                ?: containers.firstOrNull()
+            val existingPods = containers.filter { it.id == SpatialWindows.AGENT_POD_ID }
+            val anchor = existingPods.lastOrNull() ?: findMainHubAnchor(containers)
+            Log.i(
+                "SpatialPlacement",
+                "Pod3D(left) anchor=${anchor?.id}(tag=${anchor?.tag}) all=${containers.map { "${it.id}:${it.tag}" }}",
+            )
             if (anchor != null) {
-                Placement.left(anchor, 24.dp)
+                Placement.left(anchor, 20.dp)
             } else {
                 Placement.none()
             }
