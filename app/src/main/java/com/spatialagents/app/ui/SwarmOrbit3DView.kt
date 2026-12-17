@@ -56,6 +56,7 @@ fun SwarmOrbit3DView(
     launchElapsedSec: Float = SpatialLaunchAnimator.LAUNCH_DURATION_SEC,
     freePose: OrbitFreePose = OrbitFreePose(),
     onFreePoseChange: (OrbitFreePose) -> Unit = {},
+    onDetachToDeskWindow: () -> Unit = {},
     onSceneReady: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -63,6 +64,7 @@ fun SwarmOrbit3DView(
     val lengthConverter = LocalPhysicalLengthConverter.current
     val latestFreePose by rememberUpdatedState(freePose)
     val latestOnFreePoseChange by rememberUpdatedState(onFreePoseChange)
+    val latestOnDetachToDeskWindow by rememberUpdatedState(onDetachToDeskWindow)
     val selectedBotStyle by BotStyleController.style.collectAsState()
     val selectedCoreStyle by CoreSculptureController.coreStyle.collectAsState()
     val showThoughtShards by CoreSculptureController.showThoughtShards.collectAsState()
@@ -136,7 +138,13 @@ fun SwarmOrbit3DView(
                         context = context,
                         targetedToEntity = target,
                         onDragStart = { _, _ ->
-                            val started = latestFreePose.copy(isDragging = true)
+                            val started = latestFreePose.copy(
+                                isDragging = true,
+                                overX = 0f,
+                                overY = 0f,
+                                overZ = 0f,
+                                pullBeyondMeters = 0f,
+                            )
                             orbitScene?.applyExternalOffset(started)
                             latestOnFreePoseChange(started)
                         },
@@ -152,12 +160,31 @@ fun SwarmOrbit3DView(
                             latestOnFreePoseChange(next)
                         },
                         onDragEnd = {
-                            val ended = latestFreePose.copy(isDragging = false)
-                            orbitScene?.applyExternalOffset(ended)
-                            latestOnFreePoseChange(ended)
+                            if (latestFreePose.wantsDetach) {
+                                val home = OrbitFreePose()
+                                orbitScene?.applyExternalOffset(home)
+                                latestOnFreePoseChange(home)
+                                latestOnDetachToDeskWindow()
+                            } else {
+                                val ended = latestFreePose.copy(
+                                    isDragging = false,
+                                    overX = 0f,
+                                    overY = 0f,
+                                    overZ = 0f,
+                                    pullBeyondMeters = 0f,
+                                )
+                                orbitScene?.applyExternalOffset(ended)
+                                latestOnFreePoseChange(ended)
+                            }
                         },
                         onDragCancel = {
-                            val cancelled = latestFreePose.copy(isDragging = false)
+                            val cancelled = latestFreePose.copy(
+                                isDragging = false,
+                                overX = 0f,
+                                overY = 0f,
+                                overZ = 0f,
+                                pullBeyondMeters = 0f,
+                            )
                             orbitScene?.applyExternalOffset(cancelled)
                             latestOnFreePoseChange(cancelled)
                         },

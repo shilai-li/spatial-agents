@@ -278,6 +278,41 @@ class DemoAgentBackend(
         return Result.success(Unit)
     }
 
+    /**
+     * Deterministically places the requested demo agent (or the first active Builder / running agent)
+     * into [AgentStatus.NEEDS_APPROVAL] without spawning duplicate sessions, so the Guided Demo Tour
+     * can showcase the approaching 3D bot gate cleanly.
+     */
+    fun triggerDemoApproval(agentId: String? = null): String? {
+        val currentAgents = _agents.value
+        val target = (agentId?.let { id -> currentAgents.firstOrNull { it.id == id } })
+            ?: currentAgents.firstOrNull {
+                it.role.contains("builder", ignoreCase = true) || it.name.contains("builder", ignoreCase = true)
+            }
+            ?: currentAgents.firstOrNull { it.status == AgentStatus.RUNNING }
+            ?: currentAgents.firstOrNull()
+            ?: return null
+
+        val now = clock()
+        val approval = PendingApproval(
+            id = "apr-demo-${target.id}-$now",
+            summary = "Run verification build & spatial layout check",
+            command = "./gradlew testDebugUnitTest assembleDebug",
+            riskLevel = "MEDIUM",
+        )
+        updateAgent(target.id) {
+            it.copy(
+                status = AgentStatus.NEEDS_APPROVAL,
+                currentTask = "Waiting for approval: ${approval.summary}",
+                pendingApproval = approval,
+                lastError = null,
+                updatedAtMs = now,
+            )
+        }
+        appendLog(target.id, LogLevel.WARN, "Approval gate triggered: ${approval.command}")
+        return target.id
+    }
+
     override suspend fun approve(agentId: String): Result<Unit> {
         val agent = findAgent(agentId)
             ?: return Result.failure(NoSuchElementException("Unknown agent: $agentId"))

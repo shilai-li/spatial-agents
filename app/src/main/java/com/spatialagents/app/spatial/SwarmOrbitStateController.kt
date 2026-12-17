@@ -13,6 +13,7 @@ data class SlotRuntimeSwitchRequest(
     val workspacePath: String,
     val slotIndex: Int,
     val newRuntime: AgentRuntimeOption,
+    val fromRuntime: AgentRuntimeOption? = null,
 )
 
 /**
@@ -69,7 +70,38 @@ object SwarmOrbitStateController {
             workspacePath = cur.workspacePath,
             slotIndex = slotIndex,
             newRuntime = newRuntime,
+            fromRuntime = null,
         )
+    }
+
+    /**
+     * Atomically migrates every occupied orbit slot currently using [fromRuntime] onto [toRuntime]
+     * and emits a single synchronized switch request so Hub and Desk stay in lockstep.
+     */
+    fun requestRuntimeMigration(
+        fromRuntime: AgentRuntimeOption,
+        toRuntime: AgentRuntimeOption,
+    ): Int {
+        if (fromRuntime == toRuntime) return 0
+        val cur = _snapshot.value
+        var migrated = 0
+        val updatedSlots = cur.slots.map { slot ->
+            if (slot != null && slot.runtime == fromRuntime) {
+                migrated++
+                slot.copy(runtime = toRuntime)
+            } else {
+                slot
+            }
+        }
+        _snapshot.value = cur.copy(slots = updatedSlots)
+        _runtimeSwitchRequest.value = SlotRuntimeSwitchRequest(
+            seq = switchSeq.incrementAndGet(),
+            workspacePath = cur.workspacePath,
+            slotIndex = -1,
+            newRuntime = toRuntime,
+            fromRuntime = fromRuntime,
+        )
+        return migrated
     }
 
     /**

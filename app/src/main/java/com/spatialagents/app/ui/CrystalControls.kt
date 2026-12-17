@@ -253,12 +253,10 @@ fun HubControlAugment(
     connected: Boolean,
     hostLabel: String?,
     botStyleLabel: String,
-    orbitCount: Int,
     onSelectDemo: () -> Unit,
     onSelectLiveSsh: () -> Unit,
     onHostClick: () -> Unit,
     onBotStyleClick: () -> Unit,
-    onPopOutPodsClick: () -> Unit,
     onRoomModeClick: () -> Unit,
     contentAlpha: Float = 1f,
 ) {
@@ -314,12 +312,6 @@ fun HubControlAugment(
 
                 CrystalBarDivider()
 
-                CrystalEyeButton(
-                    label = "✦ Pop Out Pods ($orbitCount)",
-                    active = false,
-                    onClick = onPopOutPodsClick,
-                    hoverKey = "aug_pods",
-                )
                 CrystalEyeButton(
                     label = "✦ Room Mode",
                     active = false,

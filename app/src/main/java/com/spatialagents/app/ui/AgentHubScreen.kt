@@ -21,10 +21,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,9 @@ import com.spatialagents.app.backend.AgentRuntimeOption
 import com.spatialagents.app.backend.AgentSession
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.backend.BackendMode
+import com.spatialagents.app.backend.DemoTourPhase
+import com.spatialagents.app.backend.DemoTourState
+import com.spatialagents.app.backend.GuidedDemoScript
 import com.spatialagents.app.backend.LowQuotaPolicy
 import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.ProjectWorkspaceGroup
@@ -75,6 +80,7 @@ import com.spatialagents.app.spatial.OrbitFreePose
 import com.spatialagents.app.spatial.RgbColor
 import com.spatialagents.app.spatial.SpatialLaunchAnimator
 import com.spatialagents.app.spatial.SwarmOrbitStateController
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -88,8 +94,8 @@ private enum class RightColumnTab {
 fun AgentHubScreen(
     backend: SwitchableAgentBackend,
     onPopOutAgent: (String) -> Unit,
-    onOpenPod: (String) -> Unit = {},
     onOpenDeskOrbit: () -> Unit = {},
+    onOpenAccountQuota: () -> Unit = {},
     onEnterRoomMode: () -> Unit = {},
 ) {
     val connectionState by backend.connectionState.collectAsState()
@@ -106,16 +112,21 @@ fun AgentHubScreen(
     val deskSwitchRequest by SwarmOrbitStateController.runtimeSwitchRequest.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     var isRunningStoryDemo by remember { mutableStateOf(false) }
+    var storyDemoJob by remember { mutableStateOf<Job?>(null) }
+    var demoTourJob by remember { mutableStateOf<Job?>(null) }
+    var demoTourState by remember { mutableStateOf(DemoTourState()) }
 
-    // ~1.65s 3D-first → Window-Expansion Spatial Launch Choreography (vsync-locked, never blocks input)
+    // ~1.20s non-blank Spatial Launch Choreography (vsync-locked, replayable via ↺ Launch or ▶ Demo)
     var sceneReady by remember { mutableStateOf(false) }
+    var launchReplaySeq by remember { mutableIntStateOf(0) }
     var launchElapsedSec by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         delay(400L)
         if (!sceneReady) sceneReady = true
     }
-    LaunchedEffect(sceneReady) {
+    LaunchedEffect(sceneReady, launchReplaySeq) {
         if (!sceneReady) return@LaunchedEffect
+        launchElapsedSec = 0f
         var startNs = 0L
         while (launchElapsedSec < SpatialLaunchAnimator.LAUNCH_DURATION_SEC) {
             withFrameNanos { frameNs ->
@@ -125,12 +136,17 @@ fun AgentHubScreen(
             }
         }
     }
+    DisposableEffect(Unit) {
+        onDispose {
+            demoTourJob?.cancel()
+            storyDemoJob?.cancel()
+        }
+    }
     val launchFrame = SpatialLaunchAnimator.evaluate(launchElapsedSec)
     val density = LocalDensity.current
 
     var showHostDialog by remember { mutableStateOf(false) }
     var showBotStyleDialog by remember { mutableStateOf(false) }
-    var showQuotaDialog by remember { mutableStateOf(false) }
     var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
     var newWorkspaceInput by remember { mutableStateOf("") }
@@ -248,12 +264,17 @@ fun AgentHubScreen(
         pausedLowQuotaSlots = emptySet()
     }
 
-    // Sync runtime switches initiated from the freestanding Desk Orbit lip bar back into Hub state
+    // Sync runtime switches initiated from the freestanding Desk Orbit lip bar or Account Quota recovery strip
     LaunchedEffect(deskSwitchRequest?.seq) {
         val req = deskSwitchRequest ?: return@LaunchedEffect
         val existing = orbitByWorkspace[req.workspacePath] ?: return@LaunchedEffect
         val updated = existing.mapIndexed { idx, slot ->
-            if (idx == req.slotIndex && slot != null) slot.copy(runtime = req.newRuntime) else slot
+            when {
+                slot == null -> null
+                req.fromRuntime != null && slot.runtime == req.fromRuntime -> slot.copy(runtime = req.newRuntime)
+                idx == req.slotIndex -> slot.copy(runtime = req.newRuntime)
+                else -> slot
+            }
         }
         orbitByWorkspace[req.workspacePath] = updated
     }
@@ -320,9 +341,156 @@ fun AgentHubScreen(
         }
     }
 
+    fun replaySpatialLaunch() {
+        launchElapsedSec = 0f
+        launchReplaySeq++
+        statusBanner = "Replaying 1.20 s Spatial Launch choreography."
+    }
+
+    fun stopGuidedDemo(restoreBanner: Boolean = false) {
+        demoTourJob?.cancel()
+        demoTourJob = null
+        demoTourState = DemoTourState()
+        if (restoreBanner) {
+            statusBanner = "Guided tour stopped — you have full control."
+        }
+    }
+
+    fun startGuidedDemo() {
+        if (!isDemoMode) return
+        storyDemoJob?.cancel()
+        storyDemoJob = null
+        isRunningStoryDemo = false
+        demoTourJob?.cancel()
+
+        demoTourJob = coroutineScope.launch {
+            try {
+                var builderAgentId: String? = null
+                for (step in GuidedDemoScript.steps) {
+                    demoTourState = DemoTourState(isRunning = true, activeStep = step)
+                    statusBanner = step.caption
+
+                    when (step.phase) {
+                        DemoTourPhase.LAUNCH_AND_DELEGATE -> {
+                            launchElapsedSec = 0f
+                            launchReplaySeq++
+                            var next = List<OrbitSlotAssignment?>(TeamOrbitHelper.ORBIT_CAPACITY) { null }
+                            val existingBuilder = workspaceAgents.firstOrNull {
+                                it.role.contains("builder", ignoreCase = true) ||
+                                    it.name.contains("builder", ignoreCase = true) ||
+                                    it.name.contains("architect", ignoreCase = true)
+                            }
+                            val existingQa = workspaceAgents.firstOrNull {
+                                it.id != existingBuilder?.id && (
+                                    it.role.contains("qa", ignoreCase = true) ||
+                                        it.name.contains("qa", ignoreCase = true)
+                                    )
+                            }
+                            next = TeamOrbitHelper.assignRoleToOrbit(
+                                next,
+                                AgentRolePreset.ARCHITECT,
+                                AgentRuntimeOption.CODEX,
+                            ).first
+                            next = TeamOrbitHelper.assignRoleToOrbit(
+                                next,
+                                AgentRolePreset.BUILDER,
+                                AgentRuntimeOption.CLAUDE,
+                            ).first
+                            next = TeamOrbitHelper.assignRoleToOrbit(
+                                next,
+                                AgentRolePreset.QA,
+                                AgentRuntimeOption.AGY,
+                            ).first
+                            next = next.map { slot ->
+                                when (slot?.role) {
+                                    AgentRolePreset.BUILDER -> slot.copy(boundAgentId = existingBuilder?.id)
+                                    AgentRolePreset.QA -> slot.copy(boundAgentId = existingQa?.id)
+                                    else -> slot
+                                }
+                            }
+                            setCurrentSlots(next)
+                            focusedSlotIndex = 1
+                            listOf(0 to "Architect", 1 to "Builder", 2 to "QA Tester").forEachIndexed { idx, (slotIdx, roleName) ->
+                                if (idx > 0) delay(280L)
+                                NeuralChoreographyController.firePulse(
+                                    fromSlot = -1,
+                                    toSlot = slotIdx,
+                                    routeLabel = "Orchestrator ──⚡──▶ $roleName",
+                                    message = "delegating spatial demo task",
+                                    accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
+                                    accentHex = 0xFF16A34AL,
+                                )
+                            }
+                        }
+
+                        DemoTourPhase.TRIGGER_APPROVAL -> {
+                            val slotsNow = orbitByWorkspace[activeWorkspacePath] ?: currentSlots
+                            val builderSlotIdx = slotsNow.indexOfFirst { it?.role == AgentRolePreset.BUILDER }
+                            var targetId = slotsNow.getOrNull(builderSlotIdx)?.boundAgentId
+                            if (targetId == null) {
+                                val activeSlots = slotsNow.filterNotNull()
+                                val launched = backend.launchTeam(
+                                    workspacePath = activeWorkspacePath,
+                                    slots = activeSlots,
+                                    sharedGoal = missionGoal,
+                                ).getOrNull().orEmpty()
+                                val rebound = slotsNow.map { slot ->
+                                    val match = launched.firstOrNull { it.role.equals(slot?.role?.displayName, ignoreCase = true) }
+                                    if (slot != null && match != null) slot.copy(boundAgentId = match.id) else slot
+                                }
+                                setCurrentSlots(rebound)
+                                targetId = rebound.getOrNull(builderSlotIdx)?.boundAgentId ?: launched.firstOrNull()?.id
+                            }
+                            builderAgentId = backend.triggerDemoApproval(targetId) ?: targetId
+                            if (builderSlotIdx >= 0) focusedSlotIndex = builderSlotIdx
+                        }
+
+                        DemoTourPhase.OPEN_QUOTA_LOW -> {
+                            onOpenAccountQuota()
+                            AccountQuotaController.setPolicy(LowQuotaPolicy.PAUSE_AND_ASK)
+                            AccountQuotaController.applyClaudeExhaustedPreset()
+                        }
+
+                        DemoTourPhase.OPEN_TERMINAL -> {
+                            AccountQuotaController.applyHealthyPreset()
+                            val id = builderAgentId
+                                ?: backend.agents.value.firstOrNull { it.status == AgentStatus.NEEDS_APPROVAL }?.id
+                                ?: workspaceAgents.firstOrNull()?.id
+                            if (id != null) {
+                                onPopOutAgent(id)
+                            }
+                        }
+
+                        DemoTourPhase.APPROVE_CELEBRATE -> {
+                            val id = builderAgentId
+                                ?: backend.agents.value.firstOrNull { it.status == AgentStatus.NEEDS_APPROVAL }?.id
+                                ?: workspaceAgents.firstOrNull()?.id
+                            if (id != null) {
+                                backend.approve(id)
+                            }
+                            NeuralChoreographyController.triggerCelebration("Approved Builder!")
+                        }
+
+                        DemoTourPhase.OPEN_DESK_ORBIT -> {
+                            onOpenDeskOrbit()
+                        }
+
+                        DemoTourPhase.COMPLETE -> Unit
+                    }
+
+                    delay(step.holdMs)
+                }
+            } finally {
+                demoTourState = DemoTourState()
+                demoTourJob = null
+            }
+        }
+    }
+
     fun runNeuralStoryDemo() {
         if (isRunningStoryDemo) return
-        coroutineScope.launch {
+        stopGuidedDemo()
+        storyDemoJob = coroutineScope.launch {
             isRunningStoryDemo = true
             // 1. Minimal 1-bot Solo Orchestrator
             setCurrentSlots(List(TeamOrbitHelper.ORBIT_CAPACITY) { null })
@@ -396,17 +564,6 @@ fun AgentHubScreen(
                 )
             }
             isRunningStoryDemo = false
-        }
-    }
-
-    fun popOutOrbitPods() {
-        val boundIds = filledSlots.mapNotNull { it.boundAgentId }
-            .ifEmpty { workspaceAgents.take(4).map { it.id } }
-        if (boundIds.isEmpty()) {
-            statusBanner = "Run the team first to spawn live agents, then pop out their 3D pods."
-        } else {
-            boundIds.forEach { onOpenPod(it) }
-            statusBanner = "Popped out ${boundIds.size} 3D bot pod(s) on the left side!"
         }
     }
 
@@ -504,7 +661,7 @@ fun AgentHubScreen(
                         fontSize = 11.sp,
                         height = 30.dp,
                         horizontalPadding = 9.dp,
-                        onClick = { showQuotaDialog = true },
+                        onClick = onOpenAccountQuota,
                         hoverKey = "header_account_quota",
                     )
                     CrystalBarDivider()
@@ -664,17 +821,44 @@ fun AgentHubScreen(
                             ) {
                                 if (isDemoMode) {
                                     CrystalEyeButton(
+                                        label = if (demoTourState.isRunning) "■ Stop" else "▶ Demo",
+                                        active = demoTourState.isRunning,
+                                        contentColor = if (demoTourState.isRunning) SpatialPalette.StatusError else SpatialPalette.Accent,
+                                        fontSize = 11.sp,
+                                        height = 28.dp,
+                                        horizontalPadding = 7.dp,
+                                        onClick = {
+                                            if (demoTourState.isRunning) {
+                                                stopGuidedDemo(restoreBanner = true)
+                                            } else {
+                                                startGuidedDemo()
+                                            }
+                                        },
+                                        hoverKey = "run_guided_demo_tour",
+                                    )
+                                    CrystalBarDivider()
+                                    CrystalEyeButton(
                                         label = if (isRunningStoryDemo) "Running…" else "▶ Story",
                                         active = isRunningStoryDemo,
                                         contentColor = SpatialPalette.StatusRunning,
                                         fontSize = 11.sp,
                                         height = 28.dp,
-                                        horizontalPadding = 8.dp,
+                                        horizontalPadding = 7.dp,
                                         onClick = { runNeuralStoryDemo() },
                                         hoverKey = "run_neural_story",
                                     )
                                     CrystalBarDivider()
                                 }
+                                CrystalEyeButton(
+                                    label = "↺ Launch",
+                                    contentColor = SpatialPalette.TextSecondary,
+                                    fontSize = 11.sp,
+                                    height = 28.dp,
+                                    horizontalPadding = 7.dp,
+                                    onClick = { replaySpatialLaunch() },
+                                    hoverKey = "replay_spatial_launch",
+                                )
+                                CrystalBarDivider()
                                 CrystalEyeButton(
                                     label = "✦ ${activeCore.shortLabel}",
                                     contentColor = SpatialPalette.Accent,
@@ -736,7 +920,7 @@ fun AgentHubScreen(
                             isTeamRunning = isTeamRunning,
                             isDragHovering = isDragHovering,
                             workspacePath = activeWorkspacePath,
-                            isOccluded = showHostDialog || showBotStyleDialog || showQuotaDialog,
+                            isOccluded = showHostDialog || showBotStyleDialog,
                             lowQuotaSlotIndex = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
                                 activeLowQuotaSlotIndex
                             } else {
@@ -749,12 +933,17 @@ fun AgentHubScreen(
                                 isReturningOrbit = false
                                 orbitFreePose = next
                             },
+                            onDetachToDeskWindow = {
+                                onOpenDeskOrbit()
+                                statusBanner = "Detached 3D Orbit into room! Grab its bottom bar to place it anywhere."
+                            },
                             onSceneReady = { sceneReady = true },
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        // Live Neural Wire Message Whisper Pill synced with traveling light flow
-                        liveWireMessage?.let { wireMsg ->
+                        // Top-center floating overlay priority: 1. Pull-past-edge detach pill, 2. Guided Demo caption, 3. Live neural wire whisper
+                        val activeTourStep = demoTourState.activeStep
+                        if (orbitFreePose.wantsDetach) {
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
@@ -762,34 +951,92 @@ fun AgentHubScreen(
                                     .crystalSurface(
                                         cornerRadius = 999.dp,
                                         fill = SpatialPalette.HoverCapsuleBg,
-                                        borderColor = Color(wireMsg.accentHex).copy(alpha = 0.45f),
-                                        borderWidth = 0.9.dp,
+                                        borderColor = SpatialPalette.Accent.copy(alpha = 0.65f),
+                                        borderWidth = 1.dp,
                                     )
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(wireMsg.accentHex))
-                                )
                                 Text(
-                                    text = wireMsg.routeLabel,
-                                    color = Color(wireMsg.accentHex),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    text = "✦ Release to detach 3D Orbit into room",
+                                    color = SpatialPalette.Accent,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                 )
+                            }
+                        } else if (activeTourStep != null) {
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 4.dp)
+                                    .crystalSurface(
+                                        cornerRadius = 999.dp,
+                                        fill = SpatialPalette.HoverCapsuleBg,
+                                        borderColor = SpatialPalette.Accent.copy(alpha = 0.55f),
+                                        borderWidth = 1.dp,
+                                    )
+                                    .padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 Text(
-                                    text = "· ${wireMsg.body}",
+                                    text = "✦ ${activeTourStep.caption}",
                                     color = SpatialPalette.TextPrimary,
-                                    fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                CrystalEyeButton(
+                                    label = "Stop",
+                                    contentColor = SpatialPalette.StatusError,
+                                    fontSize = 10.5.sp,
+                                    height = 24.dp,
+                                    horizontalPadding = 7.dp,
+                                    onClick = { stopGuidedDemo(restoreBanner = true) },
+                                    hoverKey = "tour_caption_stop",
+                                )
+                            }
+                        } else {
+                            liveWireMessage?.let { wireMsg ->
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 4.dp)
+                                        .crystalSurface(
+                                            cornerRadius = 999.dp,
+                                            fill = SpatialPalette.HoverCapsuleBg,
+                                            borderColor = Color(wireMsg.accentHex).copy(alpha = 0.45f),
+                                            borderWidth = 0.9.dp,
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(wireMsg.accentHex))
+                                    )
+                                    Text(
+                                        text = wireMsg.routeLabel,
+                                        color = Color(wireMsg.accentHex),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = "· ${wireMsg.body}",
+                                        color = SpatialPalette.TextPrimary,
+                                        fontSize = 10.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
 
@@ -871,7 +1118,7 @@ fun AgentHubScreen(
                                         fontSize = 11.sp,
                                         height = 28.dp,
                                         horizontalPadding = 8.dp,
-                                        onClick = { showQuotaDialog = true },
+                                        onClick = onOpenAccountQuota,
                                         hoverKey = "low_quota_open_dialog",
                                     )
                                     CrystalEyeButton(
@@ -1011,11 +1258,6 @@ fun AgentHubScreen(
                                 else -> Unit
                             }
 
-                            CrystalEyeButton(
-                                label = "3D Pod",
-                                onClick = { onOpenPod(focusedAgent.id) },
-                                hoverKey = "focus_pod_${focusedAgent.id}",
-                            )
                             CrystalEyeButton(
                                 label = "Terminal",
                                 contentColor = SpatialPalette.Accent,
@@ -1226,7 +1468,6 @@ fun AgentHubScreen(
                                     CompactPaneCard(
                                         agent = agent,
                                         onPopOut = { onPopOutAgent(agent.id) },
-                                        onOpenPod = { onOpenPod(agent.id) },
                                         onApprove = { coroutineScope.launch { backend.approve(agent.id) } },
                                         onReject = { coroutineScope.launch { backend.reject(agent.id) } },
                                         onRetry = { coroutineScope.launch { backend.retry(agent.id) } },
@@ -1368,7 +1609,6 @@ fun AgentHubScreen(
             connected = connectionState.connected,
             hostLabel = activeProfile?.displayLabel(),
             botStyleLabel = selectedBotStyle.shortLabel,
-            orbitCount = filledSlots.size,
             onSelectDemo = { if (!isDemoMode) backend.switchToDemo() },
             onSelectLiveSsh = {
                 val profile = activeProfile
@@ -1380,35 +1620,9 @@ fun AgentHubScreen(
             },
             onHostClick = { showHostDialog = true },
             onBotStyleClick = { showBotStyleDialog = true },
-            onPopOutPodsClick = { popOutOrbitPods() },
             onRoomModeClick = onEnterRoomMode,
             contentAlpha = launchFrame.augmentAlpha,
         )
-
-        if (showQuotaDialog) {
-            AccountQuotaDialog(
-                state = quotaState,
-                isDemoMode = isDemoMode,
-                onSelectReserveFloor = { AccountQuotaController.setReserveFloor(it) },
-                onSelectPolicy = { AccountQuotaController.setPolicy(it) },
-                onApplyHealthy = {
-                    AccountQuotaController.applyHealthyPreset()
-                    statusBanner = "Account quotas reset to Healthy preset."
-                },
-                onApplyClaudeLow = {
-                    AccountQuotaController.applyClaudeLowPreset()
-                    statusBanner = "Demo: Claude 5h account quota dropped to 10% (resets 42m)."
-                },
-                onApplyClaudeExhausted = {
-                    AccountQuotaController.applyClaudeExhaustedPreset()
-                    statusBanner = "Demo: Claude 5h account quota exhausted (0% · resets 42m)."
-                },
-                onAdjustProvider = { rt, delta ->
-                    AccountQuotaController.adjustQuota(rt, delta)
-                },
-                onDismiss = { showQuotaDialog = false },
-            )
-        }
 
         if (showBotStyleDialog) {
             BotStylePickerDialog(
@@ -1691,7 +1905,6 @@ private fun DraggableRoleRow(
 private fun CompactPaneCard(
     agent: AgentSession,
     onPopOut: () -> Unit,
-    onOpenPod: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onRetry: () -> Unit,
@@ -1806,14 +2019,6 @@ private fun CompactPaneCard(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            CrystalEyeButton(
-                label = "3D Pod",
-                fontSize = 11.sp,
-                height = 28.dp,
-                horizontalPadding = 8.dp,
-                onClick = onOpenPod,
-                hoverKey = "pane_pod_${agent.id}",
-            )
             CrystalEyeButton(
                 label = "Term",
                 contentColor = SpatialPalette.Accent,

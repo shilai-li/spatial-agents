@@ -28,6 +28,8 @@ import com.spatialagents.app.backend.AgentBackendRegistry
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.PinnedAnchorStore
+import com.spatialagents.app.spatial.SpatialWindowSpacing
+import com.spatialagents.app.ui.AccountQuotaScreen
 import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
 import com.spatialagents.app.ui.AgentPodScreen
@@ -47,6 +49,7 @@ object SpatialWindows {
     const val AGENT_DETAIL_ID = "agent_detail"
     const val AGENT_POD_ID = "agent_pod"
     const val SWARM_ORBIT_DESK_ID = "swarm_orbit_desk"
+    const val ACCOUNT_QUOTA_ID = "account_quota"
     const val ROOM_MODE_STAGE_ID = "room_mode_stage"
     const val EXTRA_AGENT_ID = "agent_id"
 
@@ -69,7 +72,8 @@ private fun findMainHubAnchor(containers: List<ContainerProxy>): ContainerProxy?
         ?: containers.firstOrNull {
             it.id != SpatialWindows.AGENT_DETAIL_ID &&
                 it.id != SpatialWindows.AGENT_POD_ID &&
-                it.id != SpatialWindows.SWARM_ORBIT_DESK_ID
+                it.id != SpatialWindows.SWARM_ORBIT_DESK_ID &&
+                it.id != SpatialWindows.ACCOUNT_QUOTA_ID
         }
         ?: containers.firstOrNull { it.state.isFocused }
         ?: containers.firstOrNull()
@@ -93,17 +97,16 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                         bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to agentId),
                     )
                 },
-                onOpenPod = { agentId ->
-                    navigator.openWindowContainer(
-                        id = SpatialWindows.AGENT_POD_ID,
-                        tag = agentId,
-                        bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to agentId),
-                    )
-                },
                 onOpenDeskOrbit = {
                     navigator.openWindowContainer(
                         id = SpatialWindows.SWARM_ORBIT_DESK_ID,
                         tag = "desk_orbit",
+                    )
+                },
+                onOpenAccountQuota = {
+                    navigator.openWindowContainer(
+                        id = SpatialWindows.ACCOUNT_QUOTA_ID,
+                        tag = "account_quota",
                     )
                 },
                 onEnterRoomMode = {
@@ -136,14 +139,14 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                         it.id == req.containerId && (req.tag == null || it.tag == req.tag)
                     } ?: hubAnchor
                 }
-                else -> hubAnchor
+                else -> containers.lastOrNull { it.id == SpatialWindows.ACCOUNT_QUOTA_ID } ?: hubAnchor
             }
             Log.i(
                 "SpatialPlacement",
                 "Terminal(right) anchor=${anchor?.id}(tag=${anchor?.tag}) all=${containers.map { "${it.id}:${it.tag}" }}",
             )
             if (anchor != null) {
-                Placement.right(anchor, 24.dp)
+                Placement.right(anchor, SpatialWindowSpacing.SIDE_GAP_DP.dp)
             } else {
                 Placement.none()
             }
@@ -187,7 +190,7 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                 "Pod3D(left) anchor=${anchor?.id}(tag=${anchor?.tag}) all=${containers.map { "${it.id}:${it.tag}" }}",
             )
             if (anchor != null) {
-                Placement.left(anchor, 20.dp)
+                Placement.left(anchor, SpatialWindowSpacing.SIDE_GAP_DP.dp)
             } else {
                 Placement.none()
             }
@@ -213,9 +216,9 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         id = SpatialWindows.SWARM_ORBIT_DESK_ID,
         form = Form.Volumetric,
         defaultSize = WindowContainerSize(
-            width = 0.62f,
-            height = 0.44f,
-            depth = 0.62f,
+            width = 0.72f,
+            height = 0.48f,
+            depth = 0.72f,
             unit = LengthUnit.Meters,
         ),
         resizeType = ContainerResizeType.Automatic,
@@ -226,7 +229,7 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
         placement = {
             val anchor = findMainHubAnchor(containers)
             if (anchor != null) {
-                Placement.bottom(anchor, 24.dp)
+                Placement.bottom(anchor, SpatialWindowSpacing.BOTTOM_GAP_DP.dp)
             } else {
                 Placement.none()
             }
@@ -246,6 +249,40 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                     )
                 },
                 onDockBack = { navigator.closeWindowContainer() },
+            )
+        }
+    }
+
+    // 3c. Dedicated compact Account Quota Planar WindowContainer (520×576 dp, opens on the RIGHT
+    //     side of the main Hub with 72dp gap — or chains cleanly to the right of an open Terminal!).
+    WindowContainer(
+        id = SpatialWindows.ACCOUNT_QUOTA_ID,
+        form = Form.Planar,
+        defaultSize = WindowContainerSize(width = 520.dp, height = 576.dp),
+        resizeType = ContainerResizeType.Automatic,
+        defaultResizeRestriction = ContainerResizeRestriction.NonUniformResizable,
+        enableMaterialBackground = true,
+        defaultCaptionBarType = CaptionBarType.Default,
+        placement = {
+            val anchor = containers.lastOrNull { it.id == SpatialWindows.AGENT_DETAIL_ID }
+                ?: findMainHubAnchor(containers)
+            Log.i(
+                "SpatialPlacement",
+                "AccountQuota(right) anchor=${anchor?.id}(tag=${anchor?.tag}) all=${containers.map { "${it.id}:${it.tag}" }}",
+            )
+            if (anchor != null) {
+                Placement.right(anchor, SpatialWindowSpacing.SIDE_GAP_DP.dp)
+            } else {
+                Placement.none()
+            }
+        },
+    ) {
+        val navigator = LocalSpatialNavigator.current
+        val backend = AgentBackendRegistry.current()
+        SpatialAgentsTheme {
+            AccountQuotaScreen(
+                backend = backend,
+                onCloseWindow = { navigator.closeWindowContainer() },
             )
         }
     }

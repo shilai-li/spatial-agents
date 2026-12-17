@@ -34,6 +34,8 @@ import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.TextField
+import com.pico.spatial.ui.foundation.layout.offset
+import com.spatialagents.app.spatial.SpatialWindowSpacing
 import com.spatialagents.app.ssh.HostProfile
 import java.util.UUID
 
@@ -103,6 +105,7 @@ fun HostProfileDialog(
     ) {
         Column(
             modifier = Modifier
+                .offset(z = SpatialWindowSpacing.MODAL_LIFT_Z_DP.dp)
                 .width(640.dp)
                 .crystalSurface(
                     cornerRadius = 24.dp,

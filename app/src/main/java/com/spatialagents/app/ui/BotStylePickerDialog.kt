@@ -28,8 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.foundation.layout.offset
 import com.spatialagents.app.spatial.BotStyleOption
 import com.spatialagents.app.spatial.CoreSculptureOption
+import com.spatialagents.app.spatial.SpatialWindowSpacing
 
 /**
  * Cloud Crystal Day modal studio with eye-focus-only capsule rows letting users switch live
@@ -62,6 +64,7 @@ fun BotStylePickerDialog(
     ) {
         Column(
             modifier = Modifier
+                .offset(z = SpatialWindowSpacing.MODAL_LIFT_Z_DP.dp)
                 .widthIn(min = 580.dp, max = 720.dp)
                 .heightIn(max = 620.dp)
                 .crystalSurface(
@@ -86,7 +89,7 @@ fun BotStylePickerDialog(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Applies live to the 3D Hub Orbit, pop-out 3D Pods, and MR Room Mode.",
+                        text = "Applies live to the 3D Hub Orbit, Desk Orbit, and MR Room Mode.",
                         color = SpatialPalette.TextSecondary,
                         fontSize = 12.sp,
                     )

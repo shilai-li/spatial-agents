@@ -38,6 +38,11 @@ data class PodInspectorGazeState(
             return ((remainingMs + 999L) / 1000L).toInt()
         }
 
+    /** Remaining fraction (`1f` -> `0f`) of the auto-hide countdown for sleek progress bars. */
+    val autoHideRemainingFraction: Float
+        get() = ((autoHideTimeoutMs - awayElapsedMs).coerceAtLeast(0L).toFloat() /
+            autoHideTimeoutMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+
     fun withGazeSignals(
         gazingInspect: Boolean = isGazingInspect,
         gazingNameplate: Boolean = isGazingNameplate,

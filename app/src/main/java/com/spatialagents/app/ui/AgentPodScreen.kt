@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -317,11 +319,9 @@ fun AgentPodScreen(
                         else -> null
                     }
 
-                    AgentDetailScreen(
-                        backend = backend,
-                        agentId = resolvedId,
-                        onCloseWindow = { gazeState = gazeState.closeManually() },
+                    Box(
                         modifier = Modifier
+                            .fillMaxSize()
                             .clip(RoundedCornerShape(24.dp))
                             .backgroundMaterial(enable = true, style = Material.Thick)
                             .border(
@@ -331,12 +331,38 @@ fun AgentPodScreen(
                             )
                             .hoverable(inspectorInteraction)
                             .trackPointerHover { inspectorHovered = it },
-                        headerStatusHint = hintText,
-                        isPinnedOpen = gazeState.isPinnedOpen,
-                        onTogglePinOpen = { gazeState = gazeState.togglePinned() },
-                        onPromptFocusChanged = { promptFocused = it },
-                        useWindowGlass = true,
-                    )
+                    ) {
+                        AgentDetailScreen(
+                            backend = backend,
+                            agentId = resolvedId,
+                            onCloseWindow = { gazeState = gazeState.closeManually() },
+                            modifier = Modifier.fillMaxSize(),
+                            headerStatusHint = hintText,
+                            isPinnedOpen = gazeState.isPinnedOpen,
+                            onTogglePinOpen = { gazeState = gazeState.togglePinned() },
+                            onPromptFocusChanged = { promptFocused = it },
+                            useWindowGlass = true,
+                        )
+                        if (gazeState.isOpen && !gazeState.isWatching && !gazeState.isPinnedOpen) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 22.dp, vertical = 2.dp)
+                                    .height(2.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(SpatialPalette.DividerColor),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(gazeState.autoHideRemainingFraction)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(SpatialPalette.Accent.copy(alpha = 0.85f)),
+                                )
+                            }
+                        }
+                    }
                 }
             },
         ) { content, attachments ->

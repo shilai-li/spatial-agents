@@ -248,11 +248,14 @@ class SwarmOrbit3DScene private constructor(
      */
     fun applyExternalOffset(pose: OrbitFreePose) {
         if (tabletopMode) return
-        val pitch = OrbitFreeDragMath.computeAdaptivePitchDeg(pose.offsetY)
-        val scale = OrbitFreeDragMath.computeAdaptiveScale(pose.offsetZ, pose.isDragging)
+        val safeX = pose.offsetX.coerceIn(OrbitFreeDragMath.MIN_X, OrbitFreeDragMath.MAX_X)
+        val safeY = pose.offsetY.coerceIn(OrbitFreeDragMath.MIN_Y, OrbitFreeDragMath.MAX_Y)
+        val safeZ = pose.offsetZ.coerceIn(OrbitFreeDragMath.MIN_Z, OrbitFreeDragMath.MAX_Z)
+        val pitch = OrbitFreeDragMath.computeAdaptivePitchDeg(safeY)
+        val scale = OrbitFreeDragMath.computeAdaptiveScale(safeZ, pose.isDragging)
         root.components.set(
             TransformComponent(
-                Vector3(0f + pose.offsetX, 0.008f + pose.offsetY, 0.025f + pose.offsetZ),
+                Vector3(0f + safeX, 0.008f + safeY, 0.025f + safeZ),
                 EulerAngles(pitch, 0f, 0f),
                 Vector3(scale, scale, scale),
             )
@@ -459,17 +462,18 @@ class SwarmOrbit3DScene private constructor(
         }
 
         val blendStep = (dt * 5.0f).coerceAtMost(1f)
+        val clampedFreeOffsetZ = freePose.offsetZ.coerceIn(OrbitFreeDragMath.MIN_Z, OrbitFreeDragMath.MAX_Z)
         val orchApproach = NeuralSwarmMath.computeStuckApproachPose(tabletopMode = tabletopMode, isOrchestrator = true)
         val subApproach = NeuralSwarmMath.computeStuckApproachPose(tabletopMode = tabletopMode, isOrchestrator = false)
         val safeOrchApproachZ = if (tabletopMode) {
             orchApproach.targetZ
         } else {
-            NeuralSwarmMath.clampHubApproachZ(orchApproach.targetZ, freePose.offsetZ)
+            NeuralSwarmMath.clampHubApproachZ(orchApproach.targetZ, clampedFreeOffsetZ)
         }
         val safeSubApproachZ = if (tabletopMode) {
             subApproach.targetZ
         } else {
-            NeuralSwarmMath.clampHubApproachZ(subApproach.targetZ, freePose.offsetZ)
+            NeuralSwarmMath.clampHubApproachZ(subApproach.targetZ, clampedFreeOffsetZ)
         }
 
         val wantOrchStep = if (decisionStepSlotIdx == -1) 1f else 0f

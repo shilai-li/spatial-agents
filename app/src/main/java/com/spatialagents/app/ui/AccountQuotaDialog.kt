@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,11 +33,16 @@ import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
+import com.spatialagents.app.backend.AccountQuotaController
 import com.spatialagents.app.backend.AccountQuotaState
 import com.spatialagents.app.backend.AgentRuntimeOption
+import com.spatialagents.app.backend.BackendMode
 import com.spatialagents.app.backend.LowQuotaPolicy
 import com.spatialagents.app.backend.ProviderAccountQuota
 import com.spatialagents.app.backend.QuotaHealth
+import com.spatialagents.app.backend.SwitchableAgentBackend
+import com.spatialagents.app.spatial.NeuralChoreographyController
+import com.spatialagents.app.spatial.SwarmOrbitStateController
 
 /**
  * Semantic daylight color mapping for [QuotaHealth] (Emerald / Amber / Crimson).
@@ -45,6 +52,332 @@ fun quotaHealthColor(health: QuotaHealth): Color = when (health) {
     QuotaHealth.HEALTHY -> SpatialPalette.StatusRunning
     QuotaHealth.WARNING -> SpatialPalette.StatusApproval
     QuotaHealth.CRITICAL, QuotaHealth.EXHAUSTED -> SpatialPalette.StatusError
+}
+
+/**
+ * Dedicated PICO OS 6.3 Planar `WindowContainer` screen (`account_quota`, `520×540 dp`, right side)
+ * styled after calm native PICO Settings: 4 single-column provider rows each embedding one smooth
+ * rounded 3D frosted-glass capsule flush inside the row, plus a compact guardrail footer.
+ *
+ * Keeps the root transparent (`SpatialPalette.WindowOverlayBg`, ZERO `Modifier.backgroundMaterial`)
+ * so PICO's native `enableMaterialBackground = true` frosted glass refracts cleanly behind both
+ * the embedded 3D glass capsules and all 2D controls.
+ */
+@Composable
+fun AccountQuotaScreen(
+    backend: SwitchableAgentBackend,
+    onCloseWindow: () -> Unit,
+) {
+    val quotaState by AccountQuotaController.state.collectAsState()
+    val connectionState by backend.connectionState.collectAsState()
+    val isDemoMode = connectionState.mode == BackendMode.DEMO
+    val reserveOptions = listOf(10, 15, 20)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SpatialPalette.WindowOverlayBg)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Compact PICO Settings-style Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = "Account Quota",
+                    color = SpatialPalette.TextPrimary,
+                    style = PicoTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Remaining CLI capacity & guardrails",
+                    color = SpatialPalette.TextSecondary,
+                    fontSize = 12.sp,
+                )
+            }
+            CrystalEyeButton(
+                label = "Done",
+                contentColor = SpatialPalette.Accent,
+                fontSize = 13.sp,
+                onClick = onCloseWindow,
+                hoverKey = "quota_window_done",
+            )
+        }
+
+        // 4 clean single-column provider rows with flush embedded 3D glass capsules
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (runtime in AgentRuntimeOption.entries) {
+                val quota = quotaState.quotaFor(runtime)
+                val health = quotaState.healthFor(runtime)
+                val healthColor = quotaHealthColor(health)
+                val isLowOrEmpty = quota.remainingPercent <= quotaState.reserveFloorPercent
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .crystalSurface(
+                            cornerRadius = 18.dp,
+                            fill = SpatialPalette.CardBg,
+                            borderWidth = 0.75.dp,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Left: Flush-embedded minimal 3D frosted-glass capsule gauge
+                    QuotaCapsule3DView(
+                        remainingPercent = quota.remainingPercent,
+                        health = health,
+                    )
+
+                    // Middle: Provider name + bold % left + concise reset timer
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = runtime.label,
+                                color = SpatialPalette.TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "${quota.remainingPercent}% left",
+                                color = healthColor,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                        val statusLine = if (isLowOrEmpty) {
+                            val tag = if (quota.remainingPercent <= 0) "Exhausted" else "Below ${quotaState.reserveFloorPercent}% reserve"
+                            "${quota.resetLabel} · $tag"
+                        } else {
+                            quota.resetLabel
+                        }
+                        Text(
+                            text = statusLine,
+                            color = if (isLowOrEmpty) healthColor else SpatialPalette.TextSecondary,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Right: Minimal eye-focus-only adjustment controls
+                    if (isDemoMode) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            CrystalEyeButton(
+                                label = "-15%",
+                                contentColor = SpatialPalette.TextSecondary,
+                                fontSize = 11.sp,
+                                height = 28.dp,
+                                horizontalPadding = 8.dp,
+                                onClick = { AccountQuotaController.adjustQuota(runtime, -15) },
+                                hoverKey = "row_dec_${runtime.cliName}",
+                            )
+                            CrystalEyeButton(
+                                label = "+15%",
+                                contentColor = SpatialPalette.TextSecondary,
+                                fontSize = 11.sp,
+                                height = 28.dp,
+                                horizontalPadding = 8.dp,
+                                onClick = { AccountQuotaController.adjustQuota(runtime, 15) },
+                                hoverKey = "row_inc_${runtime.cliName}",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Conditional 1-tap fallback recovery strip (shown ONLY when Pause & Ask is active and a provider is at/below reserve)
+        val lowRuntime = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
+            AgentRuntimeOption.entries
+                .filter { quotaState.quotaFor(it).remainingPercent <= quotaState.reserveFloorPercent }
+                .minByOrNull { quotaState.quotaFor(it).remainingPercent }
+        } else {
+            null
+        }
+        val lowQuota = lowRuntime?.let { quotaState.quotaFor(it) }
+        val fallback = lowRuntime?.let { quotaState.bestFallback(it) }
+        if (lowRuntime != null && lowQuota != null && fallback != null) {
+            val lowHealthColor = quotaHealthColor(quotaState.healthFor(lowRuntime))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .crystalSurface(
+                        cornerRadius = 14.dp,
+                        fill = SpatialPalette.HoverCapsuleBg,
+                        borderColor = lowHealthColor.copy(alpha = 0.45f),
+                        borderWidth = 0.85.dp,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "⚠ ${lowRuntime.label} paused · ${lowQuota.remainingPercent}%",
+                    color = lowHealthColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                CrystalEyeButton(
+                    label = "Switch → ${fallback.runtime.label}",
+                    contentColor = SpatialPalette.StatusRunning,
+                    fontSize = 11.5.sp,
+                    height = 28.dp,
+                    horizontalPadding = 9.dp,
+                    onClick = {
+                        SwarmOrbitStateController.requestRuntimeMigration(
+                            fromRuntime = lowRuntime,
+                            toRuntime = fallback.runtime,
+                        )
+                        NeuralChoreographyController.triggerCelebration(
+                            "Switched ${lowRuntime.label} → ${fallback.runtime.label}"
+                        )
+                    },
+                    hoverKey = "quota_recovery_switch_${lowRuntime.cliName}_${fallback.runtime.cliName}",
+                )
+            }
+        }
+
+        HorizontalDivider(color = SpatialPalette.DividerColor)
+
+        // Compact Guardrail Footer (fits cleanly inside 520×540 dp with zero scrolling)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Reserve",
+                    color = SpatialPalette.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (pct in reserveOptions) {
+                        CrystalEyeButton(
+                            label = "$pct%",
+                            active = quotaState.reserveFloorPercent == pct,
+                            fontSize = 12.sp,
+                            height = 28.dp,
+                            horizontalPadding = 10.dp,
+                            onClick = { AccountQuotaController.setReserveFloor(pct) },
+                            hoverKey = "screen_floor_$pct",
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "When low",
+                    color = SpatialPalette.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    for (policy in LowQuotaPolicy.entries) {
+                        CrystalEyeButton(
+                            label = policy.label,
+                            active = quotaState.policy == policy,
+                            fontSize = 11.5.sp,
+                            height = 28.dp,
+                            horizontalPadding = 9.dp,
+                            onClick = { AccountQuotaController.setPolicy(policy) },
+                            hoverKey = "screen_policy_${policy.id}",
+                        )
+                    }
+                }
+            }
+
+            if (isDemoMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Demo",
+                        color = SpatialPalette.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        CrystalEyeButton(
+                            label = "Healthy",
+                            contentColor = SpatialPalette.StatusRunning,
+                            fontSize = 11.5.sp,
+                            height = 28.dp,
+                            horizontalPadding = 9.dp,
+                            onClick = { AccountQuotaController.applyHealthyPreset() },
+                            hoverKey = "screen_demo_healthy",
+                        )
+                        CrystalBarDivider()
+                        CrystalEyeButton(
+                            label = "Claude 10%",
+                            contentColor = SpatialPalette.StatusApproval,
+                            fontSize = 11.5.sp,
+                            height = 28.dp,
+                            horizontalPadding = 9.dp,
+                            onClick = { AccountQuotaController.applyClaudeLowPreset() },
+                            hoverKey = "screen_demo_claude_low",
+                        )
+                        CrystalBarDivider()
+                        CrystalEyeButton(
+                            label = "Claude 0%",
+                            contentColor = SpatialPalette.StatusError,
+                            fontSize = 11.5.sp,
+                            height = 28.dp,
+                            horizontalPadding = 9.dp,
+                            onClick = { AccountQuotaController.applyClaudeExhaustedPreset() },
+                            hoverKey = "screen_demo_claude_zero",
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -64,9 +397,6 @@ fun AccountQuotaDialog(
     onAdjustProvider: (AgentRuntimeOption, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val providerPairs = AgentRuntimeOption.entries.chunked(2)
-    val reserveOptions = listOf(10, 15, 20)
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -120,13 +450,40 @@ fun AccountQuotaDialog(
 
             HorizontalDivider(color = SpatialPalette.DividerColor)
 
-            // Body
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            AccountQuotaBodyContent(
+                state = state,
+                isDemoMode = isDemoMode,
+                onSelectReserveFloor = onSelectReserveFloor,
+                onSelectPolicy = onSelectPolicy,
+                onApplyHealthy = onApplyHealthy,
+                onApplyClaudeLow = onApplyClaudeLow,
+                onApplyClaudeExhausted = onApplyClaudeExhausted,
+                onAdjustProvider = onAdjustProvider,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountQuotaBodyContent(
+    state: AccountQuotaState,
+    isDemoMode: Boolean,
+    onSelectReserveFloor: (Int) -> Unit,
+    onSelectPolicy: (LowQuotaPolicy) -> Unit,
+    onApplyHealthy: () -> Unit,
+    onApplyClaudeLow: () -> Unit,
+    onApplyClaudeExhausted: () -> Unit,
+    onAdjustProvider: (AgentRuntimeOption, Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val providerPairs = AgentRuntimeOption.entries.chunked(2)
+    val reserveOptions = listOf(10, 15, 20)
+
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
                 Text(
                     text = "PROVIDER ACCOUNTS",
                     color = SpatialPalette.TextMuted,
@@ -289,8 +646,6 @@ fun AccountQuotaDialog(
                         }
                     }
                 }
-            }
-        }
     }
 }
 

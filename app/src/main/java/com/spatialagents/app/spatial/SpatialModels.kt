@@ -124,3 +124,18 @@ object SpatialPlacementHelper {
         return Vec3f(x = xOffset, y = yOffset, z = -1.65f)
     }
 }
+
+/**
+ * Standardized PICO OS 6.3 inter-window spatial separation constants so every secondary
+ * `WindowContainer` maintains generous breathing room from the main Hub window and bottom Augment:
+ * - [SIDE_GAP_DP] (`72.dp`): right-side Terminal & 3D Account Quota, left-side 3D Agent Pods
+ * - [TOP_GAP_DP] (`72.dp`): top-anchored secondary panels
+ * - [BOTTOM_GAP_DP] (`128.dp`): Desk Orbit below Hub (clears the bottom Augment bar)
+ */
+object SpatialWindowSpacing {
+    const val MIN_PICO_WINDOW_GAP_DP = 56
+    const val SIDE_GAP_DP = 72
+    const val TOP_GAP_DP = 72
+    const val BOTTOM_GAP_DP = 128
+    const val MODAL_LIFT_Z_DP = 48
+}

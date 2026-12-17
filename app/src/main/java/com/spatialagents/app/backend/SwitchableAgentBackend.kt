@@ -167,6 +167,13 @@ class SwitchableAgentBackend(
     override suspend fun start(agentId: String): Result<Unit> =
         activeBackend.start(agentId)
 
+    /**
+     * Triggers an interactive approval gate on the active demo agent during Demo Mode.
+     * No-op returning `null` when connected to a live SSH backend.
+     */
+    fun triggerDemoApproval(agentId: String? = null): String? =
+        (activeBackend as? DemoAgentBackend)?.triggerDemoApproval(agentId)
+
     override fun close() {
         collectorJobs.forEach { it.cancel() }
         logRelayJobs.values.forEach { it.cancel() }

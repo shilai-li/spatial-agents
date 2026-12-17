@@ -53,6 +53,8 @@ import com.spatialagents.app.backend.AgentBackend
 import com.spatialagents.app.backend.AgentStatus
 import com.spatialagents.app.backend.TerminalAttachment
 import com.spatialagents.app.spatial.NeuralChoreographyController
+import com.spatialagents.app.spatial.RgbColor
+import com.spatialagents.app.spatial.SwarmOrbitStateController
 import com.spatialagents.app.terminal.TerminalKey
 import com.spatialagents.app.terminal.TerminalLine
 import com.spatialagents.app.terminal.TerminalSnapshot
@@ -221,6 +223,15 @@ fun AgentDetailScreen(
         val text = promptText.trim()
         if (text.isEmpty() || agent == null) return
         promptText = ""
+        val slotIdx = SwarmOrbitStateController.snapshot.value.slots.indexOfFirst { it?.boundAgentId == agent.id }
+        NeuralChoreographyController.firePulse(
+            fromSlot = -1,
+            toSlot = slotIdx,
+            routeLabel = "Orchestrator ──⚡──▶ ${agent.name}",
+            message = text.take(44),
+            accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
+            accentHex = 0xFF16A34AL,
+        )
         val livePty = attachment
         if (activeTab == InspectorTerminalTab.LIVE_TERMINAL && livePty != null) {
             coroutineScope.launch(Dispatchers.IO) {
@@ -244,6 +255,9 @@ fun AgentDetailScreen(
         if (livePty != null) {
             coroutineScope.launch(Dispatchers.IO) {
                 livePty.sendKey(key)
+            }
+            if (key == TerminalKey.YES && agent != null && agent.pendingApproval != null) {
+                NeuralChoreographyController.triggerCelebration("Approved ${agent.name} via Terminal!")
             }
         } else if (agent != null) {
             coroutineScope.launch {
