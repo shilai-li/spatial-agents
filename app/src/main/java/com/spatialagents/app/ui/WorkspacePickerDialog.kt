@@ -1,0 +1,399 @@
+package com.spatialagents.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pico.spatial.ui.design.HorizontalDivider
+import com.pico.spatial.ui.design.PicoTheme
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.TextField
+import com.pico.spatial.ui.foundation.layout.offset
+import com.spatialagents.app.backend.AgentBackend
+import com.spatialagents.app.backend.RemoteFolderEntry
+import com.spatialagents.app.backend.RemoteFolderListing
+import com.spatialagents.app.backend.TeamOrbitHelper
+import com.spatialagents.app.spatial.SpatialWindowSpacing
+
+/**
+ * PICO OS 6.3 Cloud Crystal Day Theme folder browser modal for adding a workspace from the
+ * connected Linux host (or simulated home folders in Demo Mode).
+ *
+ * Lifted forward `+48.dp` in Z (`SpatialWindowSpacing.MODAL_LIFT_Z_DP`) while the Hub occludes its
+ * embedded 3D orbit so 3D entities never poke through the dialog.
+ */
+@Composable
+fun WorkspacePickerDialog(
+    backend: AgentBackend,
+    isDemoMode: Boolean,
+    onSelectWorkspace: (path: String, homePath: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var currentPath by remember { mutableStateOf<String?>(null) }
+    var includeHidden by remember { mutableStateOf(false) }
+    var reloadNonce by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var listing by remember { mutableStateOf<RemoteFolderListing?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var manualPath by remember { mutableStateOf("") }
+
+    LaunchedEffect(backend, currentPath, includeHidden, reloadNonce) {
+        loading = true
+        errorMessage = null
+        val result = backend.listFolders(path = currentPath, includeHidden = includeHidden)
+        result.onSuccess { fetched ->
+            listing = fetched
+            errorMessage = null
+        }.onFailure { err ->
+            errorMessage = err.message ?: "Unable to list folders"
+        }
+        loading = false
+    }
+
+    val fieldColors = SpatialPalette.textFieldColors()
+    val displayPath = remember(listing, currentPath) {
+        val cur = listing?.currentPath ?: currentPath ?: "~"
+        val home = listing?.homePath?.takeIf { it.isNotEmpty() && it != "~" }
+        when {
+            home != null && cur == home -> "~"
+            home != null && cur.startsWith("$home/") -> "~/" + cur.removePrefix("$home/")
+            else -> cur
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SpatialPalette.ScrimBg)
+            .clickable(onClick = onDismiss)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .offset(z = SpatialWindowSpacing.MODAL_LIFT_Z_DP.dp)
+                .width(580.dp)
+                .heightIn(max = 580.dp)
+                .crystalSurface(
+                    cornerRadius = 24.dp,
+                    fill = SpatialPalette.PanelBg,
+                    borderWidth = 1.2.dp,
+                )
+                .clickable(enabled = false, onClick = {})
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Add Workspace",
+                        color = SpatialPalette.TextPrimary,
+                        style = PicoTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = if (isDemoMode) {
+                            "Choose a simulated folder (Demo Mode)"
+                        } else {
+                            "Choose a folder from your host"
+                        },
+                        color = SpatialPalette.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                CrystalEyeButton(
+                    label = "Close",
+                    contentColor = SpatialPalette.TextSecondary,
+                    fontSize = 13.sp,
+                    onClick = onDismiss,
+                    hoverKey = "ws_picker_close",
+                )
+            }
+
+            // Path & Navigation Bar (eye-focus-only controls)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .crystalSurface(
+                        cornerRadius = 16.dp,
+                        fill = SpatialPalette.CardBg,
+                        borderWidth = 0.75.dp,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = displayPath,
+                    color = SpatialPalette.TextPrimary,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    val activeListing = listing
+                    if (activeListing != null && activeListing.currentPath != activeListing.homePath) {
+                        CrystalEyeButton(
+                            label = "Home",
+                            contentColor = SpatialPalette.TextPrimary,
+                            fontSize = 11.5.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = { currentPath = null },
+                            hoverKey = "ws_picker_home",
+                        )
+                    }
+                    val parent = activeListing?.parentPath
+                    if (parent != null) {
+                        CrystalEyeButton(
+                            label = "↑ Up",
+                            contentColor = SpatialPalette.TextPrimary,
+                            fontSize = 11.5.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = { currentPath = parent },
+                            hoverKey = "ws_picker_up",
+                        )
+                    }
+                    CrystalEyeButton(
+                        label = "Hidden",
+                        active = includeHidden,
+                        fontSize = 11.5.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
+                        onClick = { includeHidden = !includeHidden },
+                        hoverKey = "ws_picker_hidden",
+                    )
+                    CrystalEyeButton(
+                        label = "Refresh",
+                        contentColor = SpatialPalette.TextSecondary,
+                        fontSize = 11.5.sp,
+                        height = 28.dp,
+                        horizontalPadding = 8.dp,
+                        onClick = { reloadNonce++ },
+                        hoverKey = "ws_picker_refresh",
+                    )
+                }
+            }
+
+            HorizontalDivider(color = SpatialPalette.DividerColor)
+
+            // Scrollable Folder List
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .heightIn(min = 180.dp, max = 310.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                when {
+                    loading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Loading folders…",
+                                color = SpatialPalette.TextSecondary,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+
+                    errorMessage != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = errorMessage ?: "Unable to list folders",
+                                color = SpatialPalette.StatusError,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            CrystalEyeButton(
+                                label = "Retry",
+                                contentColor = SpatialPalette.Accent,
+                                fontSize = 12.5.sp,
+                                onClick = { reloadNonce++ },
+                                hoverKey = "ws_picker_retry",
+                            )
+                        }
+                    }
+
+                    listing?.folders.isNullOrEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No subfolders here — tap Use This Folder below.",
+                                color = SpatialPalette.TextSecondary,
+                                fontSize = 12.5.sp,
+                            )
+                        }
+                    }
+
+                    else -> {
+                        val activeListing = listing!!
+                        for (entry in activeListing.folders) {
+                            WorkspaceFolderRow(
+                                entry = entry,
+                                onOpenFolder = { currentPath = entry.fullPath },
+                                onSelectFolder = {
+                                    onSelectWorkspace(entry.fullPath, activeListing.homePath)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = SpatialPalette.DividerColor)
+
+            // Footer: Manual Path + Use This Folder
+            val candidatePath = manualPath.trim().ifEmpty { listing?.currentPath.orEmpty() }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextField(
+                    value = manualPath,
+                    onValueChange = { manualPath = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = {
+                        Text(
+                            text = "Or type a path (e.g. ~/Projects/my-app)",
+                            color = SpatialPalette.TextMuted,
+                            fontSize = 12.sp,
+                        )
+                    },
+                    singleLine = true,
+                    colors = fieldColors,
+                )
+                CrystalEyeButton(
+                    label = "Use This Folder",
+                    contentColor = SpatialPalette.Accent,
+                    enabled = TeamOrbitHelper.normalizePath(candidatePath).isNotEmpty(),
+                    fontSize = 12.5.sp,
+                    height = 36.dp,
+                    horizontalPadding = 12.dp,
+                    onClick = {
+                        val chosen = TeamOrbitHelper.normalizePath(candidatePath)
+                        if (chosen.isNotEmpty()) {
+                            onSelectWorkspace(chosen, listing?.homePath)
+                        }
+                    },
+                    hoverKey = "ws_picker_use_this",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceFolderRow(
+    entry: RemoteFolderEntry,
+    onOpenFolder: () -> Unit,
+    onSelectFolder: () -> Unit,
+) {
+    CrystalEyeItemContainer(
+        selected = false,
+        cornerRadius = 16.dp,
+        hoverKey = "ws_folder_${entry.fullPath}",
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpenFolder,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = entry.name,
+                    color = SpatialPalette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (entry.isGitRepo) {
+                    Text(
+                        text = "git",
+                        color = SpatialPalette.StatusRunning,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(SpatialPalette.StatusRunning.copy(alpha = 0.12f))
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
+            }
+            CrystalEyeButton(
+                label = "Select",
+                contentColor = SpatialPalette.Accent,
+                fontSize = 11.5.sp,
+                height = 28.dp,
+                horizontalPadding = 10.dp,
+                onClick = onSelectFolder,
+                hoverKey = "ws_folder_select_${entry.fullPath}",
+            )
+        }
+    }
+}

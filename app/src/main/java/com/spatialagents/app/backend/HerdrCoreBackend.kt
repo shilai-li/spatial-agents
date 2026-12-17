@@ -298,6 +298,60 @@ class HerdrCoreBackend(
         return Result.success(text)
     }
 
+    override suspend fun listFolders(
+        path: String?,
+        includeHidden: Boolean,
+    ): Result<RemoteFolderListing> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("Not connected via SSH"))
+
+        val targetArg = path?.trim().orEmpty()
+        val hiddenFlag = if (includeHidden) "1" else "0"
+        val script = """
+            HOME_DIR="${'$'}(cd "${'$'}HOME" 2>/dev/null && pwd -P)"
+            [ -n "${'$'}HOME_DIR" ] || HOME_DIR="${'$'}HOME"
+            TARGET="${'$'}1"
+            if [ -z "${'$'}TARGET" ] || [ "${'$'}TARGET" = "~" ]; then
+                TARGET="${'$'}HOME_DIR"
+            else
+                case "${'$'}TARGET" in
+                    "~/"*) TARGET="${'$'}HOME_DIR/${'$'}{TARGET#~/}" ;;
+                esac
+            fi
+            cd "${'$'}TARGET" 2>/dev/null || exit 2
+            PWD_DIR="${'$'}(pwd -P)"
+            printf 'HOME\t%s\nPWD\t%s\n' "${'$'}HOME_DIR" "${'$'}PWD_DIR"
+            for d in "${'$'}PWD_DIR"/*/; do
+                [ -d "${'$'}d" ] || continue
+                base="${'$'}{d%/}"
+                base="${'$'}{base##*/}"
+                [ "${'$'}base" = "." ] || [ "${'$'}base" = ".." ] && continue
+                if [ -e "${'$'}{d}.git" ]; then git=1; else git=0; fi
+                printf 'DIR\t%s\t%s\n' "${'$'}base" "${'$'}git"
+            done
+            if [ "${'$'}2" = "1" ]; then
+                for d in "${'$'}PWD_DIR"/.[!.]*/ "${'$'}PWD_DIR"/..?*/; do
+                    [ -d "${'$'}d" ] || continue
+                    base="${'$'}{d%/}"
+                    base="${'$'}{base##*/}"
+                    [ "${'$'}base" = "." ] || [ "${'$'}base" = ".." ] && continue
+                    if [ -e "${'$'}{d}.git" ]; then git=1; else git=0; fi
+                    printf 'DIR\t%s\t%s\n' "${'$'}base" "${'$'}git"
+                done
+            fi
+        """.trimIndent()
+
+        val cmd = "sh -lc ${HerdrCoreParser.shellQuote(script)} list_folders ${HerdrCoreParser.shellQuote(targetArg)} $hiddenFlag"
+        val res = client.exec(cmd, timeoutMs = 10_000L).getOrElse { return Result.failure(it) }
+        if (res.exitCode != 0) {
+            val detail = res.stderr.trim().ifBlank {
+                if (res.exitCode == 2) "Folder not found or inaccessible" else "Exit code ${res.exitCode}"
+            }
+            return Result.failure(IllegalStateException("Unable to list folders: $detail"))
+        }
+        return runCatching { HerdrCoreParser.parseFolderListing(res.stdout) }
+    }
+
     override suspend fun launchTeam(
         workspacePath: String,
         slots: List<OrbitSlotAssignment>,

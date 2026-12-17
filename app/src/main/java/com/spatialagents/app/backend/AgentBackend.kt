@@ -3,6 +3,19 @@ package com.spatialagents.app.backend
 import com.spatialagents.app.terminal.TerminalKey
 import kotlinx.coroutines.flow.StateFlow
 
+data class RemoteFolderEntry(
+    val name: String,
+    val fullPath: String,
+    val isGitRepo: Boolean = false,
+)
+
+data class RemoteFolderListing(
+    val currentPath: String,
+    val homePath: String,
+    val parentPath: String?,
+    val folders: List<RemoteFolderEntry>,
+)
+
 /**
  * Interactive attached terminal handle (live SSH PTY via `herdr-core attach` or simulated
  * ANSI terminal in Demo Mode).
@@ -56,6 +69,15 @@ interface AgentBackend {
         sharedGoal: String,
     ): Result<List<AgentSession>> =
         Result.failure(UnsupportedOperationException("Team launch is not supported by this backend"))
+
+    /**
+     * Lists child folders at [path] (or the user's home directory when [path] is null/blank).
+     */
+    suspend fun listFolders(
+        path: String? = null,
+        includeHidden: Boolean = false,
+    ): Result<RemoteFolderListing> =
+        Result.failure(UnsupportedOperationException("Folder browsing is not supported by this backend"))
 
     suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit>
     suspend fun approve(agentId: String): Result<Unit>

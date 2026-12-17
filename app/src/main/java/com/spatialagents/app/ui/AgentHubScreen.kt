@@ -147,9 +147,9 @@ fun AgentHubScreen(
 
     var showHostDialog by remember { mutableStateOf(false) }
     var showBotStyleDialog by remember { mutableStateOf(false) }
+    var showWorkspaceDialog by remember { mutableStateOf(false) }
     var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
-    var newWorkspaceInput by remember { mutableStateOf("") }
     var selectedWorkspacePath by remember { mutableStateOf("") }
     var selectedRuntime by remember { mutableStateOf(AgentRuntimeOption.AGY) }
     var rightTab by remember { mutableStateOf(RightColumnTab.ROLE_ORBIT) }
@@ -736,36 +736,14 @@ fun AgentHubScreen(
 
                     HorizontalDivider(color = SpatialPalette.DividerColor)
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextField(
-                            value = newWorkspaceInput,
-                            onValueChange = { newWorkspaceInput = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = {
-                                Text("~/Projects/my-app", color = SpatialPalette.TextMuted, fontSize = 11.sp)
-                            },
-                            singleLine = true,
-                            colors = fieldColors,
-                        )
-                        CrystalEyeButton(
-                            label = "+ Add Workspace",
-                            contentColor = SpatialPalette.Accent,
-                            fillWidth = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                val norm = TeamOrbitHelper.normalizePath(newWorkspaceInput)
-                                if (norm.isNotEmpty()) {
-                                    if (norm !in customWorkspacePaths) {
-                                        customWorkspacePaths = customWorkspacePaths + norm
-                                    }
-                                    selectedWorkspacePath = norm
-                                    newWorkspaceInput = ""
-                                    statusBanner = "Switched to workspace $norm — drag roles into orbit!"
-                                }
-                            },
-                            hoverKey = "add_workspace",
-                        )
-                    }
+                    CrystalEyeButton(
+                        label = "+ Add Workspace",
+                        contentColor = SpatialPalette.Accent,
+                        fillWidth = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { showWorkspaceDialog = true },
+                        hoverKey = "add_workspace",
+                    )
                 }
 
                 // CENTER STAGE (weight 1f): Soft Cloud Crystal card holding the live 3D Orbit + Slot Strip
@@ -920,7 +898,7 @@ fun AgentHubScreen(
                             isTeamRunning = isTeamRunning,
                             isDragHovering = isDragHovering,
                             workspacePath = activeWorkspacePath,
-                            isOccluded = showHostDialog || showBotStyleDialog,
+                            isOccluded = showHostDialog || showBotStyleDialog || showWorkspaceDialog,
                             lowQuotaSlotIndex = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
                                 activeLowQuotaSlotIndex
                             } else {
@@ -1613,7 +1591,7 @@ fun AgentHubScreen(
             onSelectLiveSsh = {
                 val profile = activeProfile
                 if (profile != null && profile.isValid()) {
-                    if (isDemoMode) backend.connectLive(profile)
+                    if (isDemoMode || !connectionState.connected) backend.connectLive(profile)
                 } else {
                     showHostDialog = true
                 }
@@ -1656,6 +1634,31 @@ fun AgentHubScreen(
                     showHostDialog = false
                     backend.saveAndConnectLive(profile)
                 },
+            )
+        }
+
+        if (showWorkspaceDialog) {
+            WorkspacePickerDialog(
+                backend = backend,
+                isDemoMode = isDemoMode,
+                onSelectWorkspace = { pickedPath, homePath ->
+                    val existingPaths = workspaceGroups.map { it.path } + customWorkspacePaths
+                    val resolved = TeamOrbitHelper.resolveEquivalentWorkspacePath(
+                        selectedPath = pickedPath,
+                        existingPaths = existingPaths,
+                        homePath = homePath,
+                    )
+                    if (resolved.isNotEmpty()) {
+                        if (workspaceGroups.none { it.path == resolved } && resolved !in customWorkspacePaths) {
+                            customWorkspacePaths = customWorkspacePaths + resolved
+                        }
+                        selectedWorkspacePath = resolved
+                        focusedSlotIndex = null
+                        statusBanner = "Switched to workspace $resolved — drag roles into orbit!"
+                    }
+                    showWorkspaceDialog = false
+                },
+                onDismiss = { showWorkspaceDialog = false },
             )
         }
     }

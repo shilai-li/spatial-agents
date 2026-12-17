@@ -225,6 +225,76 @@ object HerdrCoreParser {
     fun stripAnsi(input: String): String = ansiEscapeRegex.replace(input, "")
 
     /**
+     * Parses tab-delimited folder listing output produced by [HerdrCoreBackend.listFolders]:
+     * - `HOME\t<homePath>`
+     * - `PWD\t<currentPath>`
+     * - `DIR\t<name>\t<0|1>` (`1` = contains `.git`)
+     *
+     * Skips blank lines, `.` and `..`, sorts git repositories first then case-insensitive
+     * alphabetical, and caps at 200 entries.
+     */
+    fun parseFolderListing(stdout: String): RemoteFolderListing {
+        var homePath = "~"
+        var currentPath = ""
+        val entriesByName = LinkedHashMap<String, Boolean>()
+
+        for (rawLine in stdout.lineSequence()) {
+            val line = rawLine.trimEnd('\r')
+            if (line.isBlank()) continue
+            val parts = line.split('\t')
+            when (parts[0]) {
+                "HOME" -> {
+                    val value = parts.getOrNull(1)?.trim().orEmpty()
+                    if (value.isNotEmpty()) homePath = TeamOrbitHelper.normalizePath(value)
+                }
+                "PWD" -> {
+                    val value = parts.getOrNull(1)?.trim().orEmpty()
+                    if (value.isNotEmpty()) currentPath = TeamOrbitHelper.normalizePath(value)
+                }
+                "DIR" -> {
+                    val name = parts.getOrNull(1)?.trim().orEmpty()
+                    if (name.isEmpty() || name == "." || name == "..") continue
+                    val isGit = parts.getOrNull(2)?.trim() == "1"
+                    val prev = entriesByName[name] ?: false
+                    entriesByName[name] = prev || isGit
+                }
+            }
+        }
+
+        val resolvedCurrent = currentPath.ifEmpty { homePath }
+        val parentPath = computeParentPath(resolvedCurrent)
+        val folders = entriesByName.entries
+            .map { (name, isGit) ->
+                val fullPath = if (resolvedCurrent == "/") "/$name" else "$resolvedCurrent/$name"
+                RemoteFolderEntry(name = name, fullPath = fullPath, isGitRepo = isGit)
+            }
+            .sortedWith(
+                compareByDescending<RemoteFolderEntry> { it.isGitRepo }
+                    .thenBy { it.name.lowercase() }
+                    .thenBy { it.name }
+            )
+            .take(200)
+
+        return RemoteFolderListing(
+            currentPath = resolvedCurrent,
+            homePath = homePath,
+            parentPath = parentPath,
+            folders = folders,
+        )
+    }
+
+    internal fun computeParentPath(path: String): String? {
+        val norm = TeamOrbitHelper.normalizePath(path)
+        if (norm.isEmpty() || norm == "/" || norm == "~") return null
+        val slash = norm.lastIndexOf('/')
+        return when {
+            slash < 0 -> null
+            slash == 0 -> "/"
+            else -> norm.substring(0, slash)
+        }
+    }
+
+    /**
      * Safely single-quotes a string for POSIX `sh`.
      */
     fun shellQuote(arg: String): String {

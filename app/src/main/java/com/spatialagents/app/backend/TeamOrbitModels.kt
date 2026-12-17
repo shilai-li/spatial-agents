@@ -89,6 +89,37 @@ object TeamOrbitHelper {
         return trimmed.trimEnd('/')
     }
 
+    /**
+     * Resolves [selectedPath] against [existingPaths] so selecting `/srv/dev/Projects/app`
+     * matches an already-listed `~/Projects/app` workspace (and vice versa) without creating
+     * duplicate sidebar rows.
+     */
+    fun resolveEquivalentWorkspacePath(
+        selectedPath: String,
+        existingPaths: Collection<String>,
+        homePath: String? = null,
+    ): String {
+        val norm = normalizePath(selectedPath)
+        if (norm.isEmpty()) return ""
+        val normalizedExisting = existingPaths.map { normalizePath(it) }
+        if (norm in normalizedExisting) return norm
+
+        val normHome = homePath?.let { normalizePath(it) }?.takeIf { it.isNotEmpty() && it != "~" }
+        if (normHome != null) {
+            val alias = when {
+                norm == normHome -> "~"
+                norm.startsWith("$normHome/") -> "~/" + norm.removePrefix("$normHome/")
+                norm == "~" -> normHome
+                norm.startsWith("~/") -> "$normHome/" + norm.removePrefix("~/")
+                else -> null
+            }
+            if (alias != null && alias in normalizedExisting) {
+                return alias
+            }
+        }
+        return norm
+    }
+
     fun projectNameFromPath(path: String): String {
         val norm = normalizePath(path)
         if (norm.isBlank() || norm == "~") return "home"

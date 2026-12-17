@@ -149,6 +149,12 @@ class SwitchableAgentBackend(
     ): Result<List<AgentSession>> =
         activeBackend.launchTeam(workspacePath, slots, sharedGoal)
 
+    override suspend fun listFolders(
+        path: String?,
+        includeHidden: Boolean,
+    ): Result<RemoteFolderListing> =
+        activeBackend.listFolders(path, includeHidden)
+
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> =
         activeBackend.sendPrompt(agentId, prompt)
 

@@ -226,6 +226,56 @@ class DemoAgentBackend(
         return Result.success(spawned)
     }
 
+    override suspend fun listFolders(
+        path: String?,
+        includeHidden: Boolean,
+    ): Result<RemoteFolderListing> {
+        val homePath = "~"
+        val norm = TeamOrbitHelper.normalizePath(path.orEmpty().ifBlank { homePath })
+        val homeChildren = buildList {
+            add(RemoteFolderEntry("Projects", "~/Projects", isGitRepo = false))
+            add(RemoteFolderEntry("Documents", "~/Documents", isGitRepo = false))
+            add(RemoteFolderEntry("Desktop", "~/Desktop", isGitRepo = false))
+            add(RemoteFolderEntry("Downloads", "~/Downloads", isGitRepo = false))
+            if (includeHidden) {
+                add(RemoteFolderEntry(".config", "~/.config", isGitRepo = false))
+            }
+        }
+        val projectChildren = listOf(
+            RemoteFolderEntry("spatial-agents", "~/Projects/spatial-agents", isGitRepo = true),
+            RemoteFolderEntry("herdr-core", "~/Projects/herdr-core", isGitRepo = true),
+            RemoteFolderEntry("gliff-space", "~/Projects/gliff-space", isGitRepo = true),
+            RemoteFolderEntry("dotfiles", "~/Projects/dotfiles", isGitRepo = true),
+        )
+        val rawFolders = when (norm) {
+            "~" -> homeChildren
+            "~/Projects" -> projectChildren
+            "~/Documents",
+            "~/Desktop",
+            "~/Downloads",
+            "~/.config",
+            "~/Projects/spatial-agents",
+            "~/Projects/herdr-core",
+            "~/Projects/gliff-space",
+            "~/Projects/dotfiles",
+            -> emptyList()
+            else -> return Result.failure(IllegalArgumentException("Folder not found in demo host: $norm"))
+        }
+        val sorted = rawFolders.sortedWith(
+            compareByDescending<RemoteFolderEntry> { it.isGitRepo }
+                .thenBy { it.name.lowercase() }
+                .thenBy { it.name }
+        )
+        return Result.success(
+            RemoteFolderListing(
+                currentPath = norm,
+                homePath = homePath,
+                parentPath = HerdrCoreParser.computeParentPath(norm),
+                folders = sorted,
+            )
+        )
+    }
+
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty()) {
