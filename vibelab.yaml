@@ -34,7 +34,7 @@ version:
 
 build:
   repo_url: "https://github.com/shilai-li/spatial-agents"
-  repo_visibility: "public"
+  repo_visibility: "private"
   tech_stack: "android_spatial"
   ai_tool: "Antigravity"
   ai_model: "Gemini"
