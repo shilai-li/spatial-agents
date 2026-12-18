@@ -34,9 +34,11 @@ import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
 import com.spatialagents.app.ui.AgentPodScreen
 import com.spatialagents.app.ui.AppLanguageController
+import com.spatialagents.app.ui.RightDockController
 import com.spatialagents.app.ui.RoomModeStageScreen
 import com.spatialagents.app.ui.SpatialAgentsTheme
 import com.spatialagents.app.ui.SwarmOrbitDeskScreen
+import com.spatialagents.app.ui.TerminalDeckController
 import com.spatialagents.app.ui.UiThemeController
 import kotlinx.coroutines.launch
 
@@ -52,6 +54,7 @@ object SpatialWindows {
     const val SWARM_ORBIT_DESK_ID = "swarm_orbit_desk"
     const val ACCOUNT_QUOTA_ID = "account_quota"
     const val ROOM_MODE_STAGE_ID = "room_mode_stage"
+    const val TERMINAL_DECK_TAG = "terminal_deck"
     const val EXTRA_AGENT_ID = "agent_id"
 
     @Volatile
@@ -91,12 +94,8 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
             AgentHubScreen(
                 backend = backend,
                 onPopOutAgent = { agentId ->
-                    SpatialWindows.setNextDetailAnchor(SpatialWindows.MAIN_HUB_ID)
-                    navigator.openWindowContainer(
-                        id = SpatialWindows.AGENT_DETAIL_ID,
-                        tag = agentId,
-                        bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to agentId),
-                    )
+                    TerminalDeckController.open(agentId)
+                    RightDockController.onTerminalOpened()
                 },
                 onOpenDeskOrbit = {
                     navigator.openWindowContainer(
@@ -105,10 +104,7 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                     )
                 },
                 onOpenAccountQuota = {
-                    navigator.openWindowContainer(
-                        id = SpatialWindows.ACCOUNT_QUOTA_ID,
-                        tag = "account_quota",
-                    )
+                    RightDockController.openQuota()
                 },
                 onEnterRoomMode = {
                     coroutineScope.launch {
@@ -160,7 +156,13 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
             AgentDetailScreen(
                 backend = backend,
                 agentId = agentId,
-                onCloseWindow = { navigator.closeWindowContainer() },
+                enableTaskStack = true,
+                clearDeckOnDispose = true,
+                onCloseWindow = {
+                    TerminalDeckController.closeAll()
+                    RightDockController.onTerminalClosed()
+                    navigator.closeWindowContainer()
+                },
             )
         }
     }
@@ -242,12 +244,8 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
             SwarmOrbitDeskScreen(
                 backend = backend,
                 onOpenAgentDetail = { agentId ->
-                    SpatialWindows.setNextDetailAnchor(SpatialWindows.MAIN_HUB_ID)
-                    navigator.openWindowContainer(
-                        id = SpatialWindows.AGENT_DETAIL_ID,
-                        tag = agentId,
-                        bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to agentId),
-                    )
+                    TerminalDeckController.open(agentId)
+                    RightDockController.onTerminalOpened()
                 },
                 onDockBack = { navigator.closeWindowContainer() },
             )
@@ -300,9 +298,10 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                 backend = backend,
                 anchorStore = anchorStore,
                 onOpenAgentDetail = { id ->
+                    TerminalDeckController.open(id)
                     navigator.openWindowContainer(
                         id = SpatialWindows.AGENT_DETAIL_ID,
-                        tag = id,
+                        tag = SpatialWindows.TERMINAL_DECK_TAG,
                         bundle = bundleOf(SpatialWindows.EXTRA_AGENT_ID to id),
                     )
                 },

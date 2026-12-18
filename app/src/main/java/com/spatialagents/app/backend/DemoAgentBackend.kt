@@ -54,10 +54,53 @@ class DemoAgentBackend(
     private val runningLogScript = listOf(
         LogLevel.TOOL to "rg --files src/spatial/window_manager",
         LogLevel.STDOUT to "Found 14 source files across 3 modules",
-        LogLevel.INFO to "Diffing WindowContainer placement policy against 6.3.4 constraints",
-        LogLevel.TOOL to "./gradlew :core:testDebugUnitTest --tests '*Placement*'",
+        LogLevel.INFO to "Diffing WindowContainer placement policy against PICO SDK 6.3.4",
+        LogLevel.TOOL to "./gradlew :app:testDebugUnitTest --tests '*Placement*'",
         LogLevel.STDOUT to "PlacementPolicyTest > rightOfMainWindow PASSED (42ms)",
         LogLevel.INFO to "Preparing next patch hunk for spatial focus handoff",
+    )
+
+    private val roleLogScripts: Map<String, List<Pair<LogLevel, String>>> = mapOf(
+        "architect" to listOf(
+            LogLevel.TOOL to "rg 'WindowContainer|Placement' app/src/main/java",
+            LogLevel.STDOUT to "Verified reciprocal 72dp right-chain anchors (Terminal ↔ Quota)",
+            LogLevel.INFO to "Checking Cloud Crystal translucent glass compliance (0 opaque fills)",
+            LogLevel.TOOL to "git diff --stat HEAD~1",
+            LogLevel.STDOUT to "4 files changed, 128 insertions(+), 19 deletions(-)",
+            LogLevel.INFO to "Architecture boundary clean — ready for specialist handoff",
+        ),
+        "builder" to listOf(
+            LogLevel.TOOL to "./gradlew :app:compileDebugKotlin --parallel",
+            LogLevel.STDOUT to "BUILD SUCCESSFUL in 3.8s (arm64-v8a JNI bundled)",
+            LogLevel.INFO to "Streaming SpatialHoverEffectGroup 120ms frosted capsule polish",
+            LogLevel.TOOL to "adb shell pidof com.spatialagents.app",
+            LogLevel.STDOUT to "Headset hot-reload healthy · 90fps frame pacing locked",
+            LogLevel.INFO to "Packaging incremental changeset for QA verification",
+        ),
+        "qa" to listOf(
+            LogLevel.TOOL to "./gradlew testDebugUnitTest",
+            LogLevel.STDOUT to "116 tests completed, 0 failed (BotPaneBinding, SpatialTutorial, Localization)",
+            LogLevel.TOOL to "cargo test --workspace --manifest-path rust/Cargo.toml",
+            LogLevel.STDOUT to "test result: ok. 24 passed; 0 failed; russh TOFU pinning verified",
+            LogLevel.INFO to "Validating eye-focus hover capsules & +48dp Z modal occlusion",
+            LogLevel.STDOUT to "All PICO Space Pro headset smoke checks GREEN ✓",
+        ),
+        "reviewer" to listOf(
+            LogLevel.TOOL to "git diff --check && grep -rn 'PRIVATE KEY' app/",
+            LogLevel.STDOUT to "Security scan clean: 0 leaked secrets, 0 hardcoded host IPs",
+            LogLevel.INFO to "Auditing EN / 中文 bilingual string completeness across all dialogs",
+            LogLevel.STDOUT to "PR #42 review: zero blocking comments — Cloud Crystal parity 100%",
+            LogLevel.INFO to "Checking Demo Mode offline fallback resilience",
+            LogLevel.STDOUT to "Approved architecture & accessibility checklist ✓",
+        ),
+        "release" to listOf(
+            LogLevel.TOOL to "cargo build --release --target aarch64-linux-android",
+            LogLevel.STDOUT to "Built libspatial_agents_core.so (3.9 MB stripped arm64-v8a)",
+            LogLevel.INFO to "Verifying herdr-core v0.4 JSON schema compatibility",
+            LogLevel.STDOUT to "Staging dry-run passed with 0 destructive migrations",
+            LogLevel.TOOL to "sha256sum app/build/outputs/apk/debug/app-debug.apk",
+            LogLevel.STDOUT to "Artifact integrity verified — ready for release sign-off",
+        ),
     )
 
     init {
@@ -463,7 +506,18 @@ class DemoAgentBackend(
         val requiresApproval = lower.contains("deploy") ||
             lower.contains("delete") ||
             lower.contains("push") ||
-            lower.contains("migrate")
+            lower.contains("migrate") ||
+            trimmed.contains("发布") ||
+            trimmed.contains("部署") ||
+            trimmed.contains("删除") ||
+            trimmed.contains("迁移")
+        val triggersError = !requiresApproval && (
+            lower.contains("error") ||
+                lower.contains("fail") ||
+                lower.contains("crash") ||
+                trimmed.contains("报错") ||
+                trimmed.contains("故障")
+            )
 
         if (requiresApproval) {
             val approval = PendingApproval(
@@ -482,6 +536,18 @@ class DemoAgentBackend(
                 )
             }
             appendLog(agentId, LogLevel.WARN, "Paused for human approval: ${approval.summary}")
+        } else if (triggersError) {
+            val errDetail = "Simulated failure while running '$trimmed' (exit code 1) — tap Retry to recover"
+            updateAgent(agentId) {
+                it.copy(
+                    status = AgentStatus.ERROR,
+                    currentTask = "Failed: $trimmed",
+                    pendingApproval = null,
+                    lastError = errDetail,
+                    updatedAtMs = clock(),
+                )
+            }
+            appendLog(agentId, LogLevel.ERROR, errDetail)
         } else {
             updateAgent(agentId) {
                 it.copy(
@@ -497,6 +563,17 @@ class DemoAgentBackend(
                 LogLevel.INFO,
                 "Accepted prompt (${current.name}): planning execution steps..."
             )
+            when {
+                lower.contains("test") || lower.contains("build") || lower.contains("apk") ||
+                    trimmed.contains("测试") || trimmed.contains("构建") -> {
+                    appendLog(agentId, LogLevel.TOOL, "./gradlew testDebugUnitTest assembleDebug")
+                    appendLog(agentId, LogLevel.STDOUT, "✓ All unit tests passed · APK assembled cleanly")
+                }
+                lower.contains("review") || lower.contains("audit") || trimmed.contains("审查") -> {
+                    appendLog(agentId, LogLevel.TOOL, "git diff --stat && layout-audit --cloud-crystal")
+                    appendLog(agentId, LogLevel.STDOUT, "✓ Reviewed 6 files · 0 visual regressions found")
+                }
+            }
         }
         return Result.success(Unit)
     }
@@ -534,6 +611,42 @@ class DemoAgentBackend(
         }
         appendLog(target.id, LogLevel.WARN, "Approval gate triggered: ${approval.command}")
         return target.id
+    }
+
+    /**
+     * Demo-only helper to transition a target agent into [AgentStatus.ERROR] so the user can
+     * watch the coral-red error wire & forward step-out and test one-tap `Retry` recovery.
+     */
+    fun triggerDemoError(preferredAgentId: String? = null): String? {
+        val current = _agents.value
+        val target = preferredAgentId?.let { id -> current.firstOrNull { it.id == id } }
+            ?: current.firstOrNull { it.id == "agent-tests" }
+            ?: current.firstOrNull { it.status == AgentStatus.RUNNING }
+            ?: current.firstOrNull()
+            ?: return null
+        val now = clock()
+        val diag = "TimeoutException: russh channel keepalive timed out after 5000ms (tap Retry to recover)"
+        updateAgent(target.id) {
+            it.copy(
+                status = AgentStatus.ERROR,
+                currentTask = "Failed: headset SSH integration suite timed out",
+                pendingApproval = null,
+                lastError = diag,
+                updatedAtMs = now,
+            )
+        }
+        appendLog(target.id, LogLevel.TOOL, "cargo test --workspace --test ssh_keepalive")
+        appendLog(target.id, LogLevel.ERROR, diag)
+        return target.id
+    }
+
+    /**
+     * Restores the initial 4-agent Demo Mode swarm and fresh seeded logs.
+     */
+    fun resetDemoSwarm() {
+        logFlows.clear()
+        _agents.value = initialAgents()
+        seedInitialLogs()
     }
 
     override suspend fun approve(agentId: String): Result<Unit> {
@@ -639,9 +752,22 @@ class DemoAgentBackend(
         val step = tickCounter.getAndIncrement()
         val runningAgents = _agents.value.filter { it.status == AgentStatus.RUNNING }
         for ((index, agent) in runningAgents.withIndex()) {
-            val (level, text) = runningLogScript[((step + index) % runningLogScript.size).toInt()]
+            val script = logScriptFor(agent)
+            val (level, text) = script[((step + index) % script.size).toInt()]
             appendLog(agent.id, level, text)
             updateAgent(agent.id) { it.copy(updatedAtMs = clock()) }
+        }
+    }
+
+    private fun logScriptFor(agent: AgentSession): List<Pair<LogLevel, String>> {
+        val key = "${agent.name} ${agent.role}".lowercase()
+        return when {
+            key.contains("qa") || key.contains("test") -> roleLogScripts["qa"] ?: runningLogScript
+            key.contains("review") || key.contains("doc") -> roleLogScripts["reviewer"] ?: runningLogScript
+            key.contains("release") || key.contains("deploy") -> roleLogScripts["release"] ?: runningLogScript
+            key.contains("build") || key.contains("dev") -> roleLogScripts["builder"] ?: runningLogScript
+            key.contains("architect") || key.contains("refactor") -> roleLogScripts["architect"] ?: runningLogScript
+            else -> runningLogScript
         }
     }
 

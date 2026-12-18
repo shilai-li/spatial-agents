@@ -212,6 +212,20 @@ class SwitchableAgentBackend(
     fun triggerDemoApproval(agentId: String? = null): String? =
         (activeBackend as? DemoAgentBackend)?.triggerDemoApproval(agentId)
 
+    /**
+     * Triggers an interactive error state on a demo agent during Demo Mode so the user can
+     * observe the coral-red error step-forward and test one-tap `Retry` recovery.
+     */
+    fun triggerDemoError(agentId: String? = null): String? =
+        (activeBackend as? DemoAgentBackend)?.triggerDemoError(agentId)
+
+    /**
+     * Restores the initial offline Demo Mode swarm & logs. No-op in Live SSH mode.
+     */
+    fun resetDemoSwarm() {
+        (activeBackend as? DemoAgentBackend)?.resetDemoSwarm()
+    }
+
     override fun close() {
         collectorJobs.forEach { it.cancel() }
         logRelayJobs.values.forEach { it.cancel() }

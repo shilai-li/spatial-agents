@@ -321,6 +321,48 @@
   .tut-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(28, 30, 33, 0.24); }
   .tut-dot.active { width: 8px; height: 8px; background: var(--pico-blue); }
 
+  /* ── 0. LEFT-SIDE DEMO SHOWCASE WINDOW (DEMO_SHOWCASE_ID, Placement.left + 72dp) ── */
+  #winDemo {
+    width: 248px;
+    transform-origin: right center;
+    transform: perspective(1500px) rotateY(16deg);
+  }
+  .demo-win-body {
+    height: 528px;
+    padding: 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .demo-menu-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .demo-menu-row {
+    width: 100%;
+    text-align: left;
+    border: none;
+    border-radius: 14px;
+    background: transparent;
+    padding: 7px 9px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: inherit;
+    transition: background-color 120ms ease;
+  }
+  .demo-menu-row:hover { background: var(--hover-capsule); }
+  .demo-menu-row.active { background: var(--hover-capsule); }
+  .demo-menu-ico { font-size: 13px; font-weight: 800; width: 16px; text-align: center; flex-shrink: 0; }
+  .demo-menu-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .demo-menu-t { font-size: 11.5px; font-weight: 700; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .demo-menu-d { font-size: 9.5px; color: var(--ink-secondary); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
   /* ── 1. MAIN PLANAR HUB WINDOW (MAIN_HUB_ID) ── */
   #winHub { width: 920px; }
   .hub-body {
@@ -671,7 +713,11 @@
   }
 
   /* ── 2. RIGHT-SIDE LIVE TERMINAL WINDOW (AGENT_DETAIL_ID) ── */
-  #winTerminal { width: 410px; }
+  #winTerminal {
+    width: 410px;
+    transform-origin: left center;
+    transform: perspective(1500px) rotateY(-16deg);
+  }
   .term-body {
     height: 420px;
     padding: 12px 14px;
@@ -705,11 +751,132 @@
   }
   .term-line { margin-bottom: 3px; word-break: break-word; }
   .term-line.cmd { color: var(--pico-blue); font-weight: 700; }
+  .term-stack-strip {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(28, 30, 33, 0.08);
+    scrollbar-width: none;
+  }
+  .term-stack-strip.visible { display: flex; }
+  .term-stack-strip::-webkit-scrollbar { display: none; }
+  .term-stack-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 4px 3px 8px;
+    border-radius: 13px;
+    background: transparent;
+    color: var(--ink-primary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 120ms ease;
+    border: none;
+    font-family: inherit;
+  }
+  .term-stack-pill:hover, .term-stack-pill.active {
+    background: rgba(255, 255, 255, 0.92);
+  }
+  .term-stack-pill.active {
+    color: var(--pico-blue);
+    font-weight: 700;
+  }
+  .term-stack-pill-x {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background-color 100ms ease, color 100ms ease;
+  }
+  .term-stack-pill-x:hover {
+    background: rgba(220, 38, 38, 0.14);
+    color: var(--pico-red);
+  }
+  .term-stack-view {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .term-stack-view.visible { display: flex; }
+  .term-stack-cards {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 2px 2px 4px;
+  }
+  .term-stack-card {
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 140ms ease, border-color 120ms ease;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  }
+  .term-stack-card:hover {
+    background: rgba(255, 255, 255, 0.95);
+    border-color: rgba(37, 99, 235, 0.42);
+  }
+  .term-stack-card.active {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(37, 99, 235, 0.55);
+  }
+  .term-stack-preview {
+    border-radius: 10px;
+    background: rgba(248, 250, 252, 0.82);
+    border: 1px solid rgba(28, 30, 33, 0.08);
+    padding: 6px 8px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.8px;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .term-stack-preview-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .term-stack-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(28, 30, 33, 0.08);
+  }
   .term-line.ok { color: var(--pico-green); font-weight: 600; }
   .term-line.warn { color: var(--pico-amber); font-weight: 600; }
 
   /* ── 3. RIGHT-SIDE ACCOUNT QUOTA WINDOW (ACCOUNT_QUOTA_ID, 520×576 proportions) ── */
-  #winQuota { width: 346px; }
+  #winQuota {
+    width: 346px;
+    transform-origin: left center;
+    transform: perspective(1500px) rotateY(-16deg);
+  }
   .quota-body {
     height: 416px;
     padding: 12px 14px;
@@ -1103,6 +1270,84 @@
 <div id="sharedSpaceLayer">
   <div id="spatialWorld">
 
+    <!-- 0. LEFT-SIDE DEMO SHOWCASE WINDOW (DEMO_SHOWCASE_ID · Placement.left + 72dp) -->
+    <div class="spatial-win" id="winDemo" data-win="demo">
+      <div class="planar-glass demo-win-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0">
+            <span class="dot" style="background:#16a34a"></span>
+            <div style="min-width:0">
+              <strong style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-i18n="demoWinTitle">Demo Showcase</strong>
+              <span style="font-size:9.5px;color:var(--ink-muted);display:block" data-i18n="demoWinSub">Offline interactive presets</span>
+            </div>
+          </div>
+          <button class="eye-btn xs red" id="btnCloseDemoWin" data-i18n="closeBtn" type="button">Close</button>
+        </div>
+        <div class="h-divider"></div>
+        <div class="demo-menu-list">
+          <button class="demo-menu-row" id="btnHubDemo" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-blue)">▶</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" id="demoWinTourTitle" data-i18n="demoTourTitle">Guided Showcase Tour</span>
+              <span class="demo-menu-d" data-i18n="demoTourDesc">Auto-walkthrough of orbit, approval, 3D quota &amp; desk mode</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnHubStory" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-green)">▶</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoStoryTitle">Collaboration Story</span>
+              <span class="demo-menu-d" data-i18n="demoStoryDesc">Watch Orchestrator grow wires &amp; hand off tasks</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnDemoScCollab" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-green)">⚡</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoScCollab">Live 4-Bot Collab</span>
+              <span class="demo-menu-d" data-i18n="demoCollabDesc">Dispatch mission across 4 bots with real green pips</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnDemoScApproval" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-amber)">⚠</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoScApproval">Approval Gate (+Z)</span>
+              <span class="demo-menu-d" data-i18n="demoAppDesc">Step a bot forward in +Z for Approve shockwave</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnDemoScError" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-red)">✕</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoScError">Error &amp; Retry</span>
+              <span class="demo-menu-d" data-i18n="demoErrDesc">Simulate timeout error &amp; stack trace to test Retry</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnDemoScQuota" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-blue)">◔</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoScQuota">Low Quota (3D)</span>
+              <span class="demo-menu-d" data-i18n="demoQuotaDesc">Open 3D glass-capsule Quota window (Claude 0%)</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnMissionIdea" type="button">
+            <span class="demo-menu-ico" style="color:var(--pico-blue)">✦</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoIdeaTitle">Cycle Mission Idea</span>
+              <span class="demo-menu-d" data-i18n="demoIdeaDesc">Rotate curated EN / 中文 prompts in Mission bar</span>
+            </span>
+          </button>
+          <button class="demo-menu-row" id="btnDemoScReset" type="button">
+            <span class="demo-menu-ico" style="color:var(--ink-secondary)">↻</span>
+            <span class="demo-menu-txt">
+              <span class="demo-menu-t" data-i18n="demoScReset">Reset Demo</span>
+              <span class="demo-menu-d" data-i18n="demoResetDesc">Restore healthy quotas &amp; 4 initial demo agents</span>
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="win-grab-bar" style="pointer-events:none;opacity:0.45" title="Sticks to Hub left edge">
+        <div class="grab-pill"></div>
+      </div>
+    </div>
+
     <!-- 1. MAIN PLANAR HUB (MAIN_HUB_ID) -->
     <div class="spatial-win" id="winHub" data-win="hub">
       <div class="planar-glass hub-body" id="hubGlassCard">
@@ -1115,6 +1360,8 @@
           <div style="display:flex;align-items:center;gap:4px">
             <span id="hubWsChip" style="font-size:12px;font-weight:700">spatial-agents</span>
             <span id="hubSwarmCount" style="font-size:11px;font-weight:700;color:var(--pico-blue)">· 1+3 Neural Swarm</span>
+            <span class="bar-divider" id="divHeaderDemoWin"></span>
+            <button class="eye-btn xs blue" id="btnHeaderDemoWin" data-i18n="demoWinChip" type="button">✦ Demo</button>
             <span class="bar-divider"></span>
             <button class="eye-btn xs muted" id="btnHeaderTutorial" data-i18n="tutorialBtn" type="button">? Tutorial</button>
             <span class="bar-divider"></span>
@@ -1139,10 +1386,6 @@
             <div class="hub-stage-hdr">
               <span class="mono" id="hubStagePath" style="flex:1;min-width:0;font-size:10px;color:var(--ink-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">~/Projects/spatial-agents</span>
               <div style="display:flex;align-items:center;gap:1px;flex-shrink:0">
-                <button class="eye-btn xs blue" id="btnHubDemo" type="button">▶ Demo</button>
-                <span class="bar-divider" id="divHubDemo"></span>
-                <button class="eye-btn xs green" id="btnHubStory" data-i18n="stageStory" type="button">▶ Story</button>
-                <span class="bar-divider" id="divHubStory"></span>
                 <button class="eye-btn xs muted" id="btnHubReplayLaunch" data-i18n="stageLaunch" type="button">↺ Launch</button>
                 <span class="bar-divider"></span>
                 <button class="eye-btn xs blue" id="btnHubCoreSculpture" type="button">✦ Gyro Rings</button>
@@ -1263,32 +1506,50 @@
       </div>
     </div>
 
-    <!-- 2. RIGHT-SIDE LIVE TERMINAL WINDOW (AGENT_DETAIL_ID) -->
+    <!-- 2. RIGHT-SIDE LIVE TERMINAL WINDOW (AGENT_DETAIL_ID — Single Reused iOS Task Stack Deck) -->
     <div class="spatial-win hidden-win" id="winTerminal" data-win="term">
       <div class="planar-glass term-body">
+        <div class="term-stack-strip" id="termStackStrip"></div>
+
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <div style="display:flex;align-items:center;gap:6px;min-width:0">
-            <span class="dot" id="termStatusDot" style="background:#16a34a"></span>
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1">
+            <span class="dot" id="termStatusDot" style="background:#16a34a;flex-shrink:0"></span>
             <strong id="termTitle" style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Builder · claude</strong>
-            <span class="mono" id="termStatusLabel" style="font-size:10px;color:var(--pico-green);font-weight:700">RUNNING</span>
+            <span class="mono" id="termStatusLabel" style="font-size:10px;color:var(--pico-green);font-weight:700;flex-shrink:0">RUNNING</span>
           </div>
-          <button class="eye-btn xs red" id="btnCloseTerm" data-i18n="closeBtn" type="button">Close</button>
-        </div>
-
-        <div class="term-approval" id="termApprovalBox">
-          <div style="font-size:11px;font-weight:700;color:var(--pico-amber)" id="termApprovalTitle" data-i18n="termApprovalTitle">⚠ Approval Required — Run verification command</div>
-          <div class="mono" style="font-size:10px;color:var(--ink-secondary)" id="termApprovalCmd">./gradlew testDebugUnitTest assembleDebug</div>
-          <div style="display:flex;gap:4px">
-            <button class="eye-btn xs green" id="btnTermApprove" data-i18n="approveIconBtn" type="button">✓ Approve</button>
-            <button class="eye-btn xs red" id="btnTermReject" data-i18n="rejectIconBtn" type="button">✕ Reject</button>
+          <div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
+            <button class="eye-btn xs" id="btnTermStack" type="button">⊞ Stack (1)</button>
+            <button class="eye-btn xs red" id="btnCloseTerm" data-i18n="closeBtn" type="button">Close</button>
           </div>
         </div>
 
-        <div class="term-log" id="termLogOutput"></div>
+        <div class="term-stack-view" id="termStackView">
+          <div class="term-stack-cards" id="termStackCards"></div>
+          <div class="term-stack-footer">
+            <span id="termStackFooterText" style="font-size:10.5px;color:var(--ink-secondary)">1 open · Tap a card to focus</span>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button class="eye-btn xs blue" id="btnTermStackBack" data-i18n="termStackBack" type="button">Back to Terminal</button>
+              <button class="eye-btn xs red" id="btnTermStackCloseAll" data-i18n="closeAllBtn" type="button">Close All</button>
+            </div>
+          </div>
+        </div>
 
-        <div style="display:flex;gap:6px;align-items:center">
-          <input class="crystal-input" id="termPromptInput" data-i18n-placeholder="termPromptPlaceholder" type="text" placeholder="Send prompt to agent…" />
-          <button class="eye-btn xs blue" id="btnTermSend" data-i18n="sendBtn" type="button">Send</button>
+        <div id="termLivePane" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+          <div class="term-approval" id="termApprovalBox">
+            <div style="font-size:11px;font-weight:700;color:var(--pico-amber)" id="termApprovalTitle" data-i18n="termApprovalTitle">⚠ Approval Required — Run verification command</div>
+            <div class="mono" style="font-size:10px;color:var(--ink-secondary)" id="termApprovalCmd">./gradlew testDebugUnitTest assembleDebug</div>
+            <div style="display:flex;gap:4px">
+              <button class="eye-btn xs green" id="btnTermApprove" data-i18n="approveIconBtn" type="button">✓ Approve</button>
+              <button class="eye-btn xs red" id="btnTermReject" data-i18n="rejectIconBtn" type="button">✕ Reject</button>
+            </div>
+          </div>
+
+          <div class="term-log" id="termLogOutput"></div>
+
+          <div style="display:flex;gap:6px;align-items:center">
+            <input class="crystal-input" id="termPromptInput" data-i18n-placeholder="termPromptPlaceholder" type="text" placeholder="Send prompt to agent…" />
+            <button class="eye-btn xs blue" id="btnTermSend" data-i18n="sendBtn" type="button">Send</button>
+          </div>
         </div>
       </div>
       <div class="win-grab-bar" data-drag-win="term" data-i18n-title="dragTermTitle" title="Drag Terminal window">
@@ -1689,6 +1950,29 @@
       stageLaunch: '↺ Launch',
       stageDockOrbit: '↺ Dock Orbit',
       stageDeskWindow: '✦ Desk Window',
+      demoWinChip: '✦ Demo',
+      demoWinTitle: 'Demo Showcase',
+      demoWinSub: 'Offline interactive presets',
+      demoTourTitle: 'Guided Showcase Tour',
+      demoTourDesc: 'Auto-walkthrough of orbit, approval, 3D quota & desk mode',
+      demoStoryTitle: 'Collaboration Story',
+      demoStoryDesc: 'Watch Orchestrator grow wires & hand off tasks',
+      demoCollabDesc: 'Dispatch mission across 4 bots with real green pips',
+      demoAppDesc: 'Step a bot forward in +Z for Approve shockwave',
+      demoErrDesc: 'Simulate timeout error & stack trace to test Retry',
+      demoQuotaDesc: 'Open 3D glass-capsule Quota window (Claude 0%)',
+      demoIdeaTitle: 'Cycle Mission Idea',
+      demoIdeaDesc: 'Rotate curated EN / 中文 prompts in Mission bar',
+      demoResetDesc: 'Restore healthy quotas & 4 initial demo agents',
+      demoBarLbl: 'DEMO',
+      demoScCollab: 'Live 4-Bot Collab',
+      demoScApproval: 'Approval Gate (+Z)',
+      demoScError: 'Error & Retry',
+      demoScQuota: 'Low Quota (3D)',
+      demoScReset: 'Reset Demo',
+      missionIdeaBtn: '✦ Idea',
+      toastDemoError: 'Simulated timeout error — tap Retry or inspect Terminal.',
+      toastDemoReset: 'Demo swarm reset — healthy quotas & 4 initial agents restored.',
       core_torus_knot: 'Torus Knot',
       core_crystal_prism: 'Crystal',
       core_gyro_rings: 'Gyro Rings',
@@ -1734,6 +2018,13 @@
       dragTermTitle: 'Drag Terminal window',
       closeTermTitle: 'Close Terminal',
       closeBtn: 'Close',
+      closeAllBtn: 'Close All',
+      termStackBtn: '⊞ Stack ({n})',
+      termStackTitle: 'Terminal Task Stack',
+      termStackFooter: '{n} open · Tap a card to focus',
+      termStackBack: 'Back to Terminal',
+      termStackActive: 'Active',
+      termStackEmptyPreview: 'Live PTY ready — tap to focus',
       doneBtn: 'Done',
       cancelBtn: 'Cancel',
       closeWsTitle: 'Close Workspace?',
@@ -1941,6 +2232,29 @@
       stageLaunch: '↺ 启动动画',
       stageDockOrbit: '↺ 归位轨道',
       stageDeskWindow: '✦ 桌面窗口',
+      demoWinChip: '✦ 演示',
+      demoWinTitle: '演示控制台',
+      demoWinSub: '离线交互场景列表',
+      demoTourTitle: '全景引导演示',
+      demoTourDesc: '自动串联演示蜂群、审批、3D 额度与桌面模式',
+      demoStoryTitle: '协作故事演绎',
+      demoStoryDesc: '观看调度核心建立神经连线与机器人协作交接',
+      demoCollabDesc: '向 4 个专职机器人分发任务并触发真实绿色消息流',
+      demoAppDesc: '触发高风险门控，机器人向前突出等待审批',
+      demoErrDesc: '模拟超时故障与错误堆栈，体验一键重试恢复',
+      demoQuotaDesc: '打开 3D 玻璃胶囊额度窗口（Claude 0%）',
+      demoIdeaTitle: '切换任务灵感',
+      demoIdeaDesc: '轮换底部协同任务栏中的精选双语示范指令',
+      demoResetDesc: '恢复健康额度与初始 4 代理演示状态',
+      demoBarLbl: '演示场景',
+      demoScCollab: '4 机器人协同',
+      demoScApproval: '审批拦截突出',
+      demoScError: '故障与自愈',
+      demoScQuota: '3D 额度告警',
+      demoScReset: '重置演示',
+      missionIdeaBtn: '✦ 灵感',
+      toastDemoError: '已模拟超时故障 — 点击“重试”或打开“终端”查看堆栈。',
+      toastDemoReset: '已重置演示蜂群 — 已恢复健康额度与初始代理。',
       core_torus_knot: '环面结',
       core_crystal_prism: '冰晶棱柱',
       core_gyro_rings: '陀螺星环',
@@ -1986,6 +2300,13 @@
       dragTermTitle: '拖动终端窗口',
       closeTermTitle: '关闭终端',
       closeBtn: '关闭',
+      closeAllBtn: '全部关闭',
+      termStackBtn: '⊞ 堆叠 ({n})',
+      termStackTitle: '终端任务堆叠',
+      termStackFooter: '共 {n} 个终端 · 点击卡片切换前台',
+      termStackBack: '返回当前终端',
+      termStackActive: '当前',
+      termStackEmptyPreview: '实时终端就绪 — 点击切换至前台',
       doneBtn: '完成',
       cancelBtn: '取消',
       closeWsTitle: '关闭工作空间？',
@@ -2527,18 +2848,20 @@
   const SIDE_GAP = 46; // 72 dp scaled
   const BOTTOM_GAP = 84; // 128 dp scaled
   const HUB_W = 920, HUB_H = 552;
-  const TERM_W = 410, QUOTA_W = 346, DESK_W = 390;
+  const DEMO_W = 248, TERM_W = 410, QUOTA_W = 346, DESK_W = 390;
 
   function computeInitialFitZoom() {
-    const zw = (window.innerWidth - 52) / (HUB_W + 96);
+    const zw = (window.innerWidth - 52) / (HUB_W + DEMO_W + SIDE_GAP + 72);
     const zh = (window.innerHeight - 92) / (HUB_H + 92);
     return Math.min(1.0, Math.max(0.66, Math.min(zw, zh)));
   }
   camState.zoom = camState.targetZoom = computeInitialFitZoom();
+  camState.panX = camState.targetPanX = 88;
 
   let topZ = 20;
   const winPos = {
     hub:   { x: -HUB_W / 2, y: -302, z: 20 },
+    demo:  { x: -HUB_W / 2 - SIDE_GAP - DEMO_W, y: -290, z: 24, open: true },
     term:  { x: HUB_W / 2 + SIDE_GAP, y: -282, z: 21, open: false, agentId: null },
     quota: { x: HUB_W / 2 + SIDE_GAP, y: -274, z: 22, open: false },
     desk:  { x: -DESK_W / 2, y: -302 + HUB_H + BOTTOM_GAP, z: 23, open: false },
@@ -2681,7 +3004,7 @@
     topZ += 1;
     if (winPos[key]) {
       winPos[key].z = topZ;
-      const el = document.getElementById(key === 'hub' ? 'winHub' : key === 'term' ? 'winTerminal' : key === 'quota' ? 'winQuota' : 'winDesk');
+      const el = document.getElementById(key === 'hub' ? 'winHub' : key === 'demo' ? 'winDemo' : key === 'term' ? 'winTerminal' : key === 'quota' ? 'winQuota' : 'winDesk');
       if (el) el.style.zIndex = String(topZ);
     }
   }
@@ -2691,16 +3014,45 @@
     hubEl.style.top = winPos.hub.y + 'px';
     hubEl.style.zIndex = String(winPos.hub.z);
 
+    const demoEl = document.getElementById('winDemo');
+    winPos.demo.x = winPos.hub.x - 24 - DEMO_W;
+    winPos.demo.y = winPos.hub.y + Math.round((HUB_H - 528) * 0.5);
+    demoEl.style.left = winPos.demo.x + 'px';
+    demoEl.style.top = winPos.demo.y + 'px';
+    demoEl.style.zIndex = String(winPos.hub.z + 1);
+    demoEl.classList.toggle('hidden-win', !winPos.demo.open || connectionMode !== 'demo');
+
+    // Right-attached Cloud Crystal Augments (Terminal & Quota) rigidly follow Hub right edge 1:1
+    // and angle inward toward the user along a curved cockpit arc (-16° inner, -24° outer)
+    let rightCursorX = winPos.hub.x + HUB_W + 24;
+    const rightActive = rightChainOrder.filter((k) => (k === 'term' && winPos.term.open) || (k === 'quota' && winPos.quota.open));
+    if (winPos.term.open && !rightActive.includes('term')) rightActive.push('term');
+    if (winPos.quota.open && !rightActive.includes('quota')) rightActive.push('quota');
     const termEl = document.getElementById('winTerminal');
+    const quotaEl = document.getElementById('winQuota');
+    rightActive.forEach((k, idx) => {
+      const yawDeg = idx === 0 ? -16 : -24;
+      if (k === 'term') {
+        winPos.term.x = rightCursorX;
+        winPos.term.y = winPos.hub.y + Math.round((HUB_H - 420) * 0.5);
+        termEl.style.transform = `perspective(1500px) rotateY(${yawDeg}deg)`;
+        rightCursorX += Math.round((TERM_W + 24) * Math.cos(Math.abs(yawDeg) * Math.PI / 180));
+      } else if (k === 'quota') {
+        winPos.quota.x = rightCursorX;
+        winPos.quota.y = winPos.hub.y + Math.round((HUB_H - 392) * 0.5);
+        quotaEl.style.transform = `perspective(1500px) rotateY(${yawDeg}deg)`;
+        rightCursorX += Math.round((QUOTA_W + 24) * Math.cos(Math.abs(yawDeg) * Math.PI / 180));
+      }
+    });
+
     termEl.style.left = winPos.term.x + 'px';
     termEl.style.top = winPos.term.y + 'px';
-    termEl.style.zIndex = String(winPos.term.z);
+    termEl.style.zIndex = String(winPos.hub.z + 1);
     termEl.classList.toggle('hidden-win', !winPos.term.open);
 
-    const quotaEl = document.getElementById('winQuota');
     quotaEl.style.left = winPos.quota.x + 'px';
     quotaEl.style.top = winPos.quota.y + 'px';
-    quotaEl.style.zIndex = String(winPos.quota.z);
+    quotaEl.style.zIndex = String(winPos.hub.z + 1);
     quotaEl.classList.toggle('hidden-win', !winPos.quota.open);
 
     const deskEl = document.getElementById('winDesk');
@@ -2744,10 +3096,27 @@
     rightChainOrder = rightChainOrder.filter((k) => k !== 'quota');
     layoutRightChain();
   }
+  let termStackIds = [];
+  let termStackOpen = false;
+  function pruneTerminalStack() {
+    const liveIds = new Set(allAgentsFlat().map((a) => a.id));
+    termStackIds = termStackIds.filter((id) => liveIds.has(id));
+    if (termStackIds.length === 0) {
+      if (winPos.term.open) closeTerminalWindow();
+      return;
+    }
+    if (!termStackIds.includes(winPos.term.agentId)) {
+      winPos.term.agentId = termStackIds[0];
+    }
+  }
   function openTerminalWindow(agentId) {
     const ag = findAgentById(agentId || currentWs().agents[0]?.id);
     if (!ag) return;
+    if (!termStackIds.includes(ag.id)) {
+      termStackIds = [ag.id, ...termStackIds];
+    }
     winPos.term.agentId = ag.id;
+    termStackOpen = false;
     if (!winPos.term.open) {
       winPos.term.open = true;
       rightChainOrder = rightChainOrder.filter((k) => k !== 'term');
@@ -2758,8 +3127,35 @@
     renderTerminalUI();
     applyWindowTransforms();
   }
+  function selectTerminalCard(agentId) {
+    if (!termStackIds.includes(agentId)) termStackIds = [agentId, ...termStackIds];
+    winPos.term.agentId = agentId;
+    termStackOpen = false;
+    renderTerminalUI();
+  }
+  function dismissTerminalCard(agentId) {
+    const idx = termStackIds.indexOf(agentId);
+    if (idx < 0) return;
+    termStackIds.splice(idx, 1);
+    if (termStackIds.length === 0) {
+      closeTerminalWindow();
+      return;
+    }
+    if (winPos.term.agentId === agentId) {
+      winPos.term.agentId = termStackIds[Math.min(idx, termStackIds.length - 1)];
+    }
+    renderTerminalUI();
+  }
+  function toggleTerminalStackView() {
+    if (termStackIds.length === 0) return;
+    termStackOpen = !termStackOpen;
+    renderTerminalUI();
+  }
   function closeTerminalWindow() {
     winPos.term.open = false;
+    winPos.term.agentId = null;
+    termStackIds = [];
+    termStackOpen = false;
     rightChainOrder = rightChainOrder.filter((k) => k !== 'term');
     layoutRightChain();
   }
@@ -2787,8 +3183,9 @@
     });
     bar.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      winPos[key].x += (e.clientX - lx) / camState.zoom;
-      winPos[key].y += (e.clientY - ly) / camState.zoom;
+      const targetKey = (key === 'term' || key === 'quota') ? 'hub' : key;
+      winPos[targetKey].x += (e.clientX - lx) / camState.zoom;
+      winPos[targetKey].y += (e.clientY - ly) / camState.zoom;
       lx = e.clientX; ly = e.clientY;
       applyWindowTransforms();
     });
@@ -2880,7 +3277,7 @@
     if (focusedSlotIndex === slotIdx) focusedSlotIndex = null;
     if (boundAg && !boundAg.isOrchestratorPane) {
       ws.agents = ws.agents.filter((a) => a.id !== boundId);
-      if (winPos.term.open && winPos.term.agentId === boundId) closeTerminalWindow();
+      if (winPos.term.open) dismissTerminalCard(boundId);
     }
     setStatusBanner('toastRemovedSlotPane', { name: removedName });
     showTopCaption(t('toastRemovedSlotPane', { name: removedName }), '#2563eb');
@@ -2897,7 +3294,7 @@
       if (focusedSlotIndex === slotIdx) focusedSlotIndex = null;
     }
     ws.agents = ws.agents.filter((a) => a.id !== agentId);
-    if (winPos.term.open && winPos.term.agentId === agentId) closeTerminalWindow();
+    if (winPos.term.open) dismissTerminalCard(agentId);
     setStatusBanner('toastClosedPane', { name: closedName });
     showTopCaption(t('toastClosedPane', { name: closedName }), '#2563eb');
     renderAllUI();
@@ -3271,15 +3668,111 @@
   }
 
   function renderTerminalUI() {
-    if (!winPos.term.agentId) return;
+    pruneTerminalStack();
+    if (!winPos.term.open || !winPos.term.agentId) return;
     const ag = findAgentById(winPos.term.agentId);
     if (!ag) return;
-    const col = ag.status === 'NEEDS_APPROVAL' ? '#b45309' : ag.status === 'RUNNING' ? '#16a34a' : '#64748b';
-    document.getElementById('termStatusDot').style.background = col;
+
+    const stackBtn = document.getElementById('btnTermStack');
+    const closeBtn = document.getElementById('btnCloseTerm');
+    const stripEl = document.getElementById('termStackStrip');
+    const stackViewEl = document.getElementById('termStackView');
+    const livePaneEl = document.getElementById('termLivePane');
+    const statusDotEl = document.getElementById('termStatusDot');
+    const statusLblEl = document.getElementById('termStatusLabel');
+
+    const count = Math.max(1, termStackIds.length);
+    stackBtn.textContent = t('termStackBtn', { n: count });
+    stackBtn.classList.toggle('active', termStackOpen);
+    closeBtn.textContent = count > 1 ? t('closeAllBtn') : t('closeBtn');
+
+    // Top switcher pill strip when 2+ terminals are stacked
+    stripEl.classList.toggle('visible', termStackIds.length > 1);
+    if (termStackIds.length > 1) {
+      stripEl.innerHTML = termStackIds.map((id) => {
+        const item = findAgentById(id);
+        if (!item) return '';
+        const isAct = id === winPos.term.agentId && !termStackOpen;
+        const dotCol = item.status === 'NEEDS_APPROVAL' ? '#b45309' : item.status === 'ERROR' ? '#dc2626' : item.status === 'RUNNING' ? '#16a34a' : '#64748b';
+        return `<div class="term-stack-pill ${isAct ? 'active' : ''}" data-stack-select="${id}">
+          <span class="dot" style="background:${dotCol};width:6px;height:6px;flex-shrink:0"></span>
+          <span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(agentDisplayName(item))}</span>
+          <button class="term-stack-pill-x" type="button" data-stack-dismiss="${id}" title="${escapeHtml(t('closeBtn'))}">×</button>
+        </div>`;
+      }).join('');
+      stripEl.querySelectorAll('[data-stack-select]').forEach((pill) => {
+        pill.addEventListener('click', (e) => {
+          if (e.target.closest('[data-stack-dismiss]')) return;
+          selectTerminalCard(pill.dataset.stackSelect);
+        });
+      });
+      stripEl.querySelectorAll('[data-stack-dismiss]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          dismissTerminalCard(btn.dataset.stackDismiss);
+        });
+      });
+    }
+
+    stackViewEl.classList.toggle('visible', termStackOpen);
+    livePaneEl.style.display = termStackOpen ? 'none' : 'flex';
+
+    if (termStackOpen) {
+      statusDotEl.style.display = 'none';
+      statusLblEl.style.display = 'none';
+      document.getElementById('termTitle').textContent = t('termStackTitle');
+      document.getElementById('termStackFooterText').textContent = t('termStackFooter', { n: termStackIds.length });
+      const cardsEl = document.getElementById('termStackCards');
+      cardsEl.innerHTML = termStackIds.map((id, idx) => {
+        const item = findAgentById(id);
+        if (!item) return '';
+        const isAct = id === winPos.term.agentId;
+        const dotCol = item.status === 'NEEDS_APPROVAL' ? '#b45309' : item.status === 'ERROR' ? '#dc2626' : item.status === 'RUNNING' ? '#16a34a' : '#64748b';
+        const inset = Math.min(idx, 4) * 5;
+        const preview = (item.logs || []).slice(-3);
+        const previewHtml = preview.length
+          ? preview.map((ln) => {
+              const col = ln.includes('⚠') ? 'var(--pico-amber)' : ln.includes('✕') ? 'var(--pico-red)' : 'var(--ink-secondary)';
+              return `<div class="term-stack-preview-line" style="color:${col}">${escapeHtml(ln)}</div>`;
+            }).join('')
+          : `<div class="term-stack-preview-line">${escapeHtml(t('termStackEmptyPreview'))}</div>`;
+        return `<div class="term-stack-card ${isAct ? 'active' : ''}" data-card-select="${id}" style="margin-left:${inset}px;margin-right:${inset}px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1">
+              <span class="mono" style="font-size:10px;font-weight:700;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-muted)'}">#${idx + 1}</span>
+              <span class="dot" style="background:${dotCol};width:7px;height:7px;flex-shrink:0"></span>
+              <strong style="font-size:12px;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-primary)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(agentDisplayName(item))}</strong>
+              <span class="mono" style="font-size:9.5px;color:${dotCol};font-weight:700;flex-shrink:0">${escapeHtml(statusText(item.status))}</span>
+              ${isAct ? `<span style="font-size:9.5px;font-weight:700;color:var(--pico-blue);flex-shrink:0">${escapeHtml(t('termStackActive'))}</span>` : ''}
+            </div>
+            <button class="eye-btn xs red" type="button" data-card-dismiss="${id}" style="min-height:22px;padding:0 6px;font-size:13px">×</button>
+          </div>
+          <div style="font-size:10px;color:var(--ink-secondary)">${escapeHtml(item.runtime)} · ${escapeHtml(item.model)}</div>
+          <div class="term-stack-preview">${previewHtml}</div>
+        </div>`;
+      }).join('');
+      cardsEl.querySelectorAll('[data-card-select]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('[data-card-dismiss]')) return;
+          selectTerminalCard(card.dataset.cardSelect);
+        });
+      });
+      cardsEl.querySelectorAll('[data-card-dismiss]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          dismissTerminalCard(btn.dataset.cardDismiss);
+        });
+      });
+      return;
+    }
+
+    statusDotEl.style.display = '';
+    statusLblEl.style.display = '';
+    const col = ag.status === 'NEEDS_APPROVAL' ? '#b45309' : ag.status === 'ERROR' ? '#dc2626' : ag.status === 'RUNNING' ? '#16a34a' : '#64748b';
+    statusDotEl.style.background = col;
     document.getElementById('termTitle').textContent = `${agentDisplayName(ag)} · ${ag.runtime}`;
-    const st = document.getElementById('termStatusLabel');
-    st.textContent = statusText(ag.status);
-    st.style.color = col;
+    statusLblEl.textContent = statusText(ag.status);
+    statusLblEl.style.color = col;
 
     const appBox = document.getElementById('termApprovalBox');
     appBox.classList.toggle('visible', ag.status === 'NEEDS_APPROVAL');
@@ -3371,10 +3864,10 @@
     document.getElementById('hubConnLabel').textContent = connectionMode === 'demo'
       ? t('connDemo', { n: ws.agents.length })
       : t('connSsh', { n: ws.agents.length });
-    document.getElementById('btnHubDemo').style.display = connectionMode === 'demo' ? 'inline-flex' : 'none';
-    document.getElementById('divHubDemo').style.display = connectionMode === 'demo' ? 'inline-block' : 'none';
-    document.getElementById('btnHubStory').style.display = connectionMode === 'demo' ? 'inline-flex' : 'none';
-    document.getElementById('divHubStory').style.display = connectionMode === 'demo' ? 'inline-block' : 'none';
+    const isDemo = connectionMode === 'demo';
+    document.getElementById('btnHeaderDemoWin').style.display = isDemo ? 'inline-flex' : 'none';
+    document.getElementById('divHeaderDemoWin').style.display = isDemo ? 'inline-block' : 'none';
+    document.getElementById('winDemo').classList.toggle('hidden-win', !winPos.demo.open || !isDemo);
     const activeCore = resolveActiveCoreSculpture(ws.path);
     document.getElementById('btnHubCoreSculpture').textContent = `✦ ${t('core_' + activeCore)}`;
     const count = occupiedSlots().length;
@@ -3388,7 +3881,11 @@
     const playBtn = document.getElementById('btnPlayGuidedDemo');
     playBtn.textContent = directorRunning ? t('dirStopGuided') : t('dirPlayGuided');
     const hubDemoBtn = document.getElementById('btnHubDemo');
-    hubDemoBtn.textContent = directorRunning ? t('stageDemoStop') : t('stageDemoPlay');
+    hubDemoBtn.classList.toggle('active', directorRunning);
+    const hubDemoIco = hubDemoBtn.querySelector('.demo-menu-ico');
+    const hubDemoTitle = document.getElementById('demoWinTourTitle');
+    if (hubDemoIco) { hubDemoIco.textContent = directorRunning ? '■' : '▶'; hubDemoIco.style.color = directorRunning ? 'var(--pico-red)' : 'var(--pico-blue)'; }
+    if (hubDemoTitle) hubDemoTitle.textContent = directorRunning ? t('stageDemoStop') : t('demoTourTitle');
 
     renderWhisper();
     renderWorkspacesUI();
@@ -3823,6 +4320,73 @@
     setWhisperI18n('whisperStoryRoute', null, 'whisperStoryBody', null, '#16a34a');
     setTimeout(() => { triggerLiveApproval(); storyRunning = false; }, 1600);
   });
+  document.getElementById('btnHeaderDemoWin').addEventListener('click', () => {
+    winPos.demo.open = !winPos.demo.open;
+    applyWindowTransforms();
+  });
+  document.getElementById('btnCloseDemoWin').addEventListener('click', () => { winPos.demo.open = false; applyWindowTransforms(); });
+
+  const DEMO_MISSIONS = [
+    { en: 'Verify multi-window layout & build APK', zh: '验证多窗口布局并构建 APK' },
+    { en: 'Deploy staging migration & verify backup', zh: '部署预发迁移并触发审批门控' },
+    { en: 'Audit PICO 6.3 Cloud Crystal hover capsules', zh: '审查 PICO 6.3 云晶白注视高亮交互' },
+    { en: 'Benchmark russh JNI latency & run error checks', zh: '压测 russh JNI 延迟与故障自愈检查' },
+  ];
+  let demoMissionIdx = 0;
+  document.getElementById('btnMissionIdea').addEventListener('click', () => {
+    demoMissionIdx = (demoMissionIdx + 1) % DEMO_MISSIONS.length;
+    document.getElementById('hubMissionInput').value = DEMO_MISSIONS[demoMissionIdx][currentLang];
+  });
+  document.getElementById('btnDemoScCollab').addEventListener('click', () => {
+    quotaState.providers.agy.pct = 88; quotaState.providers.claude.pct = 74; quotaState.providers.codex.pct = 92; quotaState.providers.hermes.pct = 100;
+    if (occupiedSlots().length < 4) ['architect', 'builder', 'qa', 'reviewer'].forEach((r) => addRoleToOrbit(r, true));
+    const goal = DEMO_MISSIONS[0][currentLang];
+    document.getElementById('hubMissionInput').value = goal;
+    occupiedSlots().forEach((s, i) => {
+      const ag = findAgentById(s.boundAgentId);
+      if (ag) { ag.status = 'RUNNING'; ag.task = goal; ag.logs.push(`[${timeStr()}] ▶ Mission: ${goal}`); }
+      setTimeout(() => firePulse(i, '#10f084'), i * 180);
+    });
+    setWhisperI18n('whisperSwarmRoute', null, null, null, '#16a34a', goal.slice(0, 44));
+    renderAllUI();
+  });
+  document.getElementById('btnDemoScApproval').addEventListener('click', () => { triggerLiveApproval(); });
+  document.getElementById('btnDemoScError').addEventListener('click', () => {
+    const ws = currentWs();
+    const target = ws.agents.find((a) => !a.isOrchestratorPane && (a.roleId === 'qa' || a.status === 'RUNNING')) || ws.agents.find((a) => !a.isOrchestratorPane);
+    if (!target) return;
+    target.status = 'ERROR';
+    target.lastError = 'TimeoutException: russh channel keepalive timed out (5000ms)';
+    target.logs.push(`[${timeStr()}] ✕ ${target.lastError}`);
+    const slotIdx = ws.slots.findIndex((s) => s && s.boundAgentId === target.id);
+    if (slotIdx >= 0) focusedSlotIndex = slotIdx;
+    showTopCaption(t('toastDemoError'), '#dc2626');
+    renderAllUI();
+  });
+  document.getElementById('btnDemoScQuota').addEventListener('click', () => {
+    quotaState.policy = 'pause_ask';
+    quotaState.providers.claude.pct = 0;
+    openQuotaWindow();
+    renderAllUI();
+  });
+  document.getElementById('btnDemoScReset').addEventListener('click', () => {
+    stopGuidedDemo();
+    quotaState.providers.agy.pct = 88; quotaState.providers.claude.pct = 74; quotaState.providers.codex.pct = 92; quotaState.providers.hermes.pct = 100;
+    workspaces = demoWorkspaces;
+    Object.values(workspaces).forEach((w) => {
+      w.agents.forEach((a) => {
+        if (a.status === 'ERROR' || a.status === 'NEEDS_APPROVAL') a.status = 'RUNNING';
+        a.approvalCmd = null;
+        a.lastError = null;
+      });
+    });
+    activeWsKey = Object.keys(workspaces)[0];
+    focusedSlotIndex = 0;
+    selectedPaneId = null;
+    showTopCaption(t('toastDemoReset'), '#2563eb');
+    renderAllUI();
+  });
+
   document.getElementById('btnHubRunTeam').addEventListener('click', () => {
     const goal = document.getElementById('hubMissionInput').value.trim() || t('missionDefault');
     if (!occupiedSlots().length) ['architect', 'builder', 'qa', 'reviewer'].forEach((r) => addRoleToOrbit(r, true));
@@ -3871,7 +4435,7 @@
     setStatusBanner('toastDemoActive');
     document.getElementById('augDemo').classList.add('active'); document.getElementById('augDemo').classList.remove('muted');
     document.getElementById('augLiveSsh').classList.remove('active'); document.getElementById('augLiveSsh').classList.add('muted');
-    if (winPos.term.open && !allAgentsFlat().some((a) => a.id === winPos.term.agentId)) closeTerminalWindow();
+    if (winPos.term.open) pruneTerminalStack();
     setWhisperI18n('whisperDefaultRoute', null, 'whisperDefaultBody', null, '#16a34a');
     renderAllUI();
     showTopCaption(t('toastDemoActive'), '#16a34a');
@@ -3887,7 +4451,7 @@
     setStatusBanner('toastSshActive');
     document.getElementById('augLiveSsh').classList.add('active'); document.getElementById('augLiveSsh').classList.remove('muted');
     document.getElementById('augDemo').classList.remove('active'); document.getElementById('augDemo').classList.add('muted');
-    if (winPos.term.open && !allAgentsFlat().some((a) => a.id === winPos.term.agentId)) closeTerminalWindow();
+    if (winPos.term.open) pruneTerminalStack();
     setWhisperI18n('whisperSoloRoute', null, 'whisperSoloBody', null, '#2563eb');
     renderAllUI();
     showTopCaption(t('toastSshActive'), '#2563eb');
@@ -3897,6 +4461,9 @@
   document.getElementById('augRoomMode').addEventListener('click', () => setRoomMode(true));
 
   // Terminal & Quota & Desk & Modals
+  document.getElementById('btnTermStack').addEventListener('click', toggleTerminalStackView);
+  document.getElementById('btnTermStackBack').addEventListener('click', () => { termStackOpen = false; renderTerminalUI(); });
+  document.getElementById('btnTermStackCloseAll').addEventListener('click', closeTerminalWindow);
   document.getElementById('btnCloseTerm').addEventListener('click', closeTerminalWindow);
   document.getElementById('btnGrabCloseTerm').addEventListener('click', closeTerminalWindow);
   document.getElementById('btnTermApprove').addEventListener('click', () => approveAgent(winPos.term.agentId));
@@ -4215,7 +4782,11 @@
     const btn = document.getElementById('btnPlayGuidedDemo');
     btn.textContent = t('dirPlayGuided'); btn.classList.remove('red'); btn.classList.add('blue');
     const hubBtn = document.getElementById('btnHubDemo');
-    hubBtn.textContent = t('stageDemoPlay'); hubBtn.classList.remove('red'); hubBtn.classList.add('blue');
+    hubBtn.classList.remove('active');
+    const hIco = hubBtn.querySelector('.demo-menu-ico');
+    const hTit = document.getElementById('demoWinTourTitle');
+    if (hIco) { hIco.textContent = '▶'; hIco.style.color = 'var(--pico-blue)'; }
+    if (hTit) hTit.textContent = t('demoTourTitle');
     hideTopCaption();
   }
   function stopGuidedDemoOnUserAction() { if (directorRunning) stopGuidedDemo(); }
@@ -4238,7 +4809,11 @@
     const btn = document.getElementById('btnPlayGuidedDemo');
     btn.textContent = t('dirStopGuided'); btn.classList.remove('blue'); btn.classList.add('red');
     const hubBtn = document.getElementById('btnHubDemo');
-    hubBtn.textContent = t('stageDemoStop'); hubBtn.classList.remove('blue'); hubBtn.classList.add('red');
+    hubBtn.classList.add('active');
+    const hIco = hubBtn.querySelector('.demo-menu-ico');
+    const hTit = document.getElementById('demoWinTourTitle');
+    if (hIco) { hIco.textContent = '■'; hIco.style.color = 'var(--pico-red)'; }
+    if (hTit) hTit.textContent = t('stageDemoStop');
 
     GUIDED_DEMO_STEPS.forEach((step) => {
       directorTimers.push(setTimeout(() => {

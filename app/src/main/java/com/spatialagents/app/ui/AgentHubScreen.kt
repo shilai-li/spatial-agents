@@ -2,6 +2,8 @@ package com.spatialagents.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -159,6 +161,7 @@ fun AgentHubScreen(
     var suppressedAutoOrchestratorWorkspaces by remember { mutableStateOf(setOf<String>()) }
     var modelPickerTarget by remember { mutableStateOf<ModelPickerTarget?>(null) }
     var tutorialStepIndex by remember { mutableStateOf<Int?>(null) }
+    var showDemoShowcasePanel by remember { mutableStateOf(true) }
     val tutorialTargetBounds = remember { mutableStateMapOf<TutorialTargetId, Rect>() }
     var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
@@ -171,6 +174,15 @@ fun AgentHubScreen(
     var rightTab by remember { mutableStateOf(RightColumnTab.ROLE_ORBIT) }
     val defaultMissionEn = "Verify multi-window layout & build APK"
     val defaultMissionZh = "验证多窗口布局并构建 APK"
+    val demoMissionPresets = remember {
+        listOf(
+            "Verify multi-window layout & build APK" to "验证多窗口布局并构建 APK",
+            "Deploy staging migration & verify backup" to "部署预发迁移并触发审批门控",
+            "Audit PICO 6.3 Cloud Crystal hover capsules" to "审查 PICO 6.3 云晶白注视高亮交互",
+            "Benchmark russh JNI latency & run error checks" to "压测 russh JNI 延迟与故障自愈检查",
+        )
+    }
+    var demoMissionPresetIdx by remember { mutableStateOf(0) }
     val defaultBannerEn = "Drag roles into the 3D orbit (or tap +) to assemble a 4-bot team."
     val defaultBannerZh = "拖动角色到 3D 轨道（或点击 + 添加）以组建 4 机器人团队。"
     var missionGoal by remember {
@@ -854,6 +866,148 @@ fun AgentHubScreen(
     val focusedAgent = focusedSlot?.boundAgentId?.let { agentsById[it] }
         ?: workspaceAgents.firstOrNull()
 
+    // Sync Tour & Story live status back to the Left-Side Demo Showcase window
+    LaunchedEffect(demoTourState.isRunning, isRunningStoryDemo) {
+        DemoShowcaseController.updateStatus(
+            isTourRunning = demoTourState.isRunning,
+            isStoryRunning = isRunningStoryDemo,
+        )
+    }
+
+    // Auto-show the left-attached Demo Showcase Augment whenever entering Demo Mode
+    LaunchedEffect(isDemoMode) {
+        if (isDemoMode) {
+            showDemoShowcasePanel = true
+        }
+    }
+
+    // Handle Demo Scenario actions triggered from the Left-Attached Demo Showcase Augment
+    fun handleDemoShowcaseAction(action: DemoShowcaseAction) {
+        if (!isDemoMode) return
+        val curLang = AppLanguageController.language.value
+        when (action) {
+            DemoShowcaseAction.TOGGLE_GUIDED_TOUR -> {
+                if (demoTourState.isRunning) {
+                    stopGuidedDemo(restoreBanner = true)
+                } else {
+                    startGuidedDemo()
+                }
+            }
+            DemoShowcaseAction.RUN_STORY -> runNeuralStoryDemo()
+            DemoShowcaseAction.LIVE_COLLAB -> {
+                var next = currentSlots
+                if (filledSlots.size < 3) {
+                    for (role in AgentRolePreset.DEFAULT_FOUR) {
+                        next = assignUniqueRoleSlot(next, role).first
+                    }
+                    setCurrentSlots(next)
+                }
+                val activeSlots = next.filterNotNull()
+                val goal = tr(
+                    curLang,
+                    "Build PICO 6.3 spatial layout & verify 117 tests",
+                    "构建 PICO 6.3 空间布局并验证 117 项测试",
+                )
+                missionGoal = goal
+                AccountQuotaController.applyHealthyPreset()
+                statusBanner = tr(
+                    curLang,
+                    "Live Collaboration: Orchestrator dispatching to ${activeSlots.size} specialists…",
+                    "实时协同：调度核心正向 ${activeSlots.size} 个专职代理分发任务…",
+                )
+                coroutineScope.launch {
+                    backend.launchTeam(activeWorkspacePath, activeSlots, goal)
+                        .onSuccess { spawned ->
+                            val rebound = next.mapIndexed { idx, slot ->
+                                val sIdx = activeSlots.indexOfFirst { it.slotIndex == idx }
+                                val sess = spawned.getOrNull(sIdx)
+                                if (slot != null && sess != null) slot.copy(boundAgentId = sess.id) else slot
+                            }
+                            setCurrentSlots(rebound)
+                            focusedSlotIndex = rebound.indexOfFirst { it != null }.takeIf { it >= 0 }
+                        }
+                    for (slot in activeSlots) {
+                        val botLbl = slot.botName ?: AppStrings.roleName(curLang, slot.role)
+                        NeuralChoreographyController.firePulse(
+                            fromSlot = -1,
+                            toSlot = slot.slotIndex,
+                            routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $botLbl", "调度核心 ──⚡──▶ $botLbl"),
+                            message = goal.take(44),
+                            accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
+                            accentHex = 0xFF16A34AL,
+                        )
+                        delay(180L)
+                    }
+                    if (activeSlots.size >= 2) {
+                        delay(420L)
+                        val bLbl = activeSlots[0].botName ?: AppStrings.roleName(curLang, activeSlots[0].role)
+                        val qLbl = activeSlots[1].botName ?: AppStrings.roleName(curLang, activeSlots[1].role)
+                        NeuralChoreographyController.firePulse(
+                            fromSlot = activeSlots[0].slotIndex,
+                            toSlot = activeSlots[1].slotIndex,
+                            routeLabel = "$bLbl ──⚡──▶ $qLbl",
+                            message = tr(curLang, "patch ready — verify build & hover tests ✓", "补丁就绪 — 开始验证构建与注视测试 ✓"),
+                            accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
+                            accentHex = 0xFF16A34AL,
+                        )
+                    }
+                }
+            }
+            DemoShowcaseAction.TRIGGER_APPROVAL -> {
+                val targetSlot = currentSlots.firstOrNull { it?.boundAgentId != null }
+                val triggeredId = backend.triggerDemoApproval(targetSlot?.boundAgentId)
+                val idx = currentSlots.indexOfFirst { it?.boundAgentId == triggeredId }
+                if (idx >= 0) focusedSlotIndex = idx
+                statusBanner = tr(
+                    curLang,
+                    "Approval Gate active — specialist stepped forward in +Z! Tap Approve to celebrate.",
+                    "审批门控已触发 — 机器人已向前突出！点击“批准”体验通过动效。",
+                )
+            }
+            DemoShowcaseAction.TRIGGER_ERROR -> {
+                val qaSlot = currentSlots.firstOrNull { it?.role == AgentRolePreset.QA && it.boundAgentId != null }
+                    ?: currentSlots.firstOrNull { it?.boundAgentId != null }
+                val triggeredId = backend.triggerDemoError(qaSlot?.boundAgentId)
+                val idx = currentSlots.indexOfFirst { it?.boundAgentId == triggeredId }
+                if (idx >= 0) focusedSlotIndex = idx
+                statusBanner = tr(
+                    curLang,
+                    "Simulated timeout error — coral wire active! Tap Retry or open Terminal to inspect trace.",
+                    "已模拟连接超时故障 — 点击“重试”恢复或打开“终端”查看错误堆栈。",
+                )
+            }
+            DemoShowcaseAction.LOW_QUOTA -> {
+                onOpenAccountQuota()
+                AccountQuotaController.setPolicy(LowQuotaPolicy.PAUSE_AND_ASK)
+                AccountQuotaController.applyClaudeExhaustedPreset()
+                statusBanner = tr(
+                    curLang,
+                    "Opened 3D Account Quota window (Claude 0%) — test one-tap fallback to Codex!",
+                    "已打开 3D 账户额度窗口（Claude 0%）— 可一键切换至 Codex 备用模型！",
+                )
+            }
+            DemoShowcaseAction.CYCLE_MISSION_IDEA -> {
+                demoMissionPresetIdx = (demoMissionPresetIdx + 1) % demoMissionPresets.size
+                val (enGoal, zhGoal) = demoMissionPresets[demoMissionPresetIdx]
+                missionGoal = tr(curLang, enGoal, zhGoal)
+                statusBanner = tr(curLang, "Loaded demo mission: $enGoal", "已载入演示任务：$zhGoal")
+            }
+            DemoShowcaseAction.RESET_DEMO -> {
+                stopGuidedDemo(restoreBanner = false)
+                AccountQuotaController.applyHealthyPreset()
+                orbitByWorkspace.clear()
+                selectedPaneId = null
+                focusedSlotIndex = null
+                backend.resetDemoSwarm()
+                statusBanner = tr(
+                    curLang,
+                    "Demo swarm reset — healthy quotas & 4 initial agents restored.",
+                    "已重置演示蜂群 — 已恢复健康额度与 4 个初始代理。",
+                )
+            }
+        }
+    }
+
     val fieldColors = SpatialPalette.textFieldColors()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -943,6 +1097,16 @@ fun AgentHubScreen(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
+                    if (isDemoMode) {
+                        CrystalBarDivider()
+                        CrystalEyeButton(
+                            label = tr(lang, "✦ Demo", "✦ 演示"),
+                            active = showDemoShowcasePanel,
+                            contentColor = if (showDemoShowcasePanel) SpatialPalette.Accent else SpatialPalette.TextSecondary,
+                            onClick = { showDemoShowcasePanel = !showDemoShowcasePanel },
+                            hoverKey = "hub_open_demo_window",
+                        )
+                    }
                     CrystalBarDivider()
                     CrystalEyeButton(
                         label = tr(lang, "? Tutorial", "? 引导"),
@@ -1158,44 +1322,6 @@ fun AgentHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                if (isDemoMode) {
-                                    CrystalEyeButton(
-                                        label = if (demoTourState.isRunning) {
-                                            tr(lang, "■ Stop", "■ 停止")
-                                        } else {
-                                            tr(lang, "▶ Demo", "▶ 演示")
-                                        },
-                                        active = demoTourState.isRunning,
-                                        contentColor = if (demoTourState.isRunning) SpatialPalette.StatusError else SpatialPalette.Accent,
-                                        fontSize = 11.sp,
-                                        height = 28.dp,
-                                        horizontalPadding = 7.dp,
-                                        onClick = {
-                                            if (demoTourState.isRunning) {
-                                                stopGuidedDemo(restoreBanner = true)
-                                            } else {
-                                                startGuidedDemo()
-                                            }
-                                        },
-                                        hoverKey = "run_guided_demo_tour",
-                                    )
-                                    CrystalBarDivider()
-                                    CrystalEyeButton(
-                                        label = if (isRunningStoryDemo) {
-                                            tr(lang, "Running…", "运行中…")
-                                        } else {
-                                            tr(lang, "▶ Story", "▶ 协作")
-                                        },
-                                        active = isRunningStoryDemo,
-                                        contentColor = SpatialPalette.StatusRunning,
-                                        fontSize = 11.sp,
-                                        height = 28.dp,
-                                        horizontalPadding = 7.dp,
-                                        onClick = { runNeuralStoryDemo() },
-                                        hoverKey = "run_neural_story",
-                                    )
-                                    CrystalBarDivider()
-                                }
                                 CrystalEyeButton(
                                     label = tr(lang, "↺ Launch", "↺ 启动动画"),
                                     contentColor = SpatialPalette.TextSecondary,
@@ -2214,6 +2340,23 @@ fun AgentHubScreen(
                 )
             }
         }
+
+        // Left-Attached Cloud Crystal Demo Showcase Augment (sticks rigidly to Hub left edge when Hub moves!)
+        if (isDemoMode && showDemoShowcasePanel) {
+            DemoShowcaseAugment(
+                onAction = { action -> handleDemoShowcaseAction(action) },
+                onClose = { showDemoShowcasePanel = false },
+                contentAlpha = launchFrame.augmentAlpha,
+                language = lang,
+            )
+        }
+
+        // Right-Attached Cloud Crystal Terminal Task Stack & Account Quota Augments
+        // (stick rigidly 1:1 to Hub right edge when Hub moves or rotates in 3D space!)
+        HubRightDockAugments(
+            backend = backend,
+            contentAlpha = launchFrame.augmentAlpha,
+        )
 
         // Floating Cloud Crystal Bottom Control Bar anchored strictly BELOW the window edge
         HubControlAugment(

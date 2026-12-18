@@ -133,4 +133,24 @@ class DemoAgentBackendTest {
         assertTrue(backend.start(runningId).isSuccess)
         assertEquals(AgentStatus.RUNNING, backend.agents.value.first { it.id == runningId }.status)
     }
+
+    @Test
+    fun triggerDemoErrorAndResetDemoSwarmRestoreCleanState() = runTest {
+        val erroredId = backend.triggerDemoError("agent-refactor")
+        assertEquals("agent-refactor", erroredId)
+        val errored = backend.agents.value.first { it.id == "agent-refactor" }
+        assertEquals(AgentStatus.ERROR, errored.status)
+        assertNotNull(errored.lastError)
+
+        assertTrue(backend.retry("agent-refactor").isSuccess)
+        assertEquals(AgentStatus.RUNNING, backend.agents.value.first { it.id == "agent-refactor" }.status)
+
+        backend.sendPrompt("agent-docs", "模拟故障报错")
+        assertEquals(AgentStatus.ERROR, backend.agents.value.first { it.id == "agent-docs" }.status)
+
+        backend.resetDemoSwarm()
+        assertEquals(4, backend.agents.value.size)
+        assertEquals(AgentStatus.RUNNING, backend.agents.value.first { it.id == "agent-refactor" }.status)
+        assertEquals(AgentStatus.IDLE, backend.agents.value.first { it.id == "agent-docs" }.status)
+    }
 }

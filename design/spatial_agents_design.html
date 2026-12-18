@@ -580,6 +580,40 @@
     will-change: opacity;
   }
 
+  /* ── Left-Side Dedicated Demo Showcase Augment (sticks to Hub left edge, angled +16° inward toward user) ── */
+  .demo-left-window {
+    width: 248px;
+    max-height: 740px;
+    padding: 14px;
+    transform-origin: right center;
+    transform: perspective(1500px) rotateY(14deg);
+  }
+  .demo-menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+  }
+  .demo-menu-row {
+    width: 100%;
+    text-align: left;
+    border: none;
+    border-radius: 16px;
+    background: transparent;
+    padding: 8px 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: inherit;
+    transition: background-color 120ms ease;
+  }
+  .demo-menu-row:hover, .demo-menu-row.active { background: var(--hover-capsule); }
+  .demo-menu-ico { font-size: 13.5px; font-weight: 800; width: 16px; text-align: center; flex-shrink: 0; }
+  .demo-menu-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .demo-menu-t { font-size: 12px; font-weight: 700; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .demo-menu-d { font-size: 10px; color: var(--ink-secondary); line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
   /* ── Right-Side Reciprocal Planar Windows (72dp gap: Account Quota 520×576 dp <-> Live Terminal 760×660 dp) ── */
   .side-window {
     display: none;
@@ -594,6 +628,8 @@
     padding: 16px;
     flex-shrink: 0;
     position: relative;
+    transform-origin: left center;
+    transform: perspective(1500px) rotateY(-14deg);
   }
   .side-window.open { display: flex; }
   .gap-pill {
@@ -675,8 +711,125 @@
   }
   .q-foot-lbl { font-size: 11px; font-weight: 600; color: var(--ink-secondary); }
 
-  /* Dedicated Right-Side Live Terminal Window */
+  /* Dedicated Right-Side Live Terminal Window (Single Reused iOS Task Stack Deck) */
   .term-window { width: 344px; height: 560px; }
+  .term-stack-strip {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(28, 30, 33, 0.08);
+    scrollbar-width: none;
+  }
+  .term-stack-strip.visible { display: flex; }
+  .term-stack-strip::-webkit-scrollbar { display: none; }
+  .term-stack-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 4px 3px 8px;
+    border-radius: 13px;
+    background: transparent;
+    color: var(--ink-primary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 120ms ease;
+    border: none;
+    font-family: inherit;
+  }
+  .term-stack-pill:hover, .term-stack-pill.active {
+    background: rgba(255, 255, 255, 0.92);
+  }
+  .term-stack-pill.active {
+    color: var(--pico-blue);
+    font-weight: 700;
+  }
+  .term-stack-pill-x {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background-color 100ms ease, color 100ms ease;
+  }
+  .term-stack-pill-x:hover {
+    background: rgba(220, 38, 38, 0.14);
+    color: var(--pico-red);
+  }
+  .term-stack-view {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .term-stack-view.visible { display: flex; }
+  .term-stack-cards {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 2px 2px 4px;
+  }
+  .term-stack-card {
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 140ms ease, border-color 120ms ease;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  }
+  .term-stack-card:hover {
+    background: rgba(255, 255, 255, 0.95);
+    border-color: rgba(37, 99, 235, 0.42);
+  }
+  .term-stack-card.active {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(37, 99, 235, 0.55);
+  }
+  .term-stack-preview {
+    border-radius: 10px;
+    background: rgba(248, 250, 252, 0.86);
+    border: 1px solid rgba(28, 30, 33, 0.08);
+    padding: 6px 8px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.8px;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .term-stack-preview-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .term-stack-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(28, 30, 33, 0.08);
+  }
   .term-surface {
     flex: 1;
     border-radius: 16px;
@@ -875,8 +1028,81 @@
     <button class="eye-btn compact blue" id="scReplayLaunch" data-i18n="scReplayLaunch" type="button">▶ Replay Launch (1.20s)</button>
   </div>
 
-  <!-- MULTI-WINDOW SPATIAL STAGE (Center Hub | Right Reciprocal Chain: Account Quota <-> Live Terminal) -->
+  <!-- MULTI-WINDOW SPATIAL STAGE (Left Demo Showcase | Center Hub | Right Reciprocal Chain: Quota <-> Terminal) -->
   <div class="spatial-stage">
+
+    <!-- LEFT: DEDICATED DEMO SHOWCASE WINDOW (Placement.left · 72dp · Demo Mode only) -->
+    <div class="side-window demo-left-window open" id="leftDemoWindow">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+          <span class="dot" style="background:var(--pico-green);"></span>
+          <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="demoWinTitle">Demo Showcase</div>
+            <div style="font-size:10px;color:var(--ink-muted);" data-i18n="demoWinSub">Offline interactive presets</div>
+          </div>
+        </div>
+        <button class="eye-btn compact red" id="closeDemoWinBtn" data-i18n="closeBtn" type="button">Close</button>
+      </div>
+      <div class="h-divider"></div>
+      <div class="demo-menu-list">
+        <button class="demo-menu-row" id="demoTourBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-blue);">▶</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoTourTitle">Guided Showcase Tour</span>
+            <span class="demo-menu-d" data-i18n="demoTourDesc">Auto-walkthrough of orbit, approval, 3D quota &amp; desk mode</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="storyBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-green);">▶</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoStoryTitle">Collaboration Story</span>
+            <span class="demo-menu-d" data-i18n="demoStoryDesc">Watch Orchestrator grow wires &amp; hand off tasks</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="demoScCollabBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-green);">⚡</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoScCollab">Live 4-Bot Collab</span>
+            <span class="demo-menu-d" data-i18n="demoCollabDesc">Dispatch mission across 4 bots with real green pips</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="demoScApprovalBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-amber);">⚠</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoScApproval">Approval Gate (+Z)</span>
+            <span class="demo-menu-d" data-i18n="demoAppDesc">Step a bot forward in +Z for Approve shockwave</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="demoScErrorBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-red);">✕</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoScError">Error &amp; Retry</span>
+            <span class="demo-menu-d" data-i18n="demoErrDesc">Simulate timeout error &amp; stack trace to test Retry</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="demoScQuotaBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-blue);">◔</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoScQuota">Low Quota (3D)</span>
+            <span class="demo-menu-d" data-i18n="demoQuotaDesc">Open 3D glass-capsule Quota window (Claude 0%)</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="missionIdeaBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--pico-blue);">✦</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoIdeaTitle">Cycle Mission Idea</span>
+            <span class="demo-menu-d" data-i18n="demoIdeaDesc">Rotate curated EN / 中文 prompts in Mission bar</span>
+          </span>
+        </button>
+        <button class="demo-menu-row" id="demoScResetBtn" type="button">
+          <span class="demo-menu-ico" style="color:var(--ink-secondary);">↻</span>
+          <span class="demo-menu-txt">
+            <span class="demo-menu-t" data-i18n="demoScReset">Reset Demo</span>
+            <span class="demo-menu-d" data-i18n="demoResetDesc">Restore healthy quotas &amp; 4 initial demo agents</span>
+          </span>
+        </button>
+      </div>
+    </div>
 
     <!-- CENTER: MAIN PLANAR HUB WINDOW (1240×740 dp, materialbackground=1, 640 dp depth) -->
     <div class="hub-column">
@@ -894,6 +1120,8 @@
           <div class="brand-right">
             <span style="font-size:13.5px;font-weight:600;" id="hdrWsName">spatial-agents</span>
             <span style="font-size:12px;font-weight:600;color:var(--pico-blue);" id="hdrSwarmCount">· 1+3 Neural Swarm</span>
+            <span class="bar-divider" id="openDemoWinDiv"></span>
+            <button class="eye-btn compact blue" id="openDemoWinBtn" data-i18n="demoWinChip" type="button">✦ Demo</button>
             <span class="bar-divider"></span>
             <button class="eye-btn compact muted" id="tutorialBtn" data-i18n="tutorialBtn" type="button">? Tutorial</button>
             <span class="bar-divider"></span>
@@ -920,10 +1148,6 @@
             <div class="stage-hdr">
               <div class="stage-path" id="stagePath">~/Projects/spatial-agents</div>
               <div style="display:flex;align-items:center;gap:2px;">
-                <button class="eye-btn compact blue" id="demoTourBtn" data-i18n="stageDemo" type="button">▶ Demo</button>
-                <span class="bar-divider" id="demoTourDiv"></span>
-                <button class="eye-btn compact green" id="storyBtn" data-i18n="stageStory" type="button">▶ Story</button>
-                <span class="bar-divider" id="storyDiv"></span>
                 <button class="eye-btn compact muted" id="launchBtn" data-i18n="stageLaunch" type="button">↺ Launch</button>
                 <span class="bar-divider"></span>
                 <button class="eye-btn compact blue" id="coreSculptureBtn" type="button">✦ Gyro Rings</button>
@@ -1303,26 +1527,42 @@
         </div>
       </div>
 
-      <!-- RIGHT POP-OUT 2: LIVE TERMINAL WINDOW (760×660 dp, Placement.right, reciprocal 72 dp chaining with Quota) -->
+      <!-- RIGHT POP-OUT 2: LIVE TERMINAL WINDOW (760×660 dp, Single Reused iOS Task Stack Deck) -->
       <div class="side-window term-window" id="rightTermWindow">
         <span class="gap-pill">72 dp</span>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div style="min-width:0;">
+        <div class="term-stack-strip" id="termStackStrip"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div style="min-width:0;flex:1;">
             <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="termTitle">Refactor Architect</div>
-            <div style="font-size:10.5px;color:var(--ink-secondary);" data-i18n="termWindowSub">Planar Terminal (760×660 dp) · Placement.right · 72 dp</div>
+            <div style="font-size:10.5px;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="termSub" data-i18n="termWindowSub">Planar Terminal (760×660 dp) · Placement.right · 72 dp</div>
           </div>
-          <button class="eye-btn compact red" id="closeTermBtn" data-i18n="closeBtn" type="button">Close</button>
+          <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
+            <button class="eye-btn compact" id="termStackBtn" type="button">⊞ Stack (1)</button>
+            <button class="eye-btn compact red" id="closeTermBtn" data-i18n="closeBtn" type="button">Close</button>
+          </div>
         </div>
         <div class="h-divider"></div>
-        <div style="display:flex;align-items:center;gap:4px;">
-          <button class="eye-btn compact active" id="termTabLive" data-i18n="termTabLive" type="button">Live Terminal</button>
-          <span class="bar-divider"></span>
-          <button class="eye-btn compact muted" id="termTabHist" data-i18n="termTabHist" type="button">Full History</button>
+        <div class="term-stack-view" id="termStackView">
+          <div class="term-stack-cards" id="termStackCards"></div>
+          <div class="term-stack-footer">
+            <span id="termStackFooterText" style="font-size:10px;color:var(--ink-secondary);">1 open · Tap a card to focus</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button class="eye-btn compact blue" id="termStackBackBtn" data-i18n="termStackBack" type="button">Back to Terminal</button>
+              <button class="eye-btn compact red" id="termStackCloseAllBtn" data-i18n="closeAllBtn" type="button">Close All</button>
+            </div>
+          </div>
         </div>
-        <div class="term-surface" id="termSurface"></div>
-        <div style="display:flex;gap:6px;">
-          <input class="crystal-input" id="termInput" data-i18n-placeholder="termPromptPh" placeholder="Send prompt to terminal…" />
-          <button class="eye-btn compact blue" id="termSendBtn" data-i18n="sendBtn" type="button">Send</button>
+        <div id="termLivePane" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="eye-btn compact active" id="termTabLive" data-i18n="termTabLive" type="button">Live Terminal</button>
+            <span class="bar-divider"></span>
+            <button class="eye-btn compact muted" id="termTabHist" data-i18n="termTabHist" type="button">Full History</button>
+          </div>
+          <div class="term-surface" id="termSurface"></div>
+          <div style="display:flex;gap:6px;">
+            <input class="crystal-input" id="termInput" data-i18n-placeholder="termPromptPh" placeholder="Send prompt to terminal…" />
+            <button class="eye-btn compact blue" id="termSendBtn" data-i18n="sendBtn" type="button">Send</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1418,6 +1658,27 @@ const I18N = {
     stageLaunch: '↺ Launch',
     stageDockOrbit: '↺ Dock Orbit',
     stageDeskWindow: '✦ Desk Window',
+    demoWinChip: '✦ Demo',
+    demoWinTitle: 'Demo Showcase',
+    demoWinSub: 'Offline interactive presets',
+    demoTourTitle: 'Guided Showcase Tour',
+    demoTourDesc: 'Auto-walkthrough of orbit, approval, 3D quota & desk mode',
+    demoStoryTitle: 'Collaboration Story',
+    demoStoryDesc: 'Watch Orchestrator grow wires & hand off tasks',
+    demoCollabDesc: 'Dispatch mission across 4 bots with real green pips',
+    demoAppDesc: 'Step a bot forward in +Z for Approve shockwave',
+    demoErrDesc: 'Simulate timeout error & stack trace to test Retry',
+    demoQuotaDesc: 'Open 3D glass-capsule Quota window (Claude 0%)',
+    demoIdeaTitle: 'Cycle Mission Idea',
+    demoIdeaDesc: 'Rotate curated EN / 中文 prompts in Mission bar',
+    demoResetDesc: 'Restore healthy quotas & 4 initial demo agents',
+    demoBarLbl: 'DEMO',
+    demoScCollab: 'Live 4-Bot Collab',
+    demoScApproval: 'Approval Gate (+Z)',
+    demoScError: 'Error & Retry',
+    demoScQuota: 'Low Quota (3D)',
+    demoScReset: 'Reset Demo',
+    missionIdeaBtn: '✦ Idea',
     core_torus_knot: 'Torus Knot',
     core_crystal_prism: 'Crystal',
     core_gyro_rings: 'Gyro Rings',
@@ -1496,6 +1757,14 @@ const I18N = {
     sshHostPh: 'Host IP or Tailscale hostname',
     sshSaveBtn: 'Save & Connect',
     closeBtn: 'Close',
+    closeAllBtn: 'Close All',
+    termStackBtn: '⊞ Stack ({n})',
+    termStackTitle: 'Terminal Task Stack',
+    termStackSub: '{n} stacked terminals · Tap card to focus',
+    termStackFooter: '{n} open · Tap card to focus',
+    termStackBack: 'Back to Terminal',
+    termStackActive: 'Active',
+    termStackEmptyPreview: 'Live PTY ready — tap to focus',
     doneBtn: 'Done',
     cancelBtn: 'Cancel',
     closeWsTitle: 'Close Workspace?',
@@ -1536,7 +1805,7 @@ const I18N = {
     quotaLowTxt: '⚠ {rt} quota low ({pct}% · {reset})',
     switchToRt: 'Switch → {rt}',
     switchToRtPct: 'Switch → {rt} ({pct}%)',
-    termWindowSub: 'Planar Terminal (760×660 dp) · Placement.right · 72 dp',
+    termWindowSub: 'Right-Attached Terminal Augment (720×660 dp) · Follows Hub',
     termTabLive: 'Live Terminal',
     termTabHist: 'Full History',
     termPromptPh: 'Send prompt to terminal…',
@@ -1615,6 +1884,27 @@ const I18N = {
     stageLaunch: '↺ 启动动画',
     stageDockOrbit: '↺ 归位轨道',
     stageDeskWindow: '✦ 桌面窗口',
+    demoWinChip: '✦ 演示',
+    demoWinTitle: '演示控制台',
+    demoWinSub: '离线交互场景列表',
+    demoTourTitle: '全景引导演示',
+    demoTourDesc: '自动串联演示蜂群、审批、3D 额度与桌面模式',
+    demoStoryTitle: '协作故事演绎',
+    demoStoryDesc: '观看调度核心建立神经连线与机器人协作交接',
+    demoCollabDesc: '向 4 个专职机器人分发任务并触发真实绿色消息流',
+    demoAppDesc: '触发高风险门控，机器人向前突出等待审批',
+    demoErrDesc: '模拟超时故障与错误堆栈，体验一键重试恢复',
+    demoQuotaDesc: '打开 3D 玻璃胶囊额度窗口（Claude 0%）',
+    demoIdeaTitle: '切换任务灵感',
+    demoIdeaDesc: '轮换底部协同任务栏中的精选双语示范指令',
+    demoResetDesc: '恢复健康额度与初始 4 代理演示状态',
+    demoBarLbl: '演示场景',
+    demoScCollab: '4 机器人协同',
+    demoScApproval: '审批拦截突出',
+    demoScError: '故障与自愈',
+    demoScQuota: '3D 额度告警',
+    demoScReset: '重置演示',
+    missionIdeaBtn: '✦ 灵感',
     core_torus_knot: '环面结',
     core_crystal_prism: '冰晶棱柱',
     core_gyro_rings: '陀螺星环',
@@ -1693,6 +1983,14 @@ const I18N = {
     sshHostPh: '主机 IP 或 Tailscale 域名',
     sshSaveBtn: '保存并连接',
     closeBtn: '关闭',
+    closeAllBtn: '全部关闭',
+    termStackBtn: '⊞ 堆叠 ({n})',
+    termStackTitle: '终端任务堆叠',
+    termStackSub: '已堆叠 {n} 个终端 · 点击卡片切换前台',
+    termStackFooter: '共 {n} 个终端 · 点击卡片恢复',
+    termStackBack: '返回当前终端',
+    termStackActive: '当前',
+    termStackEmptyPreview: '实时终端就绪 — 点击切换至前台',
     doneBtn: '完成',
     cancelBtn: '取消',
     closeWsTitle: '关闭工作空间？',
@@ -1733,7 +2031,7 @@ const I18N = {
     quotaLowTxt: '⚠ {rt} 额度不足（{pct}% · {reset}）',
     switchToRt: '切换 → {rt}',
     switchToRtPct: '切换 → {rt} ({pct}%)',
-    termWindowSub: '平面终端窗口（760×660 dp）· 右侧 72 dp 顺延',
+    termWindowSub: '右侧吸附终端窗口（720×660 dp）· 跟随主窗口移动',
     termTabLive: '实时终端',
     termTabHist: '完整历史',
     termPromptPh: '向终端发送指令…',
@@ -2334,25 +2632,164 @@ function closeQuotaWindow() {
   rightChain = rightChain.filter(k => k !== 'quota');
   syncRightChainOrder();
 }
+let termStackIds = [];
+let termStackOpen = false;
+function pruneTerminalStack() {
+  const ws = curWs();
+  const liveIds = new Set(ws.agents.map(a => a.id));
+  termStackIds = termStackIds.filter(id => liveIds.has(id));
+  if (termStackIds.length === 0) {
+    if (rightChain.includes('term')) closeTerminalWindow();
+    return;
+  }
+  if (!termStackIds.includes(activeTermAgentId)) {
+    activeTermAgentId = termStackIds[0];
+  }
+}
 function openTerminal(agent) {
   const ws = curWs();
   const ag = agent || ws.agents[0];
   if (!ag) return;
+  if (!termStackIds.includes(ag.id)) {
+    termStackIds = [ag.id, ...termStackIds];
+  }
   activeTermAgentId = ag.id;
+  termStackOpen = false;
   if (!rightChain.includes('term')) rightChain.push('term');
   syncRightChainOrder();
   renderTerminalWindow();
 }
+function selectTerminalCard(agentId) {
+  if (!termStackIds.includes(agentId)) termStackIds = [agentId, ...termStackIds];
+  activeTermAgentId = agentId;
+  termStackOpen = false;
+  renderTerminalWindow();
+}
+function dismissTerminalCard(agentId) {
+  const idx = termStackIds.indexOf(agentId);
+  if (idx < 0) return;
+  termStackIds.splice(idx, 1);
+  if (termStackIds.length === 0) {
+    closeTerminalWindow();
+    return;
+  }
+  if (activeTermAgentId === agentId) {
+    activeTermAgentId = termStackIds[Math.min(idx, termStackIds.length - 1)];
+  }
+  renderTerminalWindow();
+}
+function toggleTerminalStackView() {
+  if (termStackIds.length === 0) return;
+  termStackOpen = !termStackOpen;
+  renderTerminalWindow();
+}
 function closeTerminalWindow() {
+  activeTermAgentId = null;
+  termStackIds = [];
+  termStackOpen = false;
   rightChain = rightChain.filter(k => k !== 'term');
   syncRightChainOrder();
 }
 function renderTerminalWindow() {
+  pruneTerminalStack();
+  if (!rightChain.includes('term')) return;
   const ws = curWs();
   const ag = ws.agents.find(a => a.id === activeTermAgentId) || ws.agents[0];
   if (!ag) return;
   activeTermAgentId = ag.id;
+  if (!termStackIds.includes(ag.id)) termStackIds = [ag.id, ...termStackIds];
+
+  const count = Math.max(1, termStackIds.length);
+  const stackBtn = document.getElementById('termStackBtn');
+  const closeBtn = document.getElementById('closeTermBtn');
+  const stripEl = document.getElementById('termStackStrip');
+  const stackViewEl = document.getElementById('termStackView');
+  const livePaneEl = document.getElementById('termLivePane');
+  const subEl = document.getElementById('termSub');
+
+  stackBtn.textContent = t('termStackBtn', { n: count });
+  stackBtn.classList.toggle('active', termStackOpen);
+  closeBtn.textContent = count > 1 ? t('closeAllBtn') : t('closeBtn');
+
+  stripEl.classList.toggle('visible', termStackIds.length > 1);
+  if (termStackIds.length > 1) {
+    stripEl.innerHTML = termStackIds.map((id) => {
+      const item = ws.agents.find(a => a.id === id);
+      if (!item) return '';
+      const isAct = id === activeTermAgentId && !termStackOpen;
+      const dotCol = item.status === 'NEEDS_APPROVAL' ? '#b45309' : item.status === 'ERROR' ? '#dc2626' : item.status === 'RUNNING' ? '#16a34a' : '#64748b';
+      return `<div class="term-stack-pill ${isAct ? 'active' : ''}" data-stack-select="${id}">
+        <span style="width:6px;height:6px;border-radius:50%;background:${dotCol};flex-shrink:0;display:inline-block;"></span>
+        <span style="max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</span>
+        <button class="term-stack-pill-x" type="button" data-stack-dismiss="${id}" title="${escapeHtml(t('closeBtn'))}">×</button>
+      </div>`;
+    }).join('');
+    stripEl.querySelectorAll('[data-stack-select]').forEach((pill) => {
+      pill.onclick = (e) => {
+        if (e.target.closest('[data-stack-dismiss]')) return;
+        selectTerminalCard(pill.dataset.stackSelect);
+      };
+    });
+    stripEl.querySelectorAll('[data-stack-dismiss]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        dismissTerminalCard(btn.dataset.stackDismiss);
+      };
+    });
+  }
+
+  stackViewEl.classList.toggle('visible', termStackOpen);
+  livePaneEl.style.display = termStackOpen ? 'none' : 'flex';
+
+  if (termStackOpen) {
+    document.getElementById('termTitle').textContent = t('termStackTitle');
+    if (subEl) subEl.textContent = t('termStackSub', { n: termStackIds.length });
+    document.getElementById('termStackFooterText').textContent = t('termStackFooter', { n: termStackIds.length });
+    const cardsEl = document.getElementById('termStackCards');
+    cardsEl.innerHTML = termStackIds.map((id, idx) => {
+      const item = ws.agents.find(a => a.id === id);
+      if (!item) return '';
+      const isAct = id === activeTermAgentId;
+      const dotCol = item.status === 'NEEDS_APPROVAL' ? '#b45309' : item.status === 'ERROR' ? '#dc2626' : item.status === 'RUNNING' ? '#16a34a' : '#64748b';
+      const inset = Math.min(idx, 4) * 5;
+      const lines = item.logs && item.logs.length ? item.logs.slice(-3) : (item.task ? [`> ${item.task}`] : []);
+      const previewHtml = lines.length
+        ? lines.map((ln) => {
+            const col = ln.includes('⚠') ? 'var(--pico-amber)' : ln.includes('✕') ? 'var(--pico-red)' : 'var(--ink-secondary)';
+            return `<div class="term-stack-preview-line" style="color:${col};">${escapeHtml(ln)}</div>`;
+          }).join('')
+        : `<div class="term-stack-preview-line">${escapeHtml(t('termStackEmptyPreview'))}</div>`;
+      return `<div class="term-stack-card ${isAct ? 'active' : ''}" data-card-select="${id}" style="margin-left:${inset}px;margin-right:${inset}px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+            <span class="mono" style="font-size:10px;font-weight:700;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-muted)'};">#${idx + 1}</span>
+            <span style="width:7px;height:7px;border-radius:50%;background:${dotCol};flex-shrink:0;display:inline-block;"></span>
+            <strong style="font-size:12px;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-primary)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</strong>
+            ${isAct ? `<span style="font-size:9.5px;font-weight:700;color:var(--pico-blue);flex-shrink:0;">${escapeHtml(t('termStackActive'))}</span>` : ''}
+          </div>
+          <button class="eye-btn compact red" type="button" data-card-dismiss="${id}" style="min-height:22px;padding:0 6px;font-size:13px;">×</button>
+        </div>
+        <div style="font-size:10px;color:var(--ink-secondary);">${escapeHtml(item.rt)} · ${escapeHtml(item.model || item.rt)}</div>
+        <div class="term-stack-preview">${previewHtml}</div>
+      </div>`;
+    }).join('');
+    cardsEl.querySelectorAll('[data-card-select]').forEach((card) => {
+      card.onclick = (e) => {
+        if (e.target.closest('[data-card-dismiss]')) return;
+        selectTerminalCard(card.dataset.cardSelect);
+      };
+    });
+    cardsEl.querySelectorAll('[data-card-dismiss]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        dismissTerminalCard(btn.dataset.cardDismiss);
+      };
+    });
+    return;
+  }
+
   document.getElementById('termTitle').textContent = `${ag.name} · ${ag.rt}`;
+  if (subEl) subEl.textContent = t('termWindowSub');
   const surf = document.getElementById('termSurface');
   const lines = ag.logs && ag.logs.length ? ag.logs : [`● herdr-core attach ${ag.name}`, `✓ ${ag.task || t('sshOrchTask')}`];
   surf.innerHTML = lines.map((line) => {
@@ -2430,13 +2867,15 @@ function renderUI() {
   document.getElementById('tabPanes').textContent = t('tabPanes', { n: ws.agents.length });
 
   // Hide Demo-only stage triggers when in Live SSH mode (matching AgentHubScreen.kt)
-  document.getElementById('demoTourBtn').style.display = isDemo ? 'inline-flex' : 'none';
-  document.getElementById('demoTourDiv').style.display = isDemo ? 'inline-block' : 'none';
-  document.getElementById('storyBtn').style.display = isDemo ? 'inline-flex' : 'none';
-  document.getElementById('storyDiv').style.display = isDemo ? 'inline-block' : 'none';
-  document.getElementById('demoTourBtn').textContent = demoTourRunning ? t('stageDemoStop') : t('stageDemo');
-  document.getElementById('demoTourBtn').classList.toggle('red', demoTourRunning);
-  document.getElementById('demoTourBtn').classList.toggle('blue', !demoTourRunning);
+  document.getElementById('openDemoWinBtn').style.display = isDemo ? 'inline-flex' : 'none';
+  document.getElementById('openDemoWinDiv').style.display = isDemo ? 'inline-block' : 'none';
+  document.getElementById('leftDemoWindow').classList.toggle('open', isDemo && demoWindowOpen);
+  const demoTourEl = document.getElementById('demoTourBtn');
+  demoTourEl.classList.toggle('active', demoTourRunning);
+  const dtIco = demoTourEl.querySelector('.demo-menu-ico');
+  const dtTit = demoTourEl.querySelector('.demo-menu-t');
+  if (dtIco) { dtIco.textContent = demoTourRunning ? '■' : '▶'; dtIco.style.color = demoTourRunning ? 'var(--pico-red)' : 'var(--pico-blue)'; }
+  if (dtTit) dtTit.textContent = demoTourRunning ? t('stageDemoStop') : t('demoTourTitle');
   const activeCore = resolveActiveCoreSculpture(ws.path);
   document.getElementById('coreSculptureBtn').textContent = `✦ ${t('core_' + activeCore)}`;
 
@@ -2548,7 +2987,7 @@ function renderUI() {
         if (focusedSlot === idx) focusedSlot = null;
         if (boundAg && !boundAg.isOrchestratorPane) {
           ws.agents = ws.agents.filter(a => a.id !== boundId);
-          if (rightChain.includes('term') && activeTermAgentId === boundId) closeTerminalWindow();
+          if (rightChain.includes('term')) dismissTerminalCard(boundId);
         }
         setStatusBanner('removedSlotPaneBanner', { name: removedName });
         setWhisper(`★ ${t('orchestratorName')}`, t('removedSlotPaneBanner', { name: removedName }), '#2563eb');
@@ -2931,7 +3370,7 @@ document.getElementById('closePaneConfirmBtn').onclick = () => {
     if (focusedSlot === slotIdx) focusedSlot = null;
   }
   ws.agents = ws.agents.filter(x => x.id !== ag.id);
-  if (rightChain.includes('term') && activeTermAgentId === ag.id) closeTerminalWindow();
+  if (rightChain.includes('term')) dismissTerminalCard(ag.id);
   setStatusBanner('closedPaneBanner', { name: ag.name });
   setWhisper(`★ ${t('orchestratorName')}`, t('closedPaneBanner', { name: ag.name }), '#2563eb');
   renderUI();
@@ -3302,7 +3741,7 @@ document.getElementById('clearOrbitBtn').onclick = () => {
   const before = ws.agents.length;
   ws.agents = ws.agents.filter(ag => ag.isOrchestratorPane || (!ag.isSubagentPane && !boundIds.has(ag.id)));
   const closed = before - ws.agents.length;
-  if (rightChain.includes('term') && !ws.agents.some(a => a.id === activeTermAgentId)) closeTerminalWindow();
+  if (rightChain.includes('term')) pruneTerminalStack();
   if (closed > 0) setStatusBanner('clearedSshBanner', { n: closed });
   else setStatusBanner('clearedDemoBanner');
   setWhisper(`★ ${t('orchestratorName')}`, closed > 0 ? t('clearedSshBanner', { n: closed }) : t('clearedDemoBanner'), '#2563eb');
@@ -3468,7 +3907,7 @@ document.getElementById('augDemo').onclick = () => {
   WORKSPACES = demoWorkspaces;
   activeWsIdx = 0;
   focusedSlot = 0;
-  if (rightChain.includes('term') && !curWs().agents.some(a => a.id === activeTermAgentId)) closeTerminalWindow();
+  if (rightChain.includes('term')) pruneTerminalStack();
   setWhisper(`★ ${t('orchestratorName')}`, 'DemoAgentBackend active', '#16a34a');
   renderUI();
 };
@@ -3479,7 +3918,7 @@ document.getElementById('augSsh').onclick = () => {
   WORKSPACES = sshWorkspaces;
   activeWsIdx = 0;
   focusedSlot = null;
-  if (rightChain.includes('term') && !curWs().agents.some(a => a.id === activeTermAgentId)) closeTerminalWindow();
+  if (rightChain.includes('term')) pruneTerminalStack();
   setWhisper(`★ ${t('orchestratorName')}`, 'Live SSH — 1 Solo Orchestrator ready', '#2563eb');
   renderUI();
 };
@@ -3499,6 +3938,9 @@ document.getElementById('scOpenQuota').onclick = () => {
   else openQuotaWindow();
 };
 document.getElementById('closeQuotaBtn').onclick = closeQuotaWindow;
+document.getElementById('termStackBtn').onclick = toggleTerminalStackView;
+document.getElementById('termStackBackBtn').onclick = () => { termStackOpen = false; renderTerminalWindow(); };
+document.getElementById('termStackCloseAllBtn').onclick = closeTerminalWindow;
 document.getElementById('closeTermBtn').onclick = closeTerminalWindow;
 document.getElementById('btnQuotaRecoverySwitch').onclick = (e) => {
   const f = e.currentTarget.dataset.fromRt, to = e.currentTarget.dataset.toRt;
@@ -3591,6 +4033,36 @@ document.getElementById('scError').onclick = () => {
     renderUI();
   }
 };
+let demoWindowOpen = true;
+document.getElementById('openDemoWinBtn').onclick = () => { demoWindowOpen = !demoWindowOpen; renderUI(); };
+document.getElementById('closeDemoWinBtn').onclick = () => { demoWindowOpen = false; renderUI(); };
+
+const DEMO_MISSIONS = [
+  { en: 'Verify multi-window layout & build APK', zh: '验证多窗口布局并构建 APK' },
+  { en: 'Deploy staging migration & verify backup', zh: '部署预发迁移并触发审批门控' },
+  { en: 'Audit PICO 6.3 Cloud Crystal hover capsules', zh: '审查 PICO 6.3 云晶白注视高亮交互' },
+  { en: 'Benchmark russh JNI latency & run error checks', zh: '压测 russh JNI 延迟与故障自愈检查' },
+];
+let demoMissionIdx = 0;
+document.getElementById('missionIdeaBtn').onclick = () => {
+  demoMissionIdx = (demoMissionIdx + 1) % DEMO_MISSIONS.length;
+  document.getElementById('missionInput').value = DEMO_MISSIONS[demoMissionIdx][currentLang];
+};
+document.getElementById('demoScCollabBtn').onclick = () => {
+  quotaState.providers.agy.pct = 88; quotaState.providers.claude.pct = 74; quotaState.providers.codex.pct = 92; quotaState.providers.hermes.pct = 100;
+  const ws = curWs();
+  if (ws.slots.filter(Boolean).length < 4) ['architect', 'builder', 'qa', 'reviewer'].forEach(r => addRole(r));
+  document.getElementById('missionInput').value = DEMO_MISSIONS[0][currentLang];
+  document.getElementById('runTeamBtn').click();
+};
+document.getElementById('demoScApprovalBtn').onclick = () => document.getElementById('scApproval').click();
+document.getElementById('demoScErrorBtn').onclick = () => document.getElementById('scError').click();
+document.getElementById('demoScQuotaBtn').onclick = () => {
+  openQuotaWindow();
+  applyClaudeZeroScenario();
+};
+document.getElementById('demoScResetBtn').onclick = () => document.getElementById('scHealthy').click();
+
 document.getElementById('scReplayLaunch').onclick = replayLaunchAnimation;
 
 // Bilingual EN / 中文 Switcher
@@ -4110,6 +4582,7 @@ function renderFrame(nowMs) {
   const activeRts = ws.slots.filter(Boolean).map(s => s.rt);
   const wHealth = worstHealth(activeRts.length ? activeRts : RUNTIMES);
   const attnSlot = selectAttentionSlot(ws);
+  const occupied = ws.slots.map((s, i) => s ? i : -1).filter(i => i >= 0);
 
   // Only animate green neural message pips when a real message/mission is actually dispatched.
   activePulses.forEach(p => { p.u += dt * p.speed; });
