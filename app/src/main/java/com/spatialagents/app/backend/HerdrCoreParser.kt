@@ -3,6 +3,13 @@ package com.spatialagents.app.backend
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class HerdrAppTab(
+    val id: String,
+    val name: String,
+    val terminalAddresses: List<String>,
+    val isUnnamedIdleShell: Boolean = false,
+)
+
 data class HerdrAppSpace(
     val id: String,
     val name: String,
@@ -11,6 +18,14 @@ data class HerdrAppSpace(
     val active: Boolean,
     val terminalAddresses: Set<String>,
     val terminalToPaneId: Map<String, String> = emptyMap(),
+    val tabs: List<HerdrAppTab> = emptyList(),
+)
+
+data class TerminalLabels(
+    val bot: String? = null,
+    val role: String? = null,
+    val provider: String? = null,
+    val model: String? = null,
 )
 
 /**
@@ -182,7 +197,12 @@ object HerdrCoreParser {
             ?: agentField
             ?: address
 
-        val role = templateField
+        val botLabel = labels?.optNullableString("bot")
+        val roleLabel = labels?.optNullableString("role")
+        val providerLabel = labels?.optNullableString("provider")
+
+        val role = roleLabel
+            ?: templateField
             ?: statusApp
             ?: foregroundName
             ?: agentField
@@ -209,6 +229,9 @@ object HerdrCoreParser {
             pendingApproval = pendingApproval,
             lastError = lastError,
             updatedAtMs = updatedAtMs,
+            botName = botLabel,
+            roleId = roleLabel,
+            provider = providerLabel,
         )
     }
 
@@ -348,22 +371,55 @@ object HerdrCoreParser {
                     val active = obj.optBoolean("active", false)
                     val addresses = LinkedHashSet<String>()
                     val terminalToPane = LinkedHashMap<String, String>()
+                    val parsedTabs = mutableListOf<HerdrAppTab>()
                     val tabs = obj.optJSONArray("tabs")
                     if (tabs != null) {
                         for (t in 0 until tabs.length()) {
                             val tabObj = tabs.optJSONObject(t) ?: continue
-                            val terminals = tabObj.optJSONArray("terminals") ?: continue
-                            for (k in 0 until terminals.length()) {
-                                val termObj = terminals.optJSONObject(k)
-                                val addr = termObj?.optNullableString("terminal")
-                                    ?: termObj?.optNullableString("address")
-                                if (addr != null) {
-                                    addresses.add(addr)
-                                    val paneId = termObj.optNullableString("pane")
-                                    if (paneId != null) {
-                                        terminalToPane[addr] = paneId
+                            val tabId = tabObj.optNullableString("id").orEmpty()
+                            val tabName = tabObj.optNullableString("name").orEmpty()
+                            val terminals = tabObj.optJSONArray("terminals")
+                            val tabAddresses = mutableListOf<String>()
+                            var unnamedIdleShell = false
+                            if (terminals != null) {
+                                for (k in 0 until terminals.length()) {
+                                    val termObj = terminals.optJSONObject(k)
+                                    val addr = termObj?.optNullableString("terminal")
+                                        ?: termObj?.optNullableString("address")
+                                    if (addr != null) {
+                                        addresses.add(addr)
+                                        tabAddresses.add(addr)
+                                        val paneId = termObj.optNullableString("pane")
+                                        if (paneId != null) {
+                                            terminalToPane[addr] = paneId
+                                        }
                                     }
                                 }
+                                if (terminals.length() == 1) {
+                                    val sole = terminals.optJSONObject(0)
+                                    val soleApp = sole?.optNullableString("app")
+                                    val soleName = sole?.optNullableString("name")
+                                    val soleStatus = sole?.optNullableString("status")
+                                    val subAgents = sole?.optJSONArray("sub_agents")
+                                    val defaultTabName = tabName.isBlank() ||
+                                        tabName == "1" ||
+                                        tabName.equals("bash", ignoreCase = true)
+                                    unnamedIdleShell = defaultTabName &&
+                                        soleApp == null &&
+                                        soleName == null &&
+                                        soleStatus == null &&
+                                        (subAgents == null || subAgents.length() == 0)
+                                }
+                            }
+                            if (tabId.isNotBlank()) {
+                                parsedTabs.add(
+                                    HerdrAppTab(
+                                        id = tabId,
+                                        name = tabName,
+                                        terminalAddresses = tabAddresses,
+                                        isUnnamedIdleShell = unnamedIdleShell,
+                                    )
+                                )
                             }
                         }
                     }
@@ -376,6 +432,7 @@ object HerdrCoreParser {
                             active = active,
                             terminalAddresses = addresses,
                             terminalToPaneId = terminalToPane,
+                            tabs = parsedTabs,
                         )
                     )
                 }
@@ -393,21 +450,33 @@ object HerdrCoreParser {
     }
 
     /**
+     * Parses `labels` (`bot`, `role`, `provider`, `model`) from `herdr-core get <addr> --json`.
+     */
+    fun parseTerminalLabelsJson(json: String): TerminalLabels {
+        val trimmed = json.trim()
+        if (trimmed.isEmpty()) return TerminalLabels()
+        return runCatching {
+            val root = JSONObject(trimmed)
+            val terminalObj = root.optJSONObject("terminal") ?: root
+            val labels = terminalObj.optJSONObject("labels") ?: return@runCatching TerminalLabels()
+            TerminalLabels(
+                bot = labels.optNullableString("bot"),
+                role = labels.optNullableString("role"),
+                provider = labels.optNullableString("provider"),
+                model = labels.optNullableString("model"),
+            )
+        }.getOrDefault(TerminalLabels())
+    }
+
+    /**
      * Parses a `herdr-core get <addr> --json` object and returns `true` ONLY when `labels.bot` is
      * non-blank AND `labels.role` is NOT `"orchestrator"` — protecting user-created unlabeled
      * terminals and orchestrator panes from ever being closed by Clear Orbit.
      */
     fun isSpatialAgentsSubagentTerminalJson(json: String): Boolean {
-        val trimmed = json.trim()
-        if (trimmed.isEmpty()) return false
-        return runCatching {
-            val root = JSONObject(trimmed)
-            val terminalObj = root.optJSONObject("terminal") ?: root
-            val labels = terminalObj.optJSONObject("labels") ?: return false
-            val bot = labels.optNullableString("bot") ?: return false
-            val role = labels.optNullableString("role")
-            bot.isNotBlank() && !role.equals("orchestrator", ignoreCase = true)
-        }.getOrDefault(false)
+        val parsed = parseTerminalLabelsJson(json)
+        val bot = parsed.bot ?: return false
+        return bot.isNotBlank() && !parsed.role.equals("orchestrator", ignoreCase = true)
     }
 
     /**

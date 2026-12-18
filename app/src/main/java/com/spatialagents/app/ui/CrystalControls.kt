@@ -1,7 +1,9 @@
 package com.spatialagents.app.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -186,6 +188,7 @@ fun CrystalEyeCloseButton(
  * - Selected (e.g. active workspace in sidebar, matching PICO Settings): crisp frosted-white capsule.
  * - Eye-focused / hovered: smoothly reveals `Color(0xEBFFFFFF)` frosted-white capsule in 120ms.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CrystalEyeItemContainer(
     selected: Boolean,
@@ -195,10 +198,20 @@ fun CrystalEyeItemContainer(
     cornerRadius: Dp = 18.dp,
     showSelectedCapsule: Boolean = false,
     hoverKey: Any = Unit,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val hoverGroup = remember(hoverKey) { SpatialHoverEffectGroup.obtain() }
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    } else {
+        Modifier.clickable(enabled = enabled, onClick = onClick)
+    }
     Box(
         modifier = modifier
             .clip(shape)
@@ -210,7 +223,7 @@ fun CrystalEyeItemContainer(
                 }
             )
             .spatialHoverEffectGroup(hoverGroup.behavior(SpatialHoverEffectGroup.Behavior.Trigger))
-            .clickable(enabled = enabled, onClick = onClick),
+            .then(clickModifier),
     ) {
         Box(
             modifier = Modifier
@@ -240,7 +253,7 @@ fun CrystalBarDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * Eye-focus-only `EN / 中文` language toggle button matching native PICO OS 6.3 Cloud Crystal rules:
+ * Eye-focus-only `中文 / EN` language toggle button matching native PICO OS 6.3 Cloud Crystal rules:
  * - Zero permanent button box or border at rest.
  * - Active language rendered in crisp PICO blue (`SpatialPalette.Accent`, `FontWeight.Bold`);
  *   inactive language and `/` divider rendered in muted ink (`SpatialPalette.TextMuted`).
@@ -286,11 +299,11 @@ fun CrystalLanguageToggleButton(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             BasicText(
-                text = "EN",
+                text = "中文",
                 style = TextStyle(
-                    color = if (isEnglish) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    color = if (isChinese) SpatialPalette.Accent else SpatialPalette.TextMuted,
                     fontSize = 12.sp,
-                    fontWeight = if (isEnglish) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isChinese) FontWeight.Bold else FontWeight.Medium,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -306,11 +319,11 @@ fun CrystalLanguageToggleButton(
                 softWrap = false,
             )
             BasicText(
-                text = "中文",
+                text = "EN",
                 style = TextStyle(
-                    color = if (isChinese) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    color = if (isEnglish) SpatialPalette.Accent else SpatialPalette.TextMuted,
                     fontSize = 12.sp,
-                    fontWeight = if (isChinese) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isEnglish) FontWeight.Bold else FontWeight.Medium,
                 ),
                 maxLines = 1,
                 softWrap = false,

@@ -271,13 +271,13 @@
   .grab-close:hover { background: #ffffff; color: var(--ink-primary); }
 
   /* ── 1. MAIN PLANAR HUB WINDOW (MAIN_HUB_ID) ── */
-  #winHub { width: 840px; }
+  #winHub { width: 920px; }
   .hub-body {
-    height: 500px;
+    height: 552px;
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 8px;
   }
   .hub-top {
     display: flex;
@@ -289,8 +289,9 @@
   .hub-cols {
     flex: 1;
     min-height: 0;
+    min-width: 0;
     display: grid;
-    grid-template-columns: 152px 1fr 228px;
+    grid-template-columns: 158px minmax(0, 1fr) 244px;
     gap: 10px;
   }
 
@@ -301,6 +302,8 @@
     gap: 5px;
     padding: 4px 2px;
     min-height: 0;
+    min-width: 0;
+    overflow: hidden;
   }
   .ws-list {
     flex: 1;
@@ -342,6 +345,8 @@
     flex-direction: column;
     gap: 6px;
     min-height: 0;
+    min-width: 0;
+    overflow: hidden;
     position: relative;
   }
   .hub-stage-hdr {
@@ -349,12 +354,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 4px;
+    min-width: 0;
     flex-shrink: 0;
+  }
+  .hub-stage-hdr .eye-btn.xs {
+    padding: 3px 5.5px;
+    font-size: 10px;
+  }
+  .hub-stage-hdr .bar-divider {
+    margin: 0 1px;
   }
   .hub-orbit-box {
     position: relative;
     flex: 1;
-    min-height: 170px;
+    min-height: 148px;
     border-radius: 14px;
     border: 1px solid transparent;
     cursor: grab;
@@ -409,10 +422,90 @@
     font-size: 10.5px;
   }
   .low-quota-bar.visible { display: flex; }
-  .mission-row {
+  /* 4 Orbital Slot Controls (OrbitSlotRow 1:1) */
+  .slot-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .slot-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 7px;
+    border-radius: 14px;
+    min-width: 0;
+    cursor: default;
+    transition: background-color 120ms ease;
+  }
+  .slot-item.filled { cursor: pointer; }
+  .slot-item.filled:hover { background: var(--hover-capsule); }
+  .slot-info { flex: 1; min-width: 0; }
+  .slot-title {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .slot-item.focused .slot-title { color: var(--pico-blue); font-weight: 700; }
+  .slot-sub {
+    font-size: 8.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .eye-close {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 100ms ease, color 100ms ease;
+  }
+  .eye-close:hover { background: rgba(255, 255, 255, 0.88); color: var(--ink-primary); }
+
+  /* Focused Agent Quick Action Strip (1:1 AgentHubScreen.kt:1562-1648) */
+  .focus-strip {
     display: flex;
     align-items: center;
     gap: 6px;
+    padding: 1px 4px;
+    min-height: 30px;
+    min-width: 0;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .status-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Bottom Shared Mission Bar (FULL WIDTH underneath all 3 columns, 1:1 AgentHubScreen.kt:2006-2055) */
+  .mission-bar {
+    border-radius: 18px;
+    background: var(--glass-card);
+    border: 1px solid rgba(255, 255, 255, 0.80);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     flex-shrink: 0;
   }
   .crystal-input {
@@ -441,6 +534,8 @@
     flex-direction: column;
     gap: 7px;
     min-height: 0;
+    min-width: 0;
+    overflow: hidden;
   }
   .right-tabs {
     display: flex;
@@ -481,17 +576,21 @@
   }
   .role-row-wrap:hover { background: var(--hover-capsule); }
   .pane-item {
-    padding: 7px 8px;
-    border-radius: 13px;
-    background: rgba(255, 255, 255, 0.48);
-    border: 1px solid rgba(255, 255, 255, 0.78);
+    padding: 8px 9px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.54);
+    border: 1px solid rgba(255, 255, 255, 0.80);
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
   .pane-item.pending { border-color: rgba(180, 83, 9, 0.52); background: rgba(255, 251, 235, 0.72); }
+  .pane-item.err { border-color: rgba(220, 38, 38, 0.45); background: rgba(254, 242, 242, 0.72); }
   .pane-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-  .pane-name { font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+  .pane-name { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .pane-name.in-orbit { color: var(--pico-blue); }
+  .in-orbit-tag { font-size: 9px; font-weight: 700; color: var(--pico-blue); white-space: nowrap; flex-shrink: 0; }
+  .pane-sub { font-size: 9.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pane-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 
   /* Floating HubControlAugment strictly 24px below Hub (Demo / Live SSH | Host / Bot | Room Mode) */
@@ -972,15 +1071,21 @@
             <button class="eye-btn xs blue full" id="btnAddWorkspace" data-i18n="addWorkspaceBtn" type="button">+ Add Workspace</button>
           </div>
 
-          <!-- Center Stage: Live WebGL2 3D Swarm Orbit -->
+          <!-- Center Stage: Live WebGL2 3D Swarm Orbit + 4 Slots + Focused Action Strip -->
           <div class="hub-stage-card">
             <div class="hub-stage-hdr">
-              <span class="mono" id="hubStagePath" style="font-size:10px;color:var(--ink-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">~/Projects/spatial-agents</span>
-              <div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
+              <span class="mono" id="hubStagePath" style="flex:1;min-width:0;font-size:10px;color:var(--ink-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">~/Projects/spatial-agents</span>
+              <div style="display:flex;align-items:center;gap:1px;flex-shrink:0">
                 <button class="eye-btn xs blue" id="btnHubDemo" type="button">▶ Demo</button>
+                <span class="bar-divider" id="divHubDemo"></span>
                 <button class="eye-btn xs green" id="btnHubStory" data-i18n="stageStory" type="button">▶ Story</button>
+                <span class="bar-divider" id="divHubStory"></span>
                 <button class="eye-btn xs muted" id="btnHubReplayLaunch" data-i18n="stageLaunch" type="button">↺ Launch</button>
+                <span class="bar-divider"></span>
+                <button class="eye-btn xs blue" id="btnHubCoreSculpture" type="button">✦ Gyro Rings</button>
+                <span class="bar-divider" id="divHubDockOrbit" style="display:none"></span>
                 <button class="eye-btn xs blue" id="btnHubDockOrbit" data-i18n="stageDockOrbit" type="button" style="display:none">↺ Dock Orbit</button>
+                <span class="bar-divider"></span>
                 <button class="eye-btn xs" id="btnHubDeskWindow" data-i18n="stageDeskWindow" type="button">✦ Desk Window</button>
               </div>
             </div>
@@ -1002,10 +1107,10 @@
               </div>
             </div>
 
-            <div class="mission-row">
-              <input class="crystal-input" id="hubMissionInput" data-i18n-placeholder="missionPlaceholder" type="text" value="Verify multi-window layout & build APK" />
-              <button class="eye-btn xs green" id="btnHubRunTeam" data-i18n="runTeam" type="button">▶ Run Team</button>
-            </div>
+            <!-- 4 Eye-Focus-Only Orbital Slot Controls (OrbitSlotRow) + Focused Agent Action Strip -->
+            <div class="slot-strip" id="hubSlotStrip"></div>
+            <div class="h-divider"></div>
+            <div class="focus-strip" id="hubFocusStrip"></div>
           </div>
 
           <!-- Right Column: Role Orbit | Panes (N) tabs matching real app 1:1 -->
@@ -1037,11 +1142,19 @@
               <button class="eye-btn xs blue full" id="btnFillTeam" data-i18n="fillTeamBtn" type="button">✦ Auto-Fill 4-Bot Team</button>
             </div>
 
-            <!-- Panes View (Zero 3D Pod button, zero usage % bars) -->
+            <!-- Panes View (CompactPaneCard 1:1: In Orbit badge, StatusBadge, Pause/Resume/Close + Terminal) -->
             <div id="rightPanesPanel" style="flex:1;min-height:0;display:none;flex-direction:column;gap:6px">
               <div class="panes-list" id="hubPanesList"></div>
             </div>
           </div>
+        </div>
+
+        <!-- BOTTOM SHARED MISSION BAR (FULL WIDTH spanning underneath all 3 columns, matching AgentHubScreen.kt:2006-2055) -->
+        <div class="mission-bar" id="hubMissionBar">
+          <span style="font-size:11.5px;font-weight:600;color:var(--ink-secondary);white-space:nowrap" data-i18n="missionLbl">Mission</span>
+          <input class="crystal-input" id="hubMissionInput" data-i18n-placeholder="missionPlaceholder" type="text" value="Verify multi-window layout & build APK" />
+          <span class="bar-divider"></span>
+          <button class="eye-btn xs green" id="btnHubRunTeam" data-i18n="runTeam" type="button">▶ Run Team</button>
         </div>
       </div>
 
@@ -1055,7 +1168,7 @@
         <span class="bar-divider"></span>
         <button class="eye-btn xs blue" id="augRoomMode" data-i18n="augRoomMode" type="button">✦ Room Mode</button>
         <span class="bar-divider"></span>
-        <button class="eye-btn xs lang-toggle-btn" id="augLangToggle" data-i18n-title="langToggleTitle" type="button" title="Switch language / 切换语言"><span class="lang-seg is-active" data-lang-opt="en">EN</span><span class="lang-sep">/</span><span class="lang-seg" data-lang-opt="zh">中文</span></button>
+        <button class="eye-btn xs lang-toggle-btn" id="augLangToggle" data-i18n-title="langToggleTitle" type="button" title="Switch language / 切换语言"><span class="lang-seg" data-lang-opt="zh">中文</span><span class="lang-sep">/</span><span class="lang-seg is-active" data-lang-opt="en">EN</span></button>
       </div>
 
       <div class="win-grab-bar" data-drag-win="hub" data-i18n-title="dragHubTitle" title="Drag to move Hub window in 3D space">
@@ -1337,6 +1450,21 @@
   </div>
 </div>
 
+<!-- 5e. Close Workspace Confirm (Long-Press Workspace Row) -->
+<div class="modal-backdrop" id="modalCloseWorkspace">
+  <div class="modal-card" style="width:min(420px, 90vw)">
+    <strong style="font-size:16px" data-i18n="closeWsTitle">Close Workspace?</strong>
+    <div class="mono" id="closeWsPath" style="font-size:11px;color:var(--ink-muted);word-break:break-all"></div>
+    <div id="closeWsBody" style="font-size:12.5px;color:var(--ink-secondary);line-height:1.45"></div>
+    <div class="h-divider"></div>
+    <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px">
+      <button class="eye-btn muted" id="btnCancelCloseWs" data-i18n="cancelBtn" type="button">Cancel</button>
+      <span class="bar-divider"></span>
+      <button class="eye-btn red" id="btnConfirmCloseWs" data-i18n="closeWsConfirmBtn" type="button">Close Workspace</button>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════════════════════════════════════════════════════
      6. FULL SPACE ROOM MODE (Mixed VST + WorldAnchors)
      ═══════════════════════════════════════════════════════════ -->
@@ -1354,7 +1482,7 @@
     <button class="eye-btn xs muted" id="btnRoomClearPins" data-i18n="roomClearPins" type="button">Clear Pins</button>
     <button class="eye-btn xs blue" id="btnExitRoomMode" data-i18n="roomExitBtn" type="button">Exit Room Mode</button>
     <span class="bar-divider"></span>
-    <button class="eye-btn xs lang-toggle-btn" id="btnRoomLangToggle" data-i18n-title="langToggleTitle" type="button" title="Switch language / 切换语言"><span class="lang-seg is-active" data-lang-opt="en">EN</span><span class="lang-sep">/</span><span class="lang-seg" data-lang-opt="zh">中文</span></button>
+    <button class="eye-btn xs lang-toggle-btn" id="btnRoomLangToggle" data-i18n-title="langToggleTitle" type="button" title="Switch language / 切换语言"><span class="lang-seg" data-lang-opt="zh">中文</span><span class="lang-sep">/</span><span class="lang-seg is-active" data-lang-opt="en">EN</span></button>
   </div>
 
   <div class="room-planes">
@@ -1427,7 +1555,7 @@
     en: {
       pageTitle: 'Spatial Agents — PICO OS 6.3 Live Interactive Spatial Demo',
       langSwitched: 'Language: English',
-      langToggleTitle: 'Switch language (EN / 中文)',
+      langToggleTitle: 'Switch language (中文 / EN)',
       connDemo: 'Demo Mode · {n} live agents',
       connSsh: 'Live SSH · russh JNI · {n} pane(s)',
       swarmCount: '· 1+{n} Neural Swarm',
@@ -1444,9 +1572,18 @@
       stageLaunch: '↺ Launch',
       stageDockOrbit: '↺ Dock Orbit',
       stageDeskWindow: '✦ Desk Window',
+      core_torus_knot: 'Torus Knot',
+      core_crystal_prism: 'Crystal',
+      core_gyro_rings: 'Gyro Rings',
+      core_monoliths: 'Monoliths',
+      coreAuraBanner: 'Conductor aura: {name}',
       detachBanner: '✦ Release to detach 3D Orbit into room',
       orbitBoxTitle: 'Drag 3D Orbit inside safe Hub bounds; pull past edge to detach onto desk',
       quotaShort: 'Quota',
+      slotOpen: 'Slot {n} · Open',
+      removeTitle: 'Remove from orbit & close pane',
+      soloFocusHint: '1-Bot Solo Orchestrator active · Pinch & drag 3D orbit, or add roles from right.',
+      missionLbl: 'Mission',
       missionDefault: 'Verify multi-window layout & build APK',
       missionPlaceholder: 'Type a shared mission for the team…',
       runTeam: '▶ Run Team',
@@ -1462,8 +1599,12 @@
       subagentsHdr: 'SUBAGENTS',
       addRoleShort: '+ Add',
       fillTeamBtn: '✦ Auto-Fill 4-Bot Team',
+      inOrbitTag: 'In Orbit',
       approveBtn: 'Approve',
       rejectBtn: 'Reject',
+      retryBtn: 'Retry',
+      pauseBtn: 'Pause',
+      resumeBtn: 'Resume',
       approveIconBtn: '✓ Approve',
       rejectIconBtn: '✕ Reject',
       terminalBtn: 'Terminal',
@@ -1478,15 +1619,21 @@
       closeBtn: 'Close',
       doneBtn: 'Done',
       cancelBtn: 'Cancel',
+      closeWsTitle: 'Close Workspace?',
+      closeWsConfirmBtn: 'Close Workspace',
+      closeWsBodyDemo: 'Remove "{name}" and its {n} demo panes from the workspace list?',
+      closeWsBodySsh: 'Close "{name}" in herdr-app and end all {n} live panes (including orchestrator and subagents)?',
+      closeWsDone: 'Closed workspace "{name}" ({n} panes closed).',
       applyBtn: 'Apply',
       sendBtn: 'Send',
       selectBtn: 'Select',
       selectedLbl: 'Selected',
       termApprovalTitle: '⚠ Approval Required — Run verification command',
       termPromptPlaceholder: 'Send prompt to agent…',
-      status_RUNNING: 'RUNNING',
-      status_NEEDS_APPROVAL: 'NEEDS APPROVAL',
-      status_IDLE: 'IDLE',
+      status_RUNNING: 'Running',
+      status_NEEDS_APPROVAL: 'Needs Approval',
+      status_ERROR: 'Error',
+      status_IDLE: 'Idle',
       quotaTitle: 'Account Quota',
       quotaSub: 'Remaining CLI capacity & guardrails',
       quotaLeft: '{pct}% left',
@@ -1619,6 +1766,8 @@
       toastSshSaved: '✓ Saved SSH profile {user}@{host} ({auth})',
       toastClearedSsh: 'Cleared orbit — closed {n} subagent pane(s), orchestrator kept.',
       toastClearedDemo: 'Cleared orbit — only orchestrator remains.',
+      toastRemovedSlotPane: "Removed '{name}' and closed its pane.",
+      toastClosedPane: "Closed pane '{name}'.",
       toastAutoFilledSsh: 'Opened {n} bot-named pane(s) for 4-bot team ({summary}).',
       toastAutoFilledDemo: 'Auto-filled 4-bot team ({summary}) in 3D orbit!',
       toastDetachedDesk: '✦ Detached 3D Orbit onto your physical desk!',
@@ -1639,7 +1788,7 @@
     zh: {
       pageTitle: 'Spatial Agents — PICO OS 6.3 实时空间交互演示',
       langSwitched: '语言：简体中文',
-      langToggleTitle: '切换语言 (EN / 中文)',
+      langToggleTitle: '切换语言 (中文 / EN)',
       connDemo: '演示模式 · {n} 个在线代理',
       connSsh: '实时 SSH · russh JNI · {n} 个面板',
       swarmCount: '· 1+{n} 神经蜂群',
@@ -1656,9 +1805,18 @@
       stageLaunch: '↺ 启动动画',
       stageDockOrbit: '↺ 归位轨道',
       stageDeskWindow: '✦ 桌面窗口',
+      core_torus_knot: '环面结',
+      core_crystal_prism: '冰晶棱柱',
+      core_gyro_rings: '陀螺星环',
+      core_monoliths: '悬浮石柱',
+      coreAuraBanner: '核心雕塑：{name}',
       detachBanner: '✦ 松手将 3D 轨道分离至桌面空间',
       orbitBoxTitle: '在主窗口安全范围内拖动 3D 轨道；拉出边缘可分离至桌面',
       quotaShort: '额度',
+      slotOpen: '槽位 {n} · 空闲',
+      removeTitle: '移出轨道并关闭面板',
+      soloFocusHint: '独立调度核心已就绪 · 可拖动 3D 轨道，或从右侧添加子代理角色。',
+      missionLbl: '协同任务',
       missionDefault: '验证多窗口布局并构建 APK',
       missionPlaceholder: '输入下发给代理团队的协同任务…',
       runTeam: '▶ 团队执行',
@@ -1674,8 +1832,12 @@
       subagentsHdr: '子代理',
       addRoleShort: '+ 添加',
       fillTeamBtn: '✦ 一键配齐 4 机器人团队',
+      inOrbitTag: '在轨道',
       approveBtn: '批准',
       rejectBtn: '拒绝',
+      retryBtn: '重试',
+      pauseBtn: '暂停',
+      resumeBtn: '继续',
       approveIconBtn: '✓ 批准',
       rejectIconBtn: '✕ 拒绝',
       terminalBtn: '终端',
@@ -1690,6 +1852,11 @@
       closeBtn: '关闭',
       doneBtn: '完成',
       cancelBtn: '取消',
+      closeWsTitle: '关闭工作空间？',
+      closeWsConfirmBtn: '关闭工作空间',
+      closeWsBodyDemo: '确定移除演示工作空间“{name}”及其 {n} 个面板吗？',
+      closeWsBodySsh: '确定在 herdr-app 中关闭“{name}”并结束全部 {n} 个运行中的面板（含调度核心与子代理）吗？',
+      closeWsDone: '已关闭工作空间“{name}”（已结束 {n} 个面板）。',
       applyBtn: '应用',
       sendBtn: '发送',
       selectBtn: '选择',
@@ -1698,6 +1865,7 @@
       termPromptPlaceholder: '向代理发送指令…',
       status_RUNNING: '运行中',
       status_NEEDS_APPROVAL: '待审批',
+      status_ERROR: '错误',
       status_IDLE: '空闲',
       quotaTitle: '账号额度',
       quotaSub: 'CLI 剩余额度与保护策略',
@@ -1831,6 +1999,8 @@
       toastSshSaved: '✓ 已保存 SSH 配置 {user}@{host}（{auth}）',
       toastClearedSsh: '已清空轨道 — 关闭了 {n} 个子代理面板，保留调度核心。',
       toastClearedDemo: '已清空轨道 — 仅保留调度核心。',
+      toastRemovedSlotPane: "已移出 '{name}' 并关闭其终端面板。",
+      toastClosedPane: "已关闭终端面板 '{name}'。",
       toastAutoFilledSsh: '已为 4 机器人团队打开 {n} 个同名面板（{summary}）。',
       toastAutoFilledDemo: '已在 3D 轨道中自动配齐 4 机器人团队（{summary}）！',
       toastDetachedDesk: '✦ 已将 3D 轨道分离放置到实体桌面！',
@@ -2012,13 +2182,33 @@
     return parts.join(' · ');
   }
 
+  // 1:1 with BotStyleCatalog.kt:315-428 (Architect=Blue Cloud, Builder=Pink Orb -> fallback Mint Heart, QA=Orange Tri, Reviewer=Violet Star, Researcher=Silver Drop)
   const ROLE_PRESETS = [
-    { id: 'architect',  name: 'Architect',  desc: 'Designs plan & coordinates tasks', hex: '#0ea5e9', botIdx: 1  },
-    { id: 'builder',    name: 'Builder',    desc: 'Implements features & edits code', hex: '#10b981', botIdx: 3  },
-    { id: 'qa',         name: 'QA Tester',  desc: 'Runs tests & verifies builds',     hex: '#f59e0b', botIdx: 19 },
-    { id: 'reviewer',   name: 'Reviewer',   desc: 'Audits diff, safety & spatial UX', hex: '#8b5cf6', botIdx: 2  },
-    { id: 'researcher', name: 'Researcher', desc: 'Inspects SDK APIs & references',   hex: '#ec4899', botIdx: 4  },
+    { id: 'architect',  name: 'Architect',  desc: 'Designs plan & coordinates tasks', hex: '#0ea5e9', botIdx: 1 },
+    { id: 'builder',    name: 'Builder',    desc: 'Implements features & edits code', hex: '#10b981', botIdx: 0 },
+    { id: 'qa',         name: 'QA Tester',  desc: 'Runs tests & verifies builds',     hex: '#f59e0b', botIdx: 3 },
+    { id: 'reviewer',   name: 'Reviewer',   desc: 'Audits diff, safety & spatial UX', hex: '#8b5cf6', botIdx: 2 },
+    { id: 'researcher', name: 'Researcher', desc: 'Inspects SDK APIs & references',   hex: '#ec4899', botIdx: 4 },
   ];
+  const BOT_FALLBACK_IDS = [
+    'bot_06_mint_heart', 'bot_07_sunny_flower', 'bot_09_cyan_hexagon', 'bot_08_coral_bean',
+    'bot_10_indigo_moon', 'bot_11_peach_dumpling', 'bot_12_lime_clover', 'bot_13_berry_ghost',
+    'bot_14_lemon_starfish', 'bot_15_sky_whale', 'bot_16_rose_tulip', 'bot_17_teal_diamond',
+    'bot_18_apricot_cat', 'bot_19_periwinkle_pill', 'bot_20_emerald_sprout', 'bot_21_magenta_butterfly',
+    'bot_22_gold_crown', 'bot_23_ice_penguin', 'bot_24_crimson_apple', 'bot_25_plum_owl',
+    'bot_02_blue_cloud', 'bot_04_orange_tri', 'bot_03_violet_star', 'bot_05_silver_drop', 'bot_01_pink_orb',
+  ];
+  const CORE_SCULPTURES = ['torus_knot', 'crystal_prism', 'gyro_rings', 'monoliths'];
+  let selectedCoreSculpture = 'auto';
+  function resolveActiveCoreSculpture(wsPath) {
+    if (selectedCoreSculpture !== 'auto' && CORE_SCULPTURES.includes(selectedCoreSculpture)) return selectedCoreSculpture;
+    const norm = String(wsPath || '').trim().toLowerCase();
+    if (norm.includes('spatial-agents') || !norm) return 'gyro_rings';
+    if (norm.includes('herdr')) return 'crystal_prism';
+    let h = 0;
+    for (let i = 0; i < norm.length; i++) h = (h * 31 + norm.charCodeAt(i)) | 0;
+    return CORE_SCULPTURES[Math.abs(h) % CORE_SCULPTURES.length];
+  }
 
   // Simulated home folder tree (matching DemoAgentBackend.listFolders 1:1)
   const SIMULATED_HOME = '~';
@@ -2076,30 +2266,30 @@
         name: 'spatial-agents',
         path: '~/Projects/spatial-agents',
         slots: [
-          { slotIndex: 0, roleId: 'architect', runtime: 'codex',  provider: null, model: null, boundAgentId: 'arch', botId: 'bot_02_blue_cloud',   botName: 'Blue Cloud' },
-          { slotIndex: 1, roleId: 'builder',   runtime: 'claude', provider: null, model: null, boundAgentId: 'bldr', botId: 'bot_04_orange_tri',   botName: 'Orange Triangle' },
-          { slotIndex: 2, roleId: 'reviewer',  runtime: 'hermes', provider: null, model: null, boundAgentId: 'revw', botId: 'bot_03_violet_star',  botName: 'Violet Star' },
+          { slotIndex: 0, roleId: 'architect', runtime: 'codex',  provider: null, model: null, boundAgentId: 'arch', botId: 'bot_02_blue_cloud',  botName: 'Blue Cloud' },
+          { slotIndex: 1, roleId: 'builder',   runtime: 'claude', provider: null, model: null, boundAgentId: 'bldr', botId: 'bot_06_mint_heart',  botName: 'Mint Heart' },
+          { slotIndex: 2, roleId: 'reviewer',  runtime: 'hermes', provider: null, model: null, boundAgentId: 'revw', botId: 'bot_03_violet_star', botName: 'Violet Star' },
           null,
         ],
         agents: [
-          { id: 'arch', name: 'Architect · spatial-agents', role: 'Architect', runtime: 'codex',  status: 'RUNNING', task: 'Auditing 72 / 72 / 128 dp placement anchors',  logs: ['[19:40:12] SpatialWindowSpacing: SIDE_GAP=72dp, BOTTOM_GAP=128dp', '[19:40:18] Reciprocal chaining verified for Terminal <-> AccountQuota'] },
-          { id: 'bldr', name: 'Builder · spatial-agents',   role: 'Builder',   runtime: 'claude', status: 'RUNNING', task: 'Embedding 2-mesh 3D glass capsules in Quota',  logs: ['[19:40:15] Compiled QuotaCapsule3DView.kt (2-mesh PBR + frosted glass)', '[19:40:24] Running Kotlin unit tests (87/87 passing)'] },
-          { id: 'revw', name: 'Reviewer · spatial-agents',  role: 'Reviewer',  runtime: 'hermes', status: 'RUNNING', task: 'Checking Cloud Crystal Day Theme compliance',  logs: ['[19:40:20] Verified materialbackground=1 on Planar roots', '[19:40:27] Eye-focus-only 120ms hover capsules OK'] },
-          { id: 'qa',   name: 'QA Tester · spatial-agents', role: 'QA Tester', runtime: 'codex',  status: 'IDLE',    task: 'Standing by for ADB headset smoke check',      logs: ['[19:40:04] PICO Space Pro headset ready via ADB', '[19:40:22] Awaiting APK assembly trigger'] },
+          { id: 'arch', name: 'Architect · spatial-agents', role: 'Architect', roleId: 'architect', runtime: 'codex',  model: 'gpt-5.4',         status: 'RUNNING', task: 'Auditing 72 / 72 / 128 dp placement anchors',  logs: ['[19:40:12] SpatialWindowSpacing: SIDE_GAP=72dp, BOTTOM_GAP=128dp', '[19:40:18] Reciprocal chaining verified for Terminal <-> AccountQuota'] },
+          { id: 'bldr', name: 'Builder · spatial-agents',   role: 'Builder',   roleId: 'builder',   runtime: 'claude', model: 'claude-sonnet-4', status: 'RUNNING', task: 'Embedding 2-mesh 3D glass capsules in Quota',  logs: ['[19:40:15] Compiled QuotaCapsule3DView.kt (2-mesh PBR + frosted glass)', '[19:40:24] Running Kotlin unit tests (87/87 passing)'] },
+          { id: 'revw', name: 'Reviewer · spatial-agents',  role: 'Reviewer',  roleId: 'reviewer',  runtime: 'hermes', model: 'hermes-router',   status: 'RUNNING', task: 'Checking Cloud Crystal Day Theme compliance',  logs: ['[19:40:20] Verified materialbackground=1 on Planar roots', '[19:40:27] Eye-focus-only 120ms hover capsules OK'] },
+          { id: 'qa',   name: 'QA Tester · spatial-agents', role: 'QA Tester', roleId: 'qa',        runtime: 'codex',  model: 'codex-mini',      status: 'IDLE',    task: 'Standing by for ADB headset smoke check',      logs: ['[19:40:04] PICO Space Pro headset ready via ADB', '[19:40:22] Awaiting APK assembly trigger'] },
         ],
       },
       '~/Projects/herdr-core': {
         name: 'herdr-core',
         path: '~/Projects/herdr-core',
         slots: [
-          { slotIndex: 0, roleId: 'builder',   runtime: 'claude', provider: null, model: null, boundAgentId: 'h-bldr', botId: 'bot_04_orange_tri', botName: 'Orange Triangle' },
+          { slotIndex: 0, roleId: 'builder',   runtime: 'claude', provider: null, model: null, boundAgentId: 'h-bldr', botId: 'bot_06_mint_heart', botName: 'Mint Heart' },
           { slotIndex: 1, roleId: 'architect', runtime: 'codex',  provider: null, model: null, boundAgentId: 'h-arch', botId: 'bot_02_blue_cloud', botName: 'Blue Cloud' },
           null,
           null,
         ],
         agents: [
-          { id: 'h-bldr', name: 'Builder · herdr-core',   role: 'Builder',   runtime: 'claude', status: 'NEEDS_APPROVAL', task: 'Awaiting approval: cargo test --workspace', approvalCmd: 'cargo test --workspace && ./scripts/build_rust.sh release', logs: ['[19:38:22] Modified russh_jni_bridge.rs (+42/-11)', '[19:38:30] ⚠ Gate: Needs user approval before release build'] },
-          { id: 'h-arch', name: 'Architect · herdr-core', role: 'Architect', runtime: 'codex',  status: 'RUNNING',        task: 'Schema validation for herdr-core ls --json', logs: ['[19:38:19] Checked backward compatibility for API v2'] },
+          { id: 'h-bldr', name: 'Builder · herdr-core',   role: 'Builder',   roleId: 'builder',   runtime: 'claude', model: 'claude-sonnet-4', status: 'NEEDS_APPROVAL', task: 'Awaiting approval: cargo test --workspace', approvalCmd: 'cargo test --workspace && ./scripts/build_rust.sh release', logs: ['[19:38:22] Modified russh_jni_bridge.rs (+42/-11)', '[19:38:30] ⚠ Gate: Needs user approval before release build'] },
+          { id: 'h-arch', name: 'Architect · herdr-core', role: 'Architect', roleId: 'architect', runtime: 'codex',  model: 'gpt-5.4',         status: 'RUNNING',        task: 'Schema validation for herdr-core ls --json', logs: ['[19:38:19] Checked backward compatibility for API v2'] },
         ],
       },
     };
@@ -2117,7 +2307,9 @@
             id: 'ssh-orch-sa',
             name: 'orchestrator',
             role: 'Orchestrator',
+            roleId: 'orchestrator',
             runtime: 'agy',
+            model: 'agy',
             status: 'RUNNING',
             isOrchestratorPane: true,
             isSubagentPane: false,
@@ -2138,7 +2330,9 @@
             id: 'ssh-orch-hc',
             name: 'orchestrator',
             role: 'Orchestrator',
+            roleId: 'orchestrator',
             runtime: 'agy',
+            model: 'agy',
             status: 'RUNNING',
             isOrchestratorPane: true,
             isSubagentPane: false,
@@ -2159,6 +2353,15 @@
   let activeWsKey = '~/Projects/spatial-agents';
   let connectionMode = 'demo'; // 'demo' | 'ssh'
   let rightTab = 'role_orbit'; // 'role_orbit' | 'panes'
+  let focusedSlotIndex = 0;
+  let statusBannerState = { key: 'soloFocusHint', vars: null, raw: null };
+  function setStatusBanner(key, vars = null, raw = null) {
+    statusBannerState = { key, vars, raw };
+  }
+  function currentStatusBannerText() {
+    if (statusBannerState.raw !== null) return statusBannerState.raw;
+    return t(statusBannerState.key || 'soloFocusHint', statusBannerState.vars);
+  }
   let selectedBotStyleId = 'swarm_blobs';
   let sshAuthMode = 'key';
 
@@ -2181,22 +2384,24 @@
 
   // Spatial camera pan/zoom + parallax
   const camState = { panX: 0, panY: 0, zoom: 1.0, targetPanX: 0, targetPanY: 0, targetZoom: 1.0, parX: 0, parY: 0 };
+  const SIDE_GAP = 46; // 72 dp scaled
+  const BOTTOM_GAP = 84; // 128 dp scaled
+  const HUB_W = 920, HUB_H = 552;
+  const TERM_W = 410, QUOTA_W = 346, DESK_W = 390;
+
   function computeInitialFitZoom() {
-    return Math.min(1.0, Math.max(0.74, (window.innerWidth - 60) / 1180, (window.innerHeight - 90) / 680));
+    const zw = (window.innerWidth - 52) / (HUB_W + 96);
+    const zh = (window.innerHeight - 92) / (HUB_H + 92);
+    return Math.min(1.0, Math.max(0.66, Math.min(zw, zh)));
   }
   camState.zoom = camState.targetZoom = computeInitialFitZoom();
 
-  const SIDE_GAP = 46; // 72 dp scaled
-  const BOTTOM_GAP = 84; // 128 dp scaled
-  const HUB_W = 840, HUB_H = 500;
-  const TERM_W = 410, QUOTA_W = 346, DESK_W = 390;
-
   let topZ = 20;
   const winPos = {
-    hub:   { x: -HUB_W / 2, y: -272, z: 20 },
-    term:  { x: HUB_W / 2 + SIDE_GAP, y: -252, z: 21, open: false, agentId: null },
-    quota: { x: HUB_W / 2 + SIDE_GAP, y: -244, z: 22, open: false },
-    desk:  { x: -DESK_W / 2, y: -272 + HUB_H + BOTTOM_GAP, z: 23, open: false },
+    hub:   { x: -HUB_W / 2, y: -302, z: 20 },
+    term:  { x: HUB_W / 2 + SIDE_GAP, y: -282, z: 21, open: false, agentId: null },
+    quota: { x: HUB_W / 2 + SIDE_GAP, y: -274, z: 22, open: false },
+    desk:  { x: -DESK_W / 2, y: -302 + HUB_H + BOTTOM_GAP, z: 23, open: false },
   };
   let rightChainOrder = [];
 
@@ -2258,7 +2463,10 @@
     ws.slots.forEach((s) => { if (s && s.botId) used.add(s.botId); });
     const preset = rolePresetById(roleId);
     let cand = ALL_25_BOTS[preset.botIdx] || ALL_25_BOTS[1];
-    if (used.has(cand.id)) cand = ALL_25_BOTS.find((b) => !used.has(b.id)) || cand;
+    if (used.has(cand.id)) {
+      const fbId = BOT_FALLBACK_IDS.find((id) => !used.has(id));
+      cand = (fbId && ALL_25_BOTS.find((b) => b.id === fbId)) || ALL_25_BOTS.find((b) => !used.has(b.id)) || cand;
+    }
     return cand;
   }
   function resolveUniqueBotsForWorkspace() {
@@ -2271,7 +2479,10 @@
       let cand = slot.botId ? ALL_25_BOTS.find((b) => b.id === slot.botId) : null;
       if (!cand || used.has(cand.id)) {
         cand = ALL_25_BOTS[preset.botIdx] || ALL_25_BOTS[1];
-        if (used.has(cand.id)) cand = ALL_25_BOTS.find((b) => !used.has(b.id)) || cand;
+        if (used.has(cand.id)) {
+          const fbId = BOT_FALLBACK_IDS.find((id) => !used.has(id));
+          cand = (fbId && ALL_25_BOTS.find((b) => b.id === fbId)) || ALL_25_BOTS.find((b) => !used.has(b.id)) || cand;
+        }
       }
       used.add(cand.id);
       return { slot, agent, bot: cand, roleId: preset.id, roleName: roleName(preset.id) };
@@ -2468,6 +2679,12 @@
     renderAllUI();
   }
 
+  function statusColorHex(st) {
+    if (st === 'NEEDS_APPROVAL') return '#b45309';
+    if (st === 'ERROR') return '#dc2626';
+    if (st === 'RUNNING') return '#16a34a';
+    return '#64748b';
+  }
   function approveAgent(agentId) {
     const ag = findAgentById(agentId);
     if (!ag) return;
@@ -2477,6 +2694,7 @@
     shockwaveProg = 0;
     occupiedSlots().forEach((_, i) => firePulse(i, '#10f084'));
     setWhisperI18n('whisperApprovedRoute', null, 'whisperApprovedBody', { name: agentDisplayName(ag) }, '#16a34a');
+    setStatusBanner(null, null, `${agentDisplayName(ag)}: ${ag.task}`);
     renderAllUI();
   }
   function rejectAgent(agentId) {
@@ -2485,6 +2703,63 @@
     ag.status = 'IDLE';
     ag.logs.push(`[${timeStr()}] ✕ Action rejected by user — paused safely`);
     setWhisperI18n('whisperRejectedRoute', { name: agentDisplayName(ag) }, 'whisperRejectedBody', null, '#b45309');
+    renderAllUI();
+  }
+  function retryAgent(agentId) {
+    const ag = findAgentById(agentId);
+    if (!ag) return;
+    ag.status = 'RUNNING';
+    ag.lastError = null;
+    ag.logs.push(`[${timeStr()}] ↻ Retrying task…`);
+    celebrationTimer = 1.4;
+    shockwaveProg = 0;
+    renderAllUI();
+  }
+  function pauseAgent(agentId) {
+    const ag = findAgentById(agentId);
+    if (!ag) return;
+    ag.status = 'IDLE';
+    ag.logs.push(`[${timeStr()}] ⏸ Paused by user`);
+    renderAllUI();
+  }
+  function resumeAgent(agentId) {
+    const ag = findAgentById(agentId);
+    if (!ag) return;
+    ag.status = 'RUNNING';
+    ag.logs.push(`[${timeStr()}] ▶ Resumed by user`);
+    renderAllUI();
+  }
+  function removeSlotAndClosePane(slotIdx) {
+    const ws = currentWs();
+    const slot = ws.slots[slotIdx];
+    if (!slot) return;
+    const boundId = slot.boundAgentId;
+    const boundAg = boundId ? ws.agents.find((a) => a.id === boundId) : null;
+    const removedName = boundAg ? agentDisplayName(boundAg) : (slot.botName || roleName(slot.roleId));
+    ws.slots[slotIdx] = null;
+    if (focusedSlotIndex === slotIdx) focusedSlotIndex = null;
+    if (boundAg && !boundAg.isOrchestratorPane) {
+      ws.agents = ws.agents.filter((a) => a.id !== boundId);
+      if (winPos.term.open && winPos.term.agentId === boundId) closeTerminalWindow();
+    }
+    setStatusBanner('toastRemovedSlotPane', { name: removedName });
+    showTopCaption(t('toastRemovedSlotPane', { name: removedName }), '#2563eb');
+    renderAllUI();
+  }
+  function closePaneAndRemoveOrbitSlot(agentId) {
+    const ws = currentWs();
+    const ag = ws.agents.find((a) => a.id === agentId);
+    if (!ag || ag.isOrchestratorPane) return;
+    const closedName = agentDisplayName(ag);
+    const slotIdx = ws.slots.findIndex((s) => s && s.boundAgentId === agentId);
+    if (slotIdx >= 0) {
+      ws.slots[slotIdx] = null;
+      if (focusedSlotIndex === slotIdx) focusedSlotIndex = null;
+    }
+    ws.agents = ws.agents.filter((a) => a.id !== agentId);
+    if (winPos.term.open && winPos.term.agentId === agentId) closeTerminalWindow();
+    setStatusBanner('toastClosedPane', { name: closedName });
+    showTopCaption(t('toastClosedPane', { name: closedName }), '#2563eb');
     renderAllUI();
   }
   function triggerLiveApproval() {
@@ -2526,15 +2801,16 @@
     let paneSlug = null;
 
     if (connectionMode === 'ssh') {
-      // 1-bot-1-pane SSH spawning (d67aa75): open a matching bot-named pane (e.g. orange-triangle, blue-cloud)
+      // 1-bot-1-pane SSH spawning (d67aa75): open a matching bot-named pane (e.g. blue-cloud, mint-heart, orange-triangle, violet-star)
       paneSlug = sanitizeBotPaneName(botDisplay, ws.agents.map((a) => a.name));
       const argv = buildRuntimeLaunchArgs(orchRuntime, prov, mod).join(' ');
       const newPane = {
-        id: `ssh-${paneSlug}-${Date.now().toString(36)}`,
+        id: `ssh-${paneSlug}-${Date.now().toString(36)}-${emptyIdx}`,
         name: paneSlug,
         role: preset.name,
         roleId: preset.id,
         runtime: orchRuntime,
+        model: mod || orchRuntime,
         status: 'RUNNING',
         isBotNamedPane: true,
         isSubagentPane: true,
@@ -2548,7 +2824,7 @@
       ws.agents.push(newPane);
       boundId = newPane.id;
     } else {
-      const existingAg = ws.agents.find((a) => a.role === preset.name && !a.isOrchestratorPane);
+      const existingAg = ws.agents.find((a) => (a.roleId === preset.id || a.role === preset.name) && !a.isOrchestratorPane);
       boundId = existingAg ? existingAg.id : null;
     }
 
@@ -2563,6 +2839,7 @@
       botName: botDisplay,
     };
     ws.slots[emptyIdx] = slot;
+    focusedSlotIndex = emptyIdx;
     firePulse(emptyIdx, '#10f084');
     if (!quiet) {
       if (connectionMode === 'ssh' && paneSlug) {
@@ -2593,9 +2870,122 @@
           ${gates > 0 ? escapeHtml(t('wsGateMeta', { n: gates })) : (count > 0 ? escapeHtml(t('wsOrbitMeta', { n: count })) : escapeHtml(t('wsSoloMeta')))}
         </span>
       `;
-      btn.addEventListener('click', () => { activeWsKey = k; renderAllUI(); });
+      let lpTimer = null;
+      let lpTriggered = false;
+      const openClosePrompt = () => {
+        pendingCloseWsKey = k;
+        document.getElementById('closeWsPath').textContent = ws.path;
+        document.getElementById('closeWsBody').textContent = t(
+          connectionMode === 'ssh' ? 'closeWsBodySsh' : 'closeWsBodyDemo',
+          { name: ws.name, n: ws.agents.length },
+        );
+        openModal('closeWs');
+      };
+      btn.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        lpTriggered = false;
+        lpTimer = setTimeout(() => {
+          lpTriggered = true;
+          openClosePrompt();
+        }, 550);
+      });
+      const cancelLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+      btn.addEventListener('pointerup', cancelLp);
+      btn.addEventListener('pointerleave', cancelLp);
+      btn.addEventListener('pointercancel', cancelLp);
+      btn.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        cancelLp();
+        openClosePrompt();
+      });
+      btn.addEventListener('click', () => {
+        if (lpTriggered) { lpTriggered = false; return; }
+        activeWsKey = k;
+        const firstFilled = workspaces[k].slots.findIndex(Boolean);
+        focusedSlotIndex = firstFilled >= 0 ? firstFilled : null;
+        renderAllUI();
+      });
       list.appendChild(btn);
     });
+  }
+
+  function renderHubSlotsAndFocusUI() {
+    const ws = currentWs();
+    // 1. 4 OrbitSlotRow chips (matching AgentHubScreen.kt:1506-1557 & 2396-2474)
+    const stripEl = document.getElementById('hubSlotStrip');
+    stripEl.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const slot = ws.slots[i];
+      const boundAg = slot && slot.boundAgentId ? ws.agents.find((a) => a.id === slot.boundAgentId) : null;
+      const isFocused = focusedSlotIndex === i && Boolean(slot);
+      const cell = document.createElement('div');
+      cell.className = 'slot-item' + (slot ? ' filled' : '') + (isFocused ? ' focused' : '');
+      cell.dataset.slotIndex = String(i);
+      if (!slot) {
+        cell.innerHTML = `<span style="font-size:10px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(t('slotOpen', { n: i + 1 }))}</span>`;
+      } else {
+        const preset = rolePresetById(slot.roleId);
+        const lockedBot = slot.botId ? ALL_25_BOTS.find((b) => b.id === slot.botId) : null;
+        const paneOrBot = boundAg && boundAg.isBotNamedPane
+          ? boundAg.name
+          : (lockedBot ? cleanBotDisplayName({ label: botLabel(lockedBot), id: lockedBot.id }) : slot.botName);
+        const dotCol = boundAg ? statusColorHex(boundAg.status) : preset.hex;
+        const titleTxt = paneOrBot ? `${paneOrBot} · ${roleName(slot.roleId)}` : roleName(slot.roleId);
+        const subTxt = formatRuntimeSummary(slot.runtime, slot.provider, slot.model);
+        cell.innerHTML = `
+          <span class="dot" style="background:${dotCol}"></span>
+          <div class="slot-info">
+            <div class="slot-title">${escapeHtml(titleTxt)}</div>
+            <div class="slot-sub mono">${escapeHtml(subTxt)}</div>
+          </div>
+          <button class="eye-close" data-remove-slot="${i}" title="${escapeHtml(t('removeTitle'))}" type="button">×</button>
+        `;
+        cell.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          focusedSlotIndex = i;
+          if (boundAg) setStatusBanner(null, null, `${agentDisplayName(boundAg)}: ${boundAg.task}`);
+          renderAllUI();
+        });
+        cell.querySelector('[data-remove-slot]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeSlotAndClosePane(i);
+        });
+      }
+      stripEl.appendChild(cell);
+    }
+
+    // 2. Focused Agent Quick Action Strip (matching AgentHubScreen.kt:1562-1648)
+    const focusEl = document.getElementById('hubFocusStrip');
+    const focusedSlot = (focusedSlotIndex !== null && focusedSlotIndex >= 0) ? ws.slots[focusedSlotIndex] : null;
+    const focusedAgent = focusedSlot && focusedSlot.boundAgentId
+      ? ws.agents.find((a) => a.id === focusedSlot.boundAgentId)
+      : null;
+    if (focusedAgent) {
+      const sc = statusColorHex(focusedAgent.status);
+      const subTxt = focusedAgent.approvalCmd || focusedAgent.lastError || (focusedAgent.isOrchestratorPane ? t('sshOrchTask') : focusedAgent.task);
+      const subCol = focusedAgent.status === 'NEEDS_APPROVAL' ? '#b45309' : (focusedAgent.status === 'ERROR' ? '#dc2626' : 'var(--ink-secondary)');
+      let inlineActs = '';
+      if (focusedAgent.status === 'NEEDS_APPROVAL') {
+        inlineActs = `<button class="eye-btn xs green" data-focus-act="approve" type="button">${escapeHtml(t('approveBtn'))}</button><button class="eye-btn xs red" data-focus-act="reject" type="button">${escapeHtml(t('rejectBtn'))}</button>`;
+      } else if (focusedAgent.status === 'ERROR') {
+        inlineActs = `<button class="eye-btn xs blue" data-focus-act="retry" type="button">${escapeHtml(t('retryBtn'))}</button>`;
+      }
+      focusEl.innerHTML = `
+        <span class="status-inline" style="color:${sc}"><span class="dot" style="background:${sc}"></span>${escapeHtml(statusText(focusedAgent.status))}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:11px;font-weight:700;color:var(--ink-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(agentDisplayName(focusedAgent))}</div>
+          <div style="font-size:10px;color:${subCol};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(subTxt)}</div>
+        </div>
+        ${inlineActs}
+        <button class="eye-btn xs blue" data-focus-act="term" type="button">${escapeHtml(t('terminalBtn'))}</button>
+      `;
+      focusEl.querySelector('[data-focus-act="approve"]')?.addEventListener('click', () => approveAgent(focusedAgent.id));
+      focusEl.querySelector('[data-focus-act="reject"]')?.addEventListener('click', () => rejectAgent(focusedAgent.id));
+      focusEl.querySelector('[data-focus-act="retry"]')?.addEventListener('click', () => retryAgent(focusedAgent.id));
+      focusEl.querySelector('[data-focus-act="term"]')?.addEventListener('click', () => openTerminalWindow(focusedAgent.id));
+    } else {
+      focusEl.innerHTML = `<span style="font-size:10.5px;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">${escapeHtml(currentStatusBannerText())}</span>`;
+    }
   }
 
   function renderRightColumnUI() {
@@ -2649,33 +3039,56 @@
       rolesEl.appendChild(row);
     });
 
-    // Panes list (clean: Approve/Reject + Terminal — NO 3D Pod button, NO usage % bars!)
+    // Panes list (CompactPaneCard 1:1 with AgentHubScreen.kt:2590-2743: In Orbit badge, StatusBadge, Pause/Resume/Close + Terminal)
     const panesEl = document.getElementById('hubPanesList');
     panesEl.innerHTML = '';
+    const boundIdsInOrbit = new Set(ws.slots.filter(Boolean).map((s) => s.boundAgentId).filter(Boolean));
     if (!ws.agents.length) {
       panesEl.innerHTML = `<div style="padding:24px 8px;text-align:center;font-size:11px;color:var(--ink-secondary)">${escapeHtml(t('panesEmptyHint'))}</div>`;
     }
     ws.agents.forEach((ag) => {
-      const stCol = ag.status === 'NEEDS_APPROVAL' ? '#b45309' : ag.status === 'RUNNING' ? '#16a34a' : '#64748b';
+      const inOrbit = boundIdsInOrbit.has(ag.id);
+      const isOrchestrator = Boolean(ag.isOrchestratorPane || ag.id === 'orchestrator' || ag.name === 'orchestrator' || ag.roleId === 'orchestrator');
+      const canClose = !isOrchestrator;
+      const stCol = statusColorHex(ag.status);
       const item = document.createElement('div');
-      item.className = 'pane-item' + (ag.status === 'NEEDS_APPROVAL' ? ' pending' : '');
-      const taskText = ag.isOrchestratorPane ? t('sshOrchTask') : (ag.approvalCmd || ag.task);
+      item.className = 'pane-item' + (ag.status === 'NEEDS_APPROVAL' ? ' pending' : (ag.status === 'ERROR' ? ' err' : ''));
+      const taskText = ag.isOrchestratorPane ? t('sshOrchTask') : (ag.approvalCmd || ag.lastError || ag.task);
+      const taskCol = ag.status === 'NEEDS_APPROVAL' ? '#b45309' : (ag.status === 'ERROR' ? '#dc2626' : 'var(--ink-secondary)');
+      const preset = ROLE_PRESETS.find((r) => r.id === ag.roleId || r.name === ag.role);
+      const roleDisp = isOrchestrator ? t('orchestratorName') : (preset ? roleName(preset.id) : ag.role);
+      const modelDisp = ag.model || ag.runtime;
+      let statusActs = '';
+      if (ag.status === 'NEEDS_APPROVAL') {
+        statusActs = `<button class="eye-btn xs green" data-act="approve" type="button">${escapeHtml(t('approveBtn'))}</button><button class="eye-btn xs red" data-act="reject" type="button">${escapeHtml(t('rejectBtn'))}</button>`;
+      } else if (ag.status === 'ERROR') {
+        statusActs = `<button class="eye-btn xs blue" data-act="retry" type="button">${escapeHtml(t('retryBtn'))}</button>`;
+      } else if (ag.status === 'RUNNING') {
+        statusActs = `<button class="eye-btn xs muted" data-act="pause" type="button">${escapeHtml(t('pauseBtn'))}</button>`;
+      } else if (ag.status === 'IDLE') {
+        statusActs = `<button class="eye-btn xs blue" data-act="resume" type="button">${escapeHtml(t('resumeBtn'))}</button>`;
+      }
       item.innerHTML = `
         <div class="pane-top">
-          <span class="pane-name ${ag.isBotNamedPane || ag.isOrchestratorPane ? 'mono' : ''}"><span class="dot" style="background:${stCol}"></span>${escapeHtml(agentDisplayName(ag))}</span>
-          <span class="mono" style="font-size:9.5px;color:var(--ink-muted)">${escapeHtml(ag.runtime)}</span>
+          <span class="pane-name ${inOrbit ? 'in-orbit' : ''} ${ag.isBotNamedPane || isOrchestrator ? 'mono' : ''}">${escapeHtml(agentDisplayName(ag))}</span>
+          ${inOrbit ? `<span class="in-orbit-tag">${escapeHtml(t('inOrbitTag'))}</span>` : ''}
+          <span class="status-inline" style="color:${stCol}"><span class="dot" style="background:${stCol}"></span>${escapeHtml(statusText(ag.status))}</span>
         </div>
-        <div style="font-size:10px;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(taskText)}</div>
+        <div class="pane-sub">${escapeHtml(roleDisp)} • <span class="mono">${escapeHtml(modelDisp)}</span></div>
+        <div style="font-size:10px;color:${taskCol};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(taskText)}</div>
         <div class="pane-actions">
-          ${ag.status === 'NEEDS_APPROVAL'
-            ? `<button class="eye-btn xs green" data-act="approve" type="button">${escapeHtml(t('approveBtn'))}</button><button class="eye-btn xs red" data-act="reject" type="button">${escapeHtml(t('rejectBtn'))}</button>`
-            : ''}
+          ${statusActs}
           <span style="flex:1"></span>
+          ${canClose ? `<button class="eye-btn xs muted" data-act="close" type="button">${escapeHtml(t('closeBtn'))}</button>` : ''}
           <button class="eye-btn xs blue" data-act="term" type="button">${escapeHtml(t('terminalBtn'))}</button>
         </div>
       `;
       item.querySelector('[data-act="approve"]')?.addEventListener('click', () => approveAgent(ag.id));
       item.querySelector('[data-act="reject"]')?.addEventListener('click', () => rejectAgent(ag.id));
+      item.querySelector('[data-act="retry"]')?.addEventListener('click', () => retryAgent(ag.id));
+      item.querySelector('[data-act="pause"]')?.addEventListener('click', () => pauseAgent(ag.id));
+      item.querySelector('[data-act="resume"]')?.addEventListener('click', () => resumeAgent(ag.id));
+      item.querySelector('[data-act="close"]')?.addEventListener('click', () => closePaneAndRemoveOrbitSlot(ag.id));
       item.querySelector('[data-act="term"]')?.addEventListener('click', () => openTerminalWindow(ag.id));
       panesEl.appendChild(item);
     });
@@ -2783,7 +3196,11 @@
       ? t('connDemo', { n: ws.agents.length })
       : t('connSsh', { n: ws.agents.length });
     document.getElementById('btnHubDemo').style.display = connectionMode === 'demo' ? 'inline-flex' : 'none';
+    document.getElementById('divHubDemo').style.display = connectionMode === 'demo' ? 'inline-block' : 'none';
     document.getElementById('btnHubStory').style.display = connectionMode === 'demo' ? 'inline-flex' : 'none';
+    document.getElementById('divHubStory').style.display = connectionMode === 'demo' ? 'inline-block' : 'none';
+    const activeCore = resolveActiveCoreSculpture(ws.path);
+    document.getElementById('btnHubCoreSculpture').textContent = `✦ ${t('core_' + activeCore)}`;
     const count = occupiedSlots().length;
     document.getElementById('hubSwarmCount').textContent = count ? t('swarmCount', { n: count }) : t('soloOrch');
     const foundBot = ALL_25_BOTS.find((b) => b.id === selectedBotStyleId);
@@ -2799,6 +3216,7 @@
 
     renderWhisper();
     renderWorkspacesUI();
+    renderHubSlotsAndFocusUI();
     renderRightColumnUI();
     renderQuotaUI();
     if (winPos.term.open) renderTerminalUI();
@@ -2817,21 +3235,54 @@
   // ═══════════════════════════════════════════════════════════════════════════
   let wsPickerPath = null;
   let wsPickerHidden = false;
+  let pendingCloseWsKey = null;
   function openModal(which) {
     modalOpen = which;
     document.getElementById('modalWorkspacePicker').classList.toggle('open', which === 'workspace');
     document.getElementById('modalModelPicker').classList.toggle('open', which === 'model');
     document.getElementById('modalBotPicker').classList.toggle('open', which === 'bots');
     document.getElementById('modalSshHost').classList.toggle('open', which === 'ssh');
+    document.getElementById('modalCloseWorkspace').classList.toggle('open', which === 'closeWs');
     if (which === 'workspace') { wsPickerPath = null; document.getElementById('wsPickerManualInput').value = ''; renderWorkspacePicker(); }
     if (which === 'bots') renderBotPickerGrid();
   }
   function closeModals() {
     modalOpen = null;
-    ['modalWorkspacePicker', 'modalModelPicker', 'modalBotPicker', 'modalSshHost'].forEach((id) => {
+    pendingCloseWsKey = null;
+    ['modalWorkspacePicker', 'modalModelPicker', 'modalBotPicker', 'modalSshHost', 'modalCloseWorkspace'].forEach((id) => {
       document.getElementById(id).classList.remove('open');
     });
   }
+  document.getElementById('btnCancelCloseWs').addEventListener('click', closeModals);
+  document.getElementById('modalCloseWorkspace').addEventListener('click', (ev) => {
+    if (ev.target === ev.currentTarget) closeModals();
+  });
+  document.getElementById('btnConfirmCloseWs').addEventListener('click', () => {
+    const k = pendingCloseWsKey;
+    if (!k || !workspaces[k]) { closeModals(); return; }
+    const ws = workspaces[k];
+    const remainingKeys = Object.keys(workspaces).filter((key) => key !== k);
+    if (remainingKeys.length === 0) {
+      // Keep an empty placeholder workspace if user closes the last one
+      ws.slots = [null, null, null, null];
+      ws.agents = [];
+      closeModals();
+      setWhisperI18n('whisperSoloRoute', null, 'closeWsDone', { name: ws.name, n: 0 }, '#dc2626');
+      renderAllUI();
+      return;
+    }
+    const closedCount = ws.agents.length;
+    const closedName = ws.name;
+    delete workspaces[k];
+    if (activeWsKey === k) {
+      activeWsKey = remainingKeys[0];
+      const firstFilled = workspaces[activeWsKey].slots.findIndex(Boolean);
+      focusedSlotIndex = firstFilled >= 0 ? firstFilled : null;
+    }
+    closeModals();
+    setWhisperI18n('whisperSoloRoute', null, 'closeWsDone', { name: closedName, n: closedCount }, '#dc2626');
+    renderAllUI();
+  });
 
   function renderWorkspacePicker() {
     const listing = listSimulatedFolders(wsPickerPath, wsPickerHidden);
@@ -2872,15 +3323,31 @@
     const resolved = resolveEquivalentWorkspace(rawPath, Object.keys(workspaces), homePath);
     if (!resolved) return;
     if (!workspaces[resolved]) {
+      const wsName = projectNameFromPath(resolved);
       workspaces[resolved] = {
-        name: projectNameFromPath(resolved),
+        name: wsName,
         path: resolved,
         slots: [null, null, null, null],
-        agents: [],
+        agents: connectionMode === 'ssh' ? [{
+          id: `ssh-orch-${Date.now().toString(36)}`,
+          name: 'orchestrator',
+          role: 'Orchestrator',
+          roleId: 'orchestrator',
+          runtime: orchRuntime,
+          model: orchModelByRuntime[orchRuntime] || orchRuntime,
+          status: 'RUNNING',
+          isOrchestratorPane: true,
+          isSubagentPane: false,
+          task: t('sshOrchTask'),
+          logs: [`[${timeStr()}] russh JNI connected · herdr-core attach orchestrator (${resolved})`],
+        }] : [],
       };
     }
     activeWsKey = resolved;
+    const firstSlot = workspaces[resolved].slots.findIndex(Boolean);
+    focusedSlotIndex = firstSlot >= 0 ? firstSlot : null;
     closeModals();
+    setStatusBanner('toastSwitchedWs', { path: resolved });
     showTopCaption(t('toastSwitchedWs', { path: resolved }), '#2563eb');
     renderAllUI();
   }
@@ -3048,6 +3515,7 @@
     const ws = currentWs();
     const boundIds = new Set(ws.slots.filter(Boolean).map((s) => s.boundAgentId).filter(Boolean));
     ws.slots = [null, null, null, null];
+    focusedSlotIndex = null;
     // Match closeOrbitSubagentPanes (d67aa75): close workspace subagent panes while keeping the orchestrator!
     const beforeLen = ws.agents.length;
     ws.agents = ws.agents.filter((ag) => {
@@ -3060,9 +3528,11 @@
       closeTerminalWindow();
     }
     if (closedCount > 0) {
+      setStatusBanner('toastClearedSsh', { n: closedCount });
       setWhisperI18n('whisperSoloRoute', null, 'whisperClearedSshBody', { n: closedCount }, '#2563eb');
       showTopCaption(t('toastClearedSsh', { n: closedCount }), '#2563eb');
     } else {
+      setStatusBanner('toastClearedDemo');
       setWhisperI18n('whisperSoloRoute', null, 'whisperSoloBody', null, '#2563eb');
       showTopCaption(t('toastClearedDemo'), '#2563eb');
     }
@@ -3104,6 +3574,7 @@
       const ag = s.boundAgentId ? findAgentById(s.boundAgentId) : null;
       if (ag) {
         ag.runtime = mpRuntime;
+        ag.model = cleanModel || mpRuntime;
         const argv = buildRuntimeLaunchArgs(mpRuntime, cleanProv, cleanModel).join(' ');
         ag.logs.push(`[${timeStr()}] Configured CLI launch: \`${argv}\``);
       }
@@ -3127,11 +3598,14 @@
     const prov = orchProviderByRuntime[orchRuntime] || null;
     const mod = orchModelByRuntime[orchRuntime] || null;
     const summary = formatRuntimeSummary(orchRuntime, prov, mod);
+    focusedSlotIndex = 0;
     if (added.length > 0) {
       if (connectionMode === 'ssh') {
+        setStatusBanner('toastAutoFilledSsh', { n: added.length, summary });
         showTopCaption(t('toastAutoFilledSsh', { n: added.length, summary }), '#16a34a');
         setWhisperI18n('whisperSwarmRoute', null, 'toastAutoFilledSsh', { n: added.length, summary }, '#16a34a');
       } else {
+        setStatusBanner('toastAutoFilledDemo', { summary });
         showTopCaption(t('toastAutoFilledDemo', { summary }), '#16a34a');
         setWhisperI18n('whisperSwarmRoute', null, 'toastAutoFilledDemo', { summary }, '#16a34a');
       }
@@ -3139,6 +3613,16 @@
     renderAllUI();
   });
   document.getElementById('btnHubReplayLaunch').addEventListener('click', () => { launchSec = 0; });
+  document.getElementById('btnHubCoreSculpture').addEventListener('click', () => {
+    const cur = resolveActiveCoreSculpture(currentWs().path);
+    const nextCore = CORE_SCULPTURES[(CORE_SCULPTURES.indexOf(cur) + 1) % CORE_SCULPTURES.length];
+    selectedCoreSculpture = nextCore;
+    const label = t('core_' + nextCore);
+    setStatusBanner('coreAuraBanner', { name: label });
+    setWhisperI18n('whisperSoloRoute', null, 'coreAuraBanner', { name: label }, '#2563eb');
+    showTopCaption(t('coreAuraBanner', { name: label }), '#2563eb');
+    renderAllUI();
+  });
   document.getElementById('btnHubDeskWindow').addEventListener('click', () => { if (winPos.desk.open) bringToFront('desk'); else openDeskWindow(); });
   document.getElementById('btnHubDockOrbit').addEventListener('click', () => { orbitPose.docking = true; orbitPose.overX = 0; orbitPose.overY = 0; orbitPose.pullBeyond = 0; });
   document.getElementById('btnHubDemo').addEventListener('click', () => { if (directorRunning) stopGuidedDemo(); else startGuidedDemo(); });
@@ -3159,16 +3643,20 @@
       if (!ag) {
         const isSsh = connectionMode === 'ssh';
         const paneName = isSsh ? sanitizeBotPaneName(s.botName || preset.name, ws.agents.map((a) => a.name)) : `${preset.name} · ${ws.name}`;
-        ag = { id: `team-${s.roleId}-${Date.now().toString(36)}`, name: paneName, role: preset.name, roleId: preset.id, runtime: s.runtime, status: 'RUNNING', isBotNamedPane: isSsh, isSubagentPane: true, botId: s.botId || null, task: goal, logs: [] };
+        ag = { id: `team-${s.roleId}-${Date.now().toString(36)}-${i}`, name: paneName, role: preset.name, roleId: preset.id, runtime: s.runtime, model: s.model || s.runtime, status: 'RUNNING', isBotNamedPane: isSsh, isSubagentPane: true, botId: s.botId || null, task: goal, logs: [] };
         ws.agents.push(ag);
         s.boundAgentId = ag.id;
       }
       ag.runtime = s.runtime;
+      ag.model = s.model || s.runtime;
       if (ag.status === 'IDLE') ag.status = 'RUNNING';
       const argv = buildRuntimeLaunchArgs(s.runtime, s.provider, s.model).join(' ');
       ag.logs.push(`[${timeStr()}] Running \`${argv}\` — ${goal}`);
       setTimeout(() => firePulse(i, '#10f084'), i * 150);
     });
+    const firstSlot = ws.slots.findIndex(Boolean);
+    if (firstSlot >= 0) focusedSlotIndex = firstSlot;
+    setStatusBanner(null, null, goal);
     setWhisperI18n('whisperSwarmRoute', null, null, null, '#16a34a', goal.slice(0, 44));
     renderAllUI();
   });
@@ -3188,6 +3676,9 @@
     connectionMode = 'demo';
     workspaces = demoWorkspaces;
     if (!workspaces[activeWsKey]) activeWsKey = Object.keys(workspaces)[0];
+    const firstSlot = currentWs().slots.findIndex(Boolean);
+    focusedSlotIndex = firstSlot >= 0 ? firstSlot : null;
+    setStatusBanner('toastDemoActive');
     document.getElementById('augDemo').classList.add('active'); document.getElementById('augDemo').classList.remove('muted');
     document.getElementById('augLiveSsh').classList.remove('active'); document.getElementById('augLiveSsh').classList.add('muted');
     if (winPos.term.open && !allAgentsFlat().some((a) => a.id === winPos.term.agentId)) closeTerminalWindow();
@@ -3201,6 +3692,9 @@
     connectionMode = 'ssh';
     workspaces = sshWorkspaces;
     if (!workspaces[activeWsKey]) activeWsKey = Object.keys(workspaces)[0];
+    const firstSlot = currentWs().slots.findIndex(Boolean);
+    focusedSlotIndex = firstSlot >= 0 ? firstSlot : null;
+    setStatusBanner('toastSshActive');
     document.getElementById('augLiveSsh').classList.add('active'); document.getElementById('augLiveSsh').classList.remove('muted');
     document.getElementById('augDemo').classList.remove('active'); document.getElementById('augDemo').classList.add('muted');
     if (winPos.term.open && !allAgentsFlat().some((a) => a.id === winPos.term.agentId)) closeTerminalWindow();
@@ -3360,6 +3854,7 @@
     const wantsDetach = orbitPose.isDragging && orbitPose.pullBeyond >= DETACH_OVERDRAG;
     const displaced = Math.hypot(orbitPose.x, orbitPose.y, orbitPose.z) > 0.02;
     document.getElementById('btnHubDockOrbit').style.display = displaced ? 'inline-flex' : 'none';
+    document.getElementById('divHubDockOrbit').style.display = displaced ? 'inline-block' : 'none';
     hubOrbitBox.classList.toggle('overdrag', wantsDetach);
     hubDetachBanner.classList.toggle('visible', wantsDetach);
     document.getElementById('hubWhisperStrip').style.display = wantsDetach ? 'none' : 'flex';
@@ -3505,11 +4000,13 @@
     document.getElementById('augLiveSsh').classList.remove('active'); document.getElementById('augLiveSsh').classList.add('muted');
     activeWsKey = '~/Projects/spatial-agents';
     rightTab = 'role_orbit';
+    focusedSlotIndex = 0;
+    selectedCoreSculpture = 'auto';
     selectedBotStyleId = 'swarm_blobs';
     orchRuntime = 'agy'; orchProviderByRuntime = {}; orchModelByRuntime = {};
     quotaState.reserve = 15; quotaState.policy = 'PAUSE_AND_ASK';
     quotaState.providers.agy.pct = 88; quotaState.providers.claude.pct = 74; quotaState.providers.codex.pct = 92; quotaState.providers.hermes.pct = 100;
-    winPos.hub.x = -HUB_W / 2; winPos.hub.y = -272;
+    winPos.hub.x = -HUB_W / 2; winPos.hub.y = -302;
     winPos.term.open = false; winPos.quota.open = false; winPos.desk.open = false;
     rightChainOrder = [];
     orbitPose.x = 0; orbitPose.y = 0; orbitPose.z = 0; orbitPose.docking = false;
@@ -3885,6 +4382,28 @@
     }
     if (subs.length > 0 && wProg > 0.05) {
       drawMesh(M.torus, mMul(rootM, mTRS([0, -0.26, 0], [0, 0, 0], [rx, 1, rz])), att.idx >= 0 ? hexRgb('#f59e0b') : hexRgb('#60a5fa'), 0.35, 0.22, 0.36, 0.12);
+    }
+    // Kinetic Abstract Core Sculpture accent (matches CoreSculptureOption cycle button)
+    const activeCore = resolveActiveCoreSculpture(currentWs().path);
+    const coreCol = activeCore === 'crystal_prism' ? [0.76, 0.90, 1.0]
+      : (activeCore === 'torus_knot' ? [0.92, 0.86, 1.0]
+      : (activeCore === 'monoliths' ? [0.84, 0.94, 0.96] : [0.78, 0.88, 1.0]));
+    if (activeCore === 'gyro_rings') {
+      drawMesh(M.torus, mMul(rootM, mTRS([0, -0.34, 0], [12, t * 28, 0], [0.84, 1.0, 0.84])), coreCol, 0.28, 0.16, 0.30, 0.65);
+      drawMesh(M.torus, mMul(rootM, mTRS([0, -0.34, 0], [-14, -t * 36, 10], [0.62, 1.0, 0.62])), coreCol, 0.32, 0.14, 0.34, 0.72);
+    } else if (activeCore === 'torus_knot') {
+      drawMesh(M.torus, mMul(rootM, mTRS([0, -0.32, 0], [28, t * 32, 18], [0.72, 1.4, 0.72])), coreCol, 0.30, 0.14, 0.34, 0.72);
+      drawMesh(M.torus, mMul(rootM, mTRS([0, -0.32, 0], [-28, -t * 24, -18], [0.72, 1.4, 0.72])), coreCol, 0.30, 0.14, 0.34, 0.72);
+    } else if (activeCore === 'crystal_prism') {
+      for (let k = 0; k < 3; k++) {
+        const a = t * 0.7 + k * (Math.PI * 2 / 3);
+        drawMesh(M.tri, mMul(rootM, mTRS([Math.cos(a) * 0.72, -0.26 + Math.sin(t * 2 + k) * 0.05, Math.sin(a) * 0.42], [0, t * 40 + k * 60, 0], [0.16, 0.26, 0.16])), coreCol, 0.32, 0.12, 0.44, 0.78);
+      }
+    } else {
+      for (let k = 0; k < 5; k++) {
+        const a = t * 0.45 + k * (Math.PI * 2 / 5);
+        drawMesh(M.capInner, mMul(rootM, mTRS([Math.cos(a) * 0.78, -0.32 + Math.sin(t * 1.8 + k) * 0.05, Math.sin(a) * 0.46], [0, a * 57, 0], [0.16, 0.24, 0.16])), coreCol, 0.26, 0.18, 0.38, 0.68);
+      }
     }
     if (shockwaveProg < 1.0) {
       const sr = 0.55 + shockwaveProg * 2.55;

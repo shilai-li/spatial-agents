@@ -60,6 +60,20 @@ interface AgentBackend {
         )
 
     /**
+     * Ensures the workspace's primary `orchestrator` pane exists and is surfaced as Tab 1 in
+     * `herdr-app` running the configured orchestrator CLI (`agy` / `claude` / `codex` / `hermes`)
+     * instead of a default bare `bash` shell.
+     */
+    suspend fun ensureOrchestratorPane(
+        workspacePath: String,
+        runtime: AgentRuntimeOption,
+        provider: String?,
+        model: String?,
+        botDisplayName: String,
+    ): Result<AgentSession> =
+        Result.failure(UnsupportedOperationException("Orchestrator pane spawn is not supported by this backend"))
+
+    /**
      * Ensures a single live terminal pane exists for [slot] in [workspacePath], reusing any
      * existing bound or same-workspace matching pane named [paneName] (1 bot = 1 pane).
      */
@@ -79,6 +93,19 @@ interface AgentBackend {
         workspacePath: String,
         boundAgentIds: List<String>,
     ): Result<Int> = Result.success(0)
+
+    /**
+     * Closes a single non-orchestrator terminal pane [agentId] (e.g. when removing one bot slot
+     * from the 3D orbit or closing a pane in the Panes list). Returns `true` if closed.
+     */
+    suspend fun closeAgentPane(agentId: String): Result<Boolean> = Result.success(false)
+
+    /**
+     * Closes an entire workspace: closes the matching `herdr-app` space (if open) and ends all
+     * live terminals in [workspacePath] (including its orchestrator and subagents). Returns the
+     * number of closed terminals / spaces.
+     */
+    suspend fun closeWorkspace(workspacePath: String): Result<Int> = Result.success(0)
 
     /**
      * Spawns and starts a coordinated multi-agent team in [workspacePath] for all roles placed

@@ -642,6 +642,501 @@ class BotPaneBindingTest {
         }
     }
 
+    @Test
+    fun botStyleCatalogResolvesBotOptionFromPaneSlugAndDisplayName() {
+        assertEquals(BotStyleOption.BLUE_CLOUD, BotStyleCatalog.optionForPaneName("blue-cloud"))
+        assertEquals(BotStyleOption.ORANGE_TRI, BotStyleCatalog.optionForPaneName("orange-triangle-2"))
+        assertEquals(BotStyleOption.MINT_HEART, BotStyleCatalog.optionForBotDisplayName("Mint Heart"))
+        assertEquals(BotStyleOption.VIOLET_STAR, BotStyleCatalog.optionForBotDisplayName("3. Violet Star"))
+        assertNull(BotStyleCatalog.optionForPaneName("bash"))
+        assertNull(BotStyleCatalog.optionForPaneName("orchestrator"))
+    }
+
+    @Test
+    fun syncOrbitWithLivePanesHydratesLiveBotPanesIgnoresShellsAndPrunesClosedPanes() {
+        val livePanes = listOf(
+            AgentSession("t-orch", "orchestrator", "orchestrator", "~", "", "herdr-core", AgentStatus.IDLE, "Orchestrator"),
+            AgentSession("t-shell", "bash", "bash", "~", "", "bash", AgentStatus.IDLE, "User shell"),
+            AgentSession("t2h", "blue-cloud", "bash", "~", "", "bash", AgentStatus.IDLE, "Live terminal (t2h)"),
+            AgentSession("t2j", "mint-heart", "bash", "~", "", "bash", AgentStatus.IDLE, "Live terminal (t2j)"),
+            AgentSession("t2k", "violet-star", "bash", "~", "", "bash", AgentStatus.IDLE, "Live terminal (t2k)"),
+        )
+
+        // 1. Fresh launch with empty orbit hydrates live bot panes 1:1 (skipping orchestrator & plain bash)
+        val hydrated = TeamOrbitHelper.syncOrbitWithLivePanes(
+            currentSlots = List(TeamOrbitHelper.ORBIT_CAPACITY) { null },
+            workspaceAgents = livePanes,
+            selectedBotStyle = BotStyleOption.SWARM_BLOBS,
+        )
+        assertEquals(3, hydrated.count { it != null })
+        assertEquals("t2h", hydrated[0]?.boundAgentId)
+        assertEquals(AgentRolePreset.ARCHITECT, hydrated[0]?.role)
+        assertEquals(BotStyleOption.BLUE_CLOUD.assetPath, hydrated[0]?.botAssetPath)
+        assertEquals("t2j", hydrated[1]?.boundAgentId)
+        assertEquals(AgentRolePreset.BUILDER, hydrated[1]?.role)
+        assertEquals(BotStyleOption.MINT_HEART.assetPath, hydrated[1]?.botAssetPath)
+        assertEquals("t2k", hydrated[2]?.boundAgentId)
+        assertEquals(AgentRolePreset.REVIEWER, hydrated[2]?.role)
+        assertEquals(BotStyleOption.VIOLET_STAR.assetPath, hydrated[2]?.botAssetPath)
+        assertNull(hydrated[3])
+
+        // 2. External pane close (t2j killed in herdr-core) prunes slot 1 automatically while keeping others
+        val afterExternalKill = TeamOrbitHelper.syncOrbitWithLivePanes(
+            currentSlots = hydrated,
+            workspaceAgents = livePanes.filterNot { it.id == "t2j" },
+            selectedBotStyle = BotStyleOption.SWARM_BLOBS,
+        )
+        assertEquals("t2h", afterExternalKill[0]?.boundAgentId)
+        assertNull(afterExternalKill[1])
+        assertEquals("t2k", afterExternalKill[2]?.boundAgentId)
+        assertNull(afterExternalKill[3])
+
+        // 3. Preserves an in-flight spawning slot (boundAgentId == null) when listed in pendingSpawnSlots
+        val withPending = afterExternalKill.toMutableList().apply {
+            this[1] = OrbitSlotAssignment(1, AgentRolePreset.QA, AgentRuntimeOption.AGY, botName = "Orange Triangle")
+        }
+        val preserved = TeamOrbitHelper.syncOrbitWithLivePanes(
+            currentSlots = withPending,
+            workspaceAgents = livePanes.filterNot { it.id == "t2j" },
+            selectedBotStyle = BotStyleOption.SWARM_BLOBS,
+            pendingSpawnSlots = setOf(1),
+        )
+        assertEquals(AgentRolePreset.QA, preserved[1]?.role)
+        assertNull(preserved[1]?.boundAgentId)
+    }
+
+    @Test
+    fun herdrCoreBackendCloseAgentPaneClosesOnlySingleTargetedPane() = runBlocking {
+        val executed = mutableListOf<String>()
+        val lsJson = """
+            {
+              "terminals": [
+                {"address": "t-orch", "name": "orchestrator", "cwd": "/srv/dev", "status": {"state": "running"}},
+                {"address": "t2h", "name": "blue-cloud", "cwd": "/srv/dev", "status": {"state": "running"}},
+                {"address": "t2j", "name": "mint-heart", "cwd": "/srv/dev", "status": {"state": "running"}}
+              ]
+            }
+        """.trimIndent()
+        val fakeClient = createFakeSshClient { cmd ->
+            executed += cmd
+            when {
+                cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
+                cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(127, "", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("ls --json") -> Result.success(SshExecResult(0, lsJson, ""))
+                else -> Result.success(SshExecResult(0, "{}", ""))
+            }
+        }
+        val backend = HerdrCoreBackend(
+            profile = HostProfile(id = "hc-one", name = "Test", host = "127.0.0.1", username = "dev"),
+            sshFactory = object : SshClientFactory {
+                override suspend fun connect(profile: HostProfile): Result<SshClient> = Result.success(fakeClient)
+            },
+            autoConnect = false,
+        )
+        try {
+            assertTrue(backend.connectNow().isSuccess)
+            // Refuses to close orchestrator
+            assertEquals(false, backend.closeAgentPane("t-orch").getOrThrow())
+            // Closes ONLY t2h, never t2j
+            assertEquals(true, backend.closeAgentPane("t2h").getOrThrow())
+            assertTrue(executed.any { it.contains(" kill ") && it.contains("t2h") })
+            assertTrue(executed.none { it.contains(" kill ") && it.contains("t2j") })
+        } finally {
+            backend.close()
+        }
+    }
+
+    @Test
+    fun syncOrbitWithLivePanesBindsMatchingUnboundSlotInPlaceWithoutDuplicating() {
+        val prePopulated = listOf(
+            OrbitSlotAssignment(0, AgentRolePreset.ARCHITECT, AgentRuntimeOption.AGY, boundAgentId = "t34", botName = "Blue Cloud", botAssetPath = BotStyleOption.BLUE_CLOUD.assetPath),
+            OrbitSlotAssignment(1, AgentRolePreset.BUILDER, AgentRuntimeOption.AGY, boundAgentId = null, botName = "Mint Heart", botAssetPath = BotStyleOption.MINT_HEART.assetPath),
+            null,
+            null,
+        )
+        val livePanes = listOf(
+            AgentSession("t34", "blue-cloud", "bash", "/srv/dev", "", "agy", AgentStatus.IDLE, "Live"),
+            AgentSession("t35", "mint-heart", "bash", "/srv/dev", "shilai_li / mint-heart", "agy", AgentStatus.IDLE, "Live"),
+            AgentSession("t36", "bash", "bash", "/srv/dev", "shilai_li / 1", "bash", AgentStatus.IDLE, "Shell"),
+        )
+        val synced = TeamOrbitHelper.syncOrbitWithLivePanes(prePopulated, livePanes, BotStyleOption.SWARM_BLOBS)
+        assertEquals(2, synced.count { it != null })
+        assertEquals("t34", synced[0]?.boundAgentId)
+        assertEquals("t35", synced[1]?.boundAgentId)
+        assertNull(synced[2])
+        assertNull(synced[3])
+    }
+
+    @Test
+    fun reconcileUnsurfacedBotPanesAutomaticallySurfacesMissingBotPaneIntoHerdrApp() = runBlocking {
+        val executed = mutableListOf<String>()
+        val lsJson = """
+            {
+              "terminals": [
+                {"address": "t34", "name": "blue-cloud", "cwd": "/srv/dev", "state": "live"},
+                {"address": "t35", "name": "mint-heart", "cwd": "/srv/dev", "state": "live", "where": "dev / mint-heart"},
+                {"address": "t36", "agent": "bash", "cwd": "/srv/dev", "state": "live", "where": "dev / 1"}
+              ]
+            }
+        """.trimIndent()
+        val herdrAppLsJson = """
+            {
+              "spaces": [
+                {
+                  "id": "sp1",
+                  "name": "dev",
+                  "folder": "/srv/dev",
+                  "machine": null,
+                  "active": true,
+                  "tabs": [
+                    {"id": "tb1", "terminals": [{"terminal": "t36", "pane": "p1"}]},
+                    {"id": "tb2", "terminals": [{"terminal": "t35", "pane": "p2"}]}
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val fakeClient = createFakeSshClient { cmd ->
+            executed += cmd
+            when {
+                cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
+                cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("ls --json") -> Result.success(SshExecResult(0, lsJson, ""))
+                cmd.contains("herdr-app") && cmd.contains(" ls") -> Result.success(SshExecResult(0, herdrAppLsJson, ""))
+                cmd.contains("terminal.keep") -> Result.success(SshExecResult(0, """{"pending":true,"terminal":"t34","pane":"p34"}""", ""))
+                else -> Result.success(SshExecResult(0, "{}", ""))
+            }
+        }
+        val backend = HerdrCoreBackend(
+            profile = HostProfile(id = "hc-rec", name = "Test", host = "127.0.0.1", username = "dev"),
+            sshFactory = object : SshClientFactory {
+                override suspend fun connect(profile: HostProfile): Result<SshClient> = Result.success(fakeClient)
+            },
+            autoConnect = false,
+        )
+        try {
+            assertTrue(backend.connectNow().isSuccess)
+            val surfaced = backend.reconcileUnsurfacedBotPanes(nowMs = 10_000L)
+            assertEquals(1, surfaced)
+            assertTrue(executed.any { it.contains("terminal.keep") && it.contains("t34") })
+            assertTrue(executed.any { it.contains("pane.rename") && it.contains("p34") && it.contains("blue-cloud") })
+            assertTrue(executed.none { it.contains("terminal.keep") && it.contains("t35") })
+            assertTrue(executed.none { it.contains("terminal.keep") && it.contains("t36") })
+        } finally {
+            backend.close()
+        }
+    }
+
+    @Test
+    fun ensureOrchestratorPaneCreatesHerdrAppSpaceWithOrchestratorTabAndCliArgvNotBash() = runBlocking {
+        val executed = mutableListOf<String>()
+        var spaceCreated = false
+        val fakeClient = createFakeSshClient { cmd ->
+            executed += cmd
+            when {
+                cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
+                cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("space.new") -> {
+                    spaceCreated = true
+                    Result.success(SshExecResult(0, """{"pending":true}""", ""))
+                }
+                cmd.contains("herdr-app") && cmd.contains(" ls") -> {
+                    val out = if (!spaceCreated) {
+                        """{"spaces":[]}"""
+                    } else {
+                        """{"spaces":[{"id":"sp-new","name":"spatial-agents","folder":"/srv/dev/Projects/spatial-agents","machine":null,"active":true,"tabs":[{"id":"tb-orch","name":"orchestrator","active":true,"terminals":[{"terminal":"t-orch1","pane":"p-orch1"}]}]}]}"""
+                    }
+                    Result.success(SshExecResult(0, out, ""))
+                }
+                cmd.contains("ls --json") -> {
+                    val out = if (!spaceCreated) {
+                        """{"terminals":[]}"""
+                    } else {
+                        """{"terminals":[{"address":"t-orch1","name":"orchestrator","cwd":"/srv/dev/Projects/spatial-agents","state":"live","where":"spatial-agents / orchestrator"}]}"""
+                    }
+                    Result.success(SshExecResult(0, out, ""))
+                }
+                else -> Result.success(SshExecResult(0, "{}", ""))
+            }
+        }
+        val backend = HerdrCoreBackend(
+            profile = HostProfile(id = "hc-orch", name = "Test", host = "127.0.0.1", username = "dev"),
+            sshFactory = object : SshClientFactory {
+                override suspend fun connect(profile: HostProfile): Result<SshClient> = Result.success(fakeClient)
+            },
+            autoConnect = false,
+        )
+        try {
+            assertTrue(backend.connectNow().isSuccess)
+            val sess = backend.ensureOrchestratorPane(
+                workspacePath = "~/Projects/spatial-agents",
+                runtime = AgentRuntimeOption.AGY,
+                provider = "google",
+                model = "gemini-4-neon-high",
+                botDisplayName = "Pink Orb",
+            ).getOrThrow()
+
+            assertEquals("t-orch1", sess.id)
+            assertEquals("orchestrator", sess.name)
+            val spaceNewCmd = executed.firstOrNull { it.contains("space.new") }
+            assertTrue("Expected space.new with --tab orchestrator and --argv", spaceNewCmd != null)
+            assertTrue(spaceNewCmd!!.contains("--tab orchestrator"))
+            assertTrue(spaceNewCmd.contains("--argv"))
+            assertTrue(spaceNewCmd.contains("agy"))
+            assertTrue(spaceNewCmd.contains("gemini-4-neon-high"))
+            assertTrue(executed.any { it.contains("label") && it.contains("role=orchestrator") })
+        } finally {
+            backend.close()
+        }
+    }
+
+    @Test
+    fun ensureOrchestratorPaneReplacesSoleIdleDefaultBashTabWithAgyOrchestrator() = runBlocking {
+        val executed = mutableListOf<String>()
+        var orchSurfaced = false
+        var bashClosed = false
+        val backend = HerdrCoreBackend(
+            profile = HostProfile(
+                id = "test-replace-bash",
+                name = "Test Host",
+                host = "127.0.0.1",
+                port = 22,
+                username = "dev",
+            ),
+            sshFactory = object : SshClientFactory {
+                override suspend fun connect(profile: HostProfile): Result<SshClient> = Result.success(
+                    createFakeSshClient { cmd ->
+                        executed.add(cmd)
+                        when {
+                            cmd.contains("command -v herdr-core") ->
+                                Result.success(SshExecResult(0, "/usr/local/bin/herdr-core\n", ""))
+                            cmd.contains("command -v herdr-app") ->
+                                Result.success(SshExecResult(0, "/usr/local/bin/herdr-app\n", ""))
+                            cmd.contains("echo \"\$HOME\"") ->
+                                Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                            cmd.contains("herdr-app") && cmd.contains(" ls") -> {
+                                val tabsJson = buildList {
+                                    if (!bashClosed) {
+                                        add("""{"id":"tb-bash","name":"1","active":${!orchSurfaced},"tabs":[],"terminals":[{"terminal":"t38","pane":"p-bash","status":null,"app":null,"name":null,"sub_agents":[]}]}""")
+                                    }
+                                    if (orchSurfaced) {
+                                        add("""{"id":"tb-orch","name":"orchestrator","active":true,"terminals":[{"terminal":"t39","pane":"p-orch","status":null,"app":"agy","name":"orchestrator","sub_agents":[]}]}""")
+                                    }
+                                }.joinToString(",")
+                                Result.success(
+                                    SshExecResult(
+                                        0,
+                                        """{"spaces":[{"id":"sp-home","name":"dev","folder":"/srv/dev","machine":null,"active":true,"tabs":[$tabsJson]}]}""",
+                                        "",
+                                    )
+                                )
+                            }
+                            cmd.contains("run --bg --keep --json") ->
+                                Result.success(SshExecResult(0, """{"address":"t39"}""", ""))
+                            cmd.contains("terminal.keep") -> {
+                                orchSurfaced = true
+                                Result.success(SshExecResult(0, """{"pane":"p-orch"}""", ""))
+                            }
+                            cmd.contains("tab.close") && cmd.contains("tb-bash") -> {
+                                bashClosed = true
+                                Result.success(SshExecResult(0, """{"ok":true}""", ""))
+                            }
+                            cmd.contains("tab.move") || cmd.contains("tab.select") || cmd.contains("pane.rename") ->
+                                Result.success(SshExecResult(0, """{"ok":true}""", ""))
+                            cmd.contains("ls --json") -> {
+                                val terms = buildList {
+                                    if (!bashClosed) {
+                                        add("""{"address":"t38","agent":"bash","cwd":"/srv/dev","state":"live","turn":0,"where":"dev / 1"}""")
+                                    }
+                                    if (orchSurfaced) {
+                                        add("""{"address":"t39","name":"orchestrator","agent":"agy","cwd":"/srv/dev","state":"live","turn":0,"where":"dev / orchestrator"}""")
+                                    }
+                                }.joinToString(",")
+                                Result.success(SshExecResult(0, """{"terminals":[$terms]}""", ""))
+                            }
+                            else -> Result.success(SshExecResult(0, "", ""))
+                        }
+                    }
+                )
+            },
+            autoConnect = false,
+        )
+        try {
+            assertTrue(backend.connectNow().isSuccess)
+            val sess = backend.ensureOrchestratorPane(
+                workspacePath = "/srv/dev",
+                runtime = AgentRuntimeOption.AGY,
+                provider = null,
+                model = null,
+                botDisplayName = "Pink Orb",
+            ).getOrThrow()
+
+            assertEquals("t39", sess.id)
+            assertEquals("orchestrator", sess.name)
+            assertTrue("Expected agy CLI launch", executed.any { it.contains("run --bg --keep --json") && it.contains("'agy'") })
+            assertTrue("Expected orchestrator tab moved to index 1", executed.any { it.contains("tab.move") && it.contains("tb-orch") && it.contains("--index 1") })
+            assertTrue("Expected idle default bash tab closed", executed.any { it.contains("tab.close") && it.contains("tb-bash") && it.contains("--confirmed true") })
+            assertTrue(bashClosed)
+        } finally {
+            backend.close()
+        }
+    }
+
+    @Test
+    fun ensureOrchestratorPaneNeverClosesUserTabsWhenSpaceHasMultipleTabs() = runBlocking {
+        val executed = mutableListOf<String>()
+        var orchSurfaced = false
+        val backend = HerdrCoreBackend(
+            profile = HostProfile(
+                id = "test-keep-user-tabs",
+                name = "Test Host",
+                host = "127.0.0.1",
+                port = 22,
+                username = "dev",
+            ),
+            sshFactory = object : SshClientFactory {
+                override suspend fun connect(profile: HostProfile): Result<SshClient> = Result.success(
+                    createFakeSshClient { cmd ->
+                        executed.add(cmd)
+                        when {
+                            cmd.contains("command -v herdr-core") ->
+                                Result.success(SshExecResult(0, "/usr/local/bin/herdr-core\n", ""))
+                            cmd.contains("command -v herdr-app") ->
+                                Result.success(SshExecResult(0, "/usr/local/bin/herdr-app\n", ""))
+                            cmd.contains("echo \"\$HOME\"") ->
+                                Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                            cmd.contains("herdr-app") && cmd.contains(" ls") ->
+                                Result.success(
+                                    SshExecResult(
+                                        0,
+                                        """{"spaces":[{"id":"sp-home","name":"dev","folder":"/srv/dev","machine":null,"active":true,"tabs":[{"id":"tb-bash","name":"1","active":true,"terminals":[{"terminal":"t38","pane":"p-bash","status":null,"app":null,"name":null,"sub_agents":[]}]},{"id":"tb-logs","name":"logs","active":false,"terminals":[{"terminal":"t40","pane":"p-logs","status":null,"app":"tail","name":"logs","sub_agents":[]}]}]}]}""",
+                                        "",
+                                    )
+                                )
+                            cmd.contains("run --bg --keep --json") ->
+                                Result.success(SshExecResult(0, """{"address":"t39"}""", ""))
+                            cmd.contains("terminal.keep") -> {
+                                orchSurfaced = true
+                                Result.success(SshExecResult(0, """{"pane":"p-orch"}""", ""))
+                            }
+                            cmd.contains("pane.rename") ->
+                                Result.success(SshExecResult(0, """{"ok":true}""", ""))
+                            cmd.contains("ls --json") ->
+                                Result.success(
+                                    SshExecResult(
+                                        0,
+                                        if (orchSurfaced) {
+                                            """{"terminals":[{"address":"t38","agent":"bash","cwd":"/srv/dev","state":"live"},{"address":"t40","name":"logs","cwd":"/srv/dev","state":"live"},{"address":"t39","name":"orchestrator","agent":"agy","cwd":"/srv/dev","state":"live","where":"dev / orchestrator"}]}"""
+                                        } else {
+                                            """{"terminals":[{"address":"t38","agent":"bash","cwd":"/srv/dev","state":"live"},{"address":"t40","name":"logs","cwd":"/srv/dev","state":"live"}]}"""
+                                        },
+                                        "",
+                                    )
+                                )
+                            else -> Result.success(SshExecResult(0, "", ""))
+                        }
+                    }
+                )
+            },
+            autoConnect = false,
+        )
+        try {
+            assertTrue(backend.connectNow().isSuccess)
+            val sess = backend.ensureOrchestratorPane(
+                workspacePath = "/srv/dev",
+                runtime = AgentRuntimeOption.AGY,
+                provider = null,
+                model = null,
+                botDisplayName = "Pink Orb",
+            ).getOrThrow()
+
+            assertEquals("t39", sess.id)
+            assertTrue("Must NEVER close user tabs in a multi-tab space", executed.none { it.contains("tab.close") })
+        } finally {
+            backend.close()
+        }
+    }
+
+    @Test
+    fun closeWorkspaceClosesHerdrAppSpaceAndRemainingWorkspaceTerminalsLeavingOtherWorkspacesIntact() = runBlocking {
+        val executed = mutableListOf<String>()
+        val backend = HerdrCoreBackend(
+            profile = HostProfile(
+                id = "test-close-workspace",
+                name = "Test Host",
+                host = "127.0.0.1",
+                port = 22,
+                username = "dev",
+            ),
+            sshFactory = object : SshClientFactory {
+                override suspend fun connect(profile: HostProfile): Result<SshClient> = Result.success(
+                    createFakeSshClient { cmd ->
+                        executed.add(cmd)
+                        when {
+                            cmd.contains("command -v herdr-core") ->
+                                Result.success(SshExecResult(0, "/usr/local/bin/herdr-core\n", ""))
+                            cmd.contains("command -v herdr-app") ->
+                                Result.success(SshExecResult(0, "/usr/local/bin/herdr-app\n", ""))
+                            cmd.contains("echo \"\$HOME\"") ->
+                                Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                            cmd.contains("herdr-app") && cmd.contains(" ls") ->
+                                Result.success(
+                                    SshExecResult(
+                                        0,
+                                        """{"spaces":[{"id":"sp-a","name":"app-a","folder":"/srv/dev/app-a","machine":null,"active":true,"tabs":[{"id":"tb1","name":"orchestrator","terminals":[{"terminal":"t1","pane":"p1"}]}]},{"id":"sp-b","name":"app-b","folder":"/srv/dev/app-b","machine":null,"active":false,"tabs":[{"id":"tb2","name":"orchestrator","terminals":[{"terminal":"t9","pane":"p9"}]}]}]}""",
+                                        "",
+                                    )
+                                )
+                            cmd.contains("space.close") ->
+                                Result.success(SshExecResult(0, """{"ok":true}""", ""))
+                            cmd.contains("ls --json") ->
+                                Result.success(
+                                    SshExecResult(
+                                        0,
+                                        """{"terminals":[{"address":"t1","name":"orchestrator","cwd":"/srv/dev/app-a","state":"live"},{"address":"t2","name":"blue-cloud","cwd":"/srv/dev/app-a","state":"live"},{"address":"t9","name":"orchestrator","cwd":"/srv/dev/app-b","state":"live"}]}""",
+                                        "",
+                                    )
+                                )
+                            else -> Result.success(SshExecResult(0, "", ""))
+                        }
+                    }
+                )
+            },
+            autoConnect = false,
+        )
+        try {
+            assertTrue(backend.connectNow().isSuccess)
+            val closed = backend.closeWorkspace("/srv/dev/app-a").getOrThrow()
+            assertEquals(2, closed)
+            assertTrue("Expected space.close --id sp-a --confirmed true", executed.any { it.contains("space.close") && it.contains("sp-a") && it.contains("--confirmed true") })
+            assertTrue("Expected unsurfaced terminal t2 killed", executed.any { it.contains("kill") && it.contains("t2") })
+            assertTrue("Must NEVER touch other workspace space sp-b", executed.none { it.contains("space.close") && it.contains("sp-b") })
+            assertTrue("Must NEVER kill other workspace terminal t9", executed.none { it.contains("kill") && it.contains("t9") })
+        } finally {
+            backend.close()
+        }
+    }
+
+    @Test
+    fun demoAgentBackendCloseWorkspaceRemovesOnlyTargetedWorkspaceAgents() = runBlocking {
+        val demo = DemoAgentBackend()
+        try {
+            val initialOtherCount = demo.agents.value.count {
+                TeamOrbitHelper.normalizePath(it.workspace) != "~/Projects/spatial-agents"
+            }
+            val removed = demo.closeWorkspace("~/Projects/spatial-agents").getOrThrow()
+            assertTrue("Expected demo workspace agents removed", removed > 0)
+            assertTrue(demo.agents.value.none { TeamOrbitHelper.normalizePath(it.workspace) == "~/Projects/spatial-agents" })
+            assertEquals(initialOtherCount, demo.agents.value.size)
+        } finally {
+            demo.close()
+        }
+    }
+
     private fun createFakeSshClient(
         onExec: suspend (String) -> Result<SshExecResult>,
     ): SshClient = object : SshClient {

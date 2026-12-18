@@ -365,4 +365,150 @@ object TeamOrbitHelper {
             append("Shared mission: $goal")
         }
     }
+
+    /**
+     * Keeps the 3D Orbit slots strictly synchronized 1:1 with live `herdr-core` Spatial Agents
+     * subagent panes in [workspaceAgents]:
+     * 1. Prunes any bound slot whose `boundAgentId` no longer exists in [workspaceAgents]
+     *    (while preserving slots currently in-flight in [pendingSpawnSlots]).
+     * 2. Hydrates existing live Spatial Agents bot panes (identified via `labels.bot` or a
+     *    matching bot slug in `BotStyleCatalog.optionForPaneName`, excluding `orchestrator`
+     *    and plain user shells) into empty orbit slots with their exact locked 3D silhouette.
+     */
+    fun syncOrbitWithLivePanes(
+        currentSlots: List<OrbitSlotAssignment?>,
+        workspaceAgents: List<AgentSession>,
+        selectedBotStyle: com.spatialagents.app.spatial.BotStyleOption = com.spatialagents.app.spatial.BotStyleOption.SWARM_BLOBS,
+        pendingSpawnSlots: Set<Int> = emptySet(),
+    ): List<OrbitSlotAssignment?> {
+        val liveById = workspaceAgents.associateBy { it.id }
+        val result = MutableList<OrbitSlotAssignment?>(ORBIT_CAPACITY) { i ->
+            val slot = currentSlots.getOrNull(i) ?: return@MutableList null
+            val boundId = slot.boundAgentId
+            when {
+                boundId != null && boundId !in liveById -> null // pane closed externally
+                boundId == null && i !in pendingSpawnSlots -> slot
+                else -> slot
+            }
+        }
+
+        val boundIds = result.mapNotNull { it?.boundAgentId }.toMutableSet()
+        val usedRoles = result.mapNotNull { it?.role }.toMutableSet()
+        val usedAssets = mutableSetOf(
+            com.spatialagents.app.spatial.BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle)
+        )
+        result.forEach { slot ->
+            slot?.botAssetPath?.let { usedAssets.add(it) }
+        }
+
+        for (agent in workspaceAgents) {
+            if (agent.id in boundIds) continue
+            if (agent.name.equals("orchestrator", ignoreCase = true) ||
+                agent.roleId.equals("orchestrator", ignoreCase = true) ||
+                agent.role.equals("orchestrator", ignoreCase = true)
+            ) {
+                continue
+            }
+
+            val matchedBot = agent.botName?.let {
+                com.spatialagents.app.spatial.BotStyleCatalog.optionForBotDisplayName(it)
+            } ?: com.spatialagents.app.spatial.BotStyleCatalog.optionForPaneName(agent.name)
+
+            // Only sync real Spatial Agents bot panes — never pull unrelated plain user shells into orbit.
+            if (agent.botName.isNullOrBlank() && matchedBot == null) continue
+
+            val roleFromBot = when (matchedBot) {
+                com.spatialagents.app.spatial.BotStyleOption.BLUE_CLOUD -> AgentRolePreset.ARCHITECT
+                com.spatialagents.app.spatial.BotStyleOption.ORANGE_TRI -> AgentRolePreset.QA
+                com.spatialagents.app.spatial.BotStyleOption.VIOLET_STAR -> AgentRolePreset.REVIEWER
+                com.spatialagents.app.spatial.BotStyleOption.SILVER_DROP -> AgentRolePreset.RESEARCHER
+                com.spatialagents.app.spatial.BotStyleOption.MINT_HEART -> AgentRolePreset.BUILDER
+                else -> null
+            }
+            val matchedRole = AgentRolePreset.entries.firstOrNull {
+                it.id.equals(agent.roleId, ignoreCase = true) ||
+                    it.id.equals(agent.role, ignoreCase = true) ||
+                    it.displayName.equals(agent.role, ignoreCase = true)
+            } ?: roleFromBot
+
+            // If an unbound slot (e.g. from an in-flight spawn or ~ -> /home migration) already
+            // represents this exact bot or role, bind it in place instead of duplicating it!
+            val existingUnboundIdx = result.indexOfFirst { slot ->
+                slot != null && slot.boundAgentId == null && (
+                    (matchedBot?.assetPath != null && slot.botAssetPath == matchedBot.assetPath) ||
+                        (!agent.botName.isNullOrBlank() && slot.botName.equals(agent.botName, ignoreCase = true)) ||
+                        (matchedRole != null && slot.role == matchedRole)
+                    )
+            }
+            if (existingUnboundIdx >= 0) {
+                val existingSlot = result[existingUnboundIdx]!!
+                result[existingUnboundIdx] = existingSlot.copy(
+                    boundAgentId = agent.id,
+                    botName = existingSlot.botName ?: agent.botName
+                        ?: matchedBot?.let { com.spatialagents.app.spatial.BotStyleCatalog.cleanBotDisplayName(it) },
+                    botAssetPath = existingSlot.botAssetPath ?: matchedBot?.assetPath,
+                )
+                boundIds.add(agent.id)
+                continue
+            }
+
+            val emptyIdx = result.indexOfFirst { it == null }
+            if (emptyIdx < 0) break
+
+            val role = matchedRole?.takeIf { it !in usedRoles }
+                ?: matchedRole
+                ?: AgentRolePreset.entries.firstOrNull { it !in usedRoles }
+                ?: AgentRolePreset.BUILDER
+
+            val botAsset = matchedBot?.assetPath?.takeIf { it !in usedAssets }?.also { usedAssets.add(it) }
+                ?: com.spatialagents.app.spatial.BotStyleCatalog.resolveUniqueSubagentAssetPath(
+                    selectedStyle = selectedBotStyle,
+                    role = role,
+                    usedAssets = usedAssets,
+                    agentId = agent.id,
+                    agentName = agent.name,
+                    agentRole = agent.role,
+                )
+            val botDisplay = agent.botName?.takeIf { it.isNotBlank() }
+                ?: matchedBot?.let { com.spatialagents.app.spatial.BotStyleCatalog.cleanBotDisplayName(it) }
+                ?: com.spatialagents.app.spatial.BotStyleCatalog.optionForAssetPath(botAsset)
+                    ?.let { com.spatialagents.app.spatial.BotStyleCatalog.cleanBotDisplayName(it) }
+                ?: role.displayName
+
+            val runtime = inferRuntimeFromAgent(agent)
+            val model = agent.model.takeIf {
+                it.isNotBlank() &&
+                    !it.equals("herdr-core", ignoreCase = true) &&
+                    !it.equals("bash", ignoreCase = true) &&
+                    !it.equals("zsh", ignoreCase = true) &&
+                    !it.equals("sh", ignoreCase = true) &&
+                    !it.equals(runtime.cliName, ignoreCase = true)
+            }
+
+            result[emptyIdx] = OrbitSlotAssignment(
+                slotIndex = emptyIdx,
+                role = role,
+                runtime = runtime,
+                boundAgentId = agent.id,
+                provider = agent.provider,
+                model = model,
+                botName = botDisplay,
+                botAssetPath = botAsset,
+            )
+            boundIds.add(agent.id)
+            usedRoles.add(role)
+        }
+
+        return result
+    }
+
+    private fun inferRuntimeFromAgent(agent: AgentSession): AgentRuntimeOption {
+        val hay = "${agent.model} ${agent.role} ${agent.name} ${agent.provider.orEmpty()}".lowercase()
+        return when {
+            "claude" in hay || "anthropic" in hay -> AgentRuntimeOption.CLAUDE
+            "codex" in hay || "gpt" in hay || "openai" in hay -> AgentRuntimeOption.CODEX
+            "hermes" in hay -> AgentRuntimeOption.HERMES
+            else -> AgentRuntimeOption.AGY
+        }
+    }
 }

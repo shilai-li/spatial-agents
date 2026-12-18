@@ -406,3 +406,93 @@ private fun WorkspaceFolderRow(
         }
     }
 }
+
+/**
+ * Cloud Crystal confirmation dialog triggered ONLY when the user long-presses a workspace row
+ * in the left `WORKSPACES` sidebar. Lifted forward `+48.dp` in Z while the Hub occludes its 3D stage.
+ */
+@Composable
+fun CloseWorkspaceConfirmDialog(
+    workspaceName: String,
+    workspacePath: String,
+    paneCount: Int,
+    isDemoMode: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val lang = currentAppLanguage()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SpatialPalette.ScrimBg)
+            .clickable(onClick = onDismiss)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .offset(z = SpatialWindowSpacing.MODAL_LIFT_Z_DP.dp)
+                .width(440.dp)
+                .crystalSurface(
+                    cornerRadius = 24.dp,
+                    fill = SpatialPalette.PanelBg,
+                    borderWidth = 1.2.dp,
+                )
+                .clickable(enabled = false, onClick = {})
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = tr(lang, "Close Workspace?", "关闭工作空间？"),
+                color = SpatialPalette.TextPrimary,
+                style = PicoTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = workspacePath,
+                color = SpatialPalette.TextMuted,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (isDemoMode) {
+                    tr(
+                        lang,
+                        "Remove \"$workspaceName\" and its $paneCount demo panes from the workspace list?",
+                        "确定移除演示工作空间“$workspaceName”及其 $paneCount 个面板吗？",
+                    )
+                } else {
+                    tr(
+                        lang,
+                        "Close \"$workspaceName\" in herdr-app and end all $paneCount live panes (including orchestrator and subagents)?",
+                        "确定在 herdr-app 中关闭“$workspaceName”并结束全部 $paneCount 个运行中的面板（含调度核心与子代理）吗？",
+                    )
+                },
+                color = SpatialPalette.TextSecondary,
+                fontSize = 13.sp,
+            )
+            HorizontalDivider(color = SpatialPalette.DividerColor)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CrystalEyeButton(
+                    label = tr(lang, "Cancel", "取消"),
+                    contentColor = SpatialPalette.TextSecondary,
+                    onClick = onDismiss,
+                    hoverKey = "close_ws_cancel",
+                )
+                CrystalBarDivider()
+                CrystalEyeButton(
+                    label = tr(lang, "Close Workspace", "关闭工作空间"),
+                    contentColor = SpatialPalette.StatusError,
+                    onClick = onConfirm,
+                    hoverKey = "close_ws_confirm",
+                )
+            }
+        }
+    }
+}

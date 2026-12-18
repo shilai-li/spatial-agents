@@ -155,6 +155,43 @@ class DemoAgentBackend(
         }
     }
 
+    override suspend fun ensureOrchestratorPane(
+        workspacePath: String,
+        runtime: AgentRuntimeOption,
+        provider: String?,
+        model: String?,
+        botDisplayName: String,
+    ): Result<AgentSession> {
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~/Projects/spatial-agents" })
+        _agents.value.firstOrNull { agent ->
+            TeamOrbitHelper.normalizePath(agent.workspace.ifBlank { "~" }) == normPath &&
+                (agent.name.equals("orchestrator", ignoreCase = true) ||
+                    agent.roleId.equals("orchestrator", ignoreCase = true))
+        }?.let { return Result.success(it) }
+
+        val runtimeSummary = TeamOrbitHelper.formatSlotRuntimeSummary(
+            OrbitSlotAssignment(-1, AgentRolePreset.ARCHITECT, runtime, provider = provider, model = model)
+        )
+        val id = "orchestrator-${normPath.hashCode().toUInt().toString(16)}"
+        val session = AgentSession(
+            id = id,
+            name = "orchestrator",
+            role = "Orchestrator",
+            workspace = normPath,
+            branch = "main",
+            model = runtimeSummary,
+            status = AgentStatus.RUNNING,
+            currentTask = "$botDisplayName · $runtimeSummary",
+            updatedAtMs = clock(),
+            botName = botDisplayName,
+            roleId = "orchestrator",
+            provider = provider,
+        )
+        _agents.update { existing -> listOf(session) + existing }
+        appendLog(id, LogLevel.INFO, "Orchestrator ready ($runtimeSummary) in $normPath")
+        return Result.success(session)
+    }
+
     override suspend fun ensureAgentPane(
         workspacePath: String,
         slot: OrbitSlotAssignment,
@@ -220,6 +257,35 @@ class DemoAgentBackend(
             .map { it.id }
             .toSet()
 
+        if (toRemove.isEmpty()) return Result.success(0)
+        _agents.update { existing -> existing.filterNot { it.id in toRemove } }
+        for (id in toRemove) {
+            logFlows.remove(id)
+        }
+        return Result.success(toRemove.size)
+    }
+
+    override suspend fun closeAgentPane(agentId: String): Result<Boolean> {
+        val cleanId = agentId.trim()
+        if (cleanId.isEmpty()) return Result.success(false)
+        val agent = findAgent(cleanId) ?: return Result.success(false)
+        if (agent.id.equals("orchestrator", ignoreCase = true) ||
+            agent.name.equals("orchestrator", ignoreCase = true) ||
+            agent.role.equals("orchestrator", ignoreCase = true)
+        ) {
+            return Result.success(false)
+        }
+        _agents.update { existing -> existing.filterNot { it.id == cleanId } }
+        logFlows.remove(cleanId)
+        return Result.success(true)
+    }
+
+    override suspend fun closeWorkspace(workspacePath: String): Result<Int> {
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~/Projects/spatial-agents" })
+        val toRemove = _agents.value
+            .filter { TeamOrbitHelper.normalizePath(it.workspace.ifBlank { "~" }) == normPath }
+            .map { it.id }
+            .toSet()
         if (toRemove.isEmpty()) return Result.success(0)
         _agents.update { existing -> existing.filterNot { it.id in toRemove } }
         for (id in toRemove) {

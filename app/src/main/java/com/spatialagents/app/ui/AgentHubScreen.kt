@@ -153,6 +153,8 @@ fun AgentHubScreen(
     var showHostDialog by remember { mutableStateOf(false) }
     var showBotStyleDialog by remember { mutableStateOf(false) }
     var showWorkspaceDialog by remember { mutableStateOf(false) }
+    var workspaceToClose by remember { mutableStateOf<ProjectWorkspaceGroup?>(null) }
+    var suppressedAutoOrchestratorWorkspaces by remember { mutableStateOf(setOf<String>()) }
     var modelPickerTarget by remember { mutableStateOf<ModelPickerTarget?>(null) }
     var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
@@ -186,6 +188,8 @@ fun AgentHubScreen(
 
     val orbitByWorkspace = remember { mutableStateMapOf<String, List<OrbitSlotAssignment?>>() }
     val orbitClearEpochByWorkspace = remember { mutableStateMapOf<String, Int>() }
+    val pendingSpawnSlotsByWorkspace = remember { mutableStateMapOf<String, Set<Int>>() }
+    val clearingWorkspaces = remember { mutableStateMapOf<String, Int>() }
 
     var orbitStageBounds by remember { mutableStateOf(Rect.Zero) }
     var draggedRole by remember { mutableStateOf<AgentRolePreset?>(null) }
@@ -213,6 +217,9 @@ fun AgentHubScreen(
     LaunchedEffect(connectionState.mode) {
         orbitByWorkspace.clear()
         orbitClearEpochByWorkspace.clear()
+        pendingSpawnSlotsByWorkspace.clear()
+        clearingWorkspaces.clear()
+        suppressedAutoOrchestratorWorkspaces = emptySet()
         focusedSlotIndex = null
         selectedWorkspacePath = ""
     }
@@ -234,9 +241,10 @@ fun AgentHubScreen(
     val activeWorkspacePath = activeWorkspace?.path ?: if (isDemoMode) "~/Projects/spatial-agents" else "~"
     val workspaceAgents = activeWorkspace?.agents ?: emptyList()
 
-    LaunchedEffect(activeWorkspacePath, workspaceAgents, isDemoMode) {
-        if (activeWorkspacePath.isNotBlank() && !orbitByWorkspace.containsKey(activeWorkspacePath)) {
-            if (isDemoMode) {
+    LaunchedEffect(activeWorkspacePath, workspaceAgents, isDemoMode, connectionState.connected, selectedBotStyle) {
+        if (activeWorkspacePath.isBlank()) return@LaunchedEffect
+        if (isDemoMode) {
+            if (!orbitByWorkspace.containsKey(activeWorkspacePath)) {
                 val seeded = MutableList<OrbitSlotAssignment?>(TeamOrbitHelper.ORBIT_CAPACITY) { null }
                 val usedRoles = mutableSetOf<AgentRolePreset>()
                 val usedAssets = mutableSetOf(BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle))
@@ -267,12 +275,55 @@ fun AgentHubScreen(
                 if (focusedSlotIndex == null && seeded.any { it != null }) {
                     focusedSlotIndex = seeded.indexOfFirst { it != null }
                 }
-            } else {
-                // Default Live SSH = ONLY the 1 Center Orchestrator (0 outer subagents).
-                // Existing unrelated SSH terminals remain accessible in Panes (N).
-                orbitByWorkspace[activeWorkspacePath] = List(TeamOrbitHelper.ORBIT_CAPACITY) { null }
+            }
+        } else {
+            // Live SSH: keep 3D Orbit strictly synced 1:1 with live Spatial Agents bot panes
+            // in `herdr-core` (hydrating existing bot panes on launch/refresh and pruning
+            // externally closed panes, while ignoring plain user shells & orchestrator).
+            if ((clearingWorkspaces[activeWorkspacePath] ?: 0) > 0) return@LaunchedEffect
+            val existing = orbitByWorkspace[activeWorkspacePath]
+                ?: List(TeamOrbitHelper.ORBIT_CAPACITY) { null }
+            val pending = pendingSpawnSlotsByWorkspace[activeWorkspacePath] ?: emptySet()
+            val synced = TeamOrbitHelper.syncOrbitWithLivePanes(
+                currentSlots = existing,
+                workspaceAgents = workspaceAgents,
+                selectedBotStyle = selectedBotStyle,
+                pendingSpawnSlots = pending,
+            )
+            if (synced != existing || !orbitByWorkspace.containsKey(activeWorkspacePath)) {
+                orbitByWorkspace[activeWorkspacePath] = synced
+                if (focusedSlotIndex != null && synced.getOrNull(focusedSlotIndex!!) == null) {
+                    focusedSlotIndex = synced.indexOfFirst { it != null }.takeIf { it >= 0 }
+                }
             }
         }
+    }
+
+    // Live SSH: ensure the active workspace always has a live `orchestrator` pane running the
+    // configured Orchestrator CLI (e.g. `agy`) instead of a bare `>_ bash` shell.
+    LaunchedEffect(
+        isDemoMode,
+        connectionState.connected,
+        activeWorkspacePath,
+        suppressedAutoOrchestratorWorkspaces,
+    ) {
+        if (isDemoMode || !connectionState.connected) return@LaunchedEffect
+        val targetWorkspace = activeWorkspacePath.trim()
+        if (targetWorkspace.isEmpty()) return@LaunchedEffect
+        if (targetWorkspace in suppressedAutoOrchestratorWorkspaces) return@LaunchedEffect
+        if (targetWorkspace == "~" && (workspaceGroups.isNotEmpty() || suppressedAutoOrchestratorWorkspaces.isNotEmpty())) {
+            return@LaunchedEffect
+        }
+        val orchBotDisplay = BotStyleCatalog.optionForAssetPath(
+            BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle)
+        )?.let { BotStyleCatalog.cleanBotDisplayName(it) } ?: "Pink Orb"
+        backend.ensureOrchestratorPane(
+            workspacePath = targetWorkspace,
+            runtime = selectedRuntime,
+            provider = selectedProvider,
+            model = selectedModel,
+            botDisplayName = orchBotDisplay,
+        )
     }
 
     val currentSlots: List<OrbitSlotAssignment?> = orbitByWorkspace[activeWorkspacePath]
@@ -447,59 +498,80 @@ fun AgentHubScreen(
                 val targetWorkspace = activeWorkspacePath
                 val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
                 val paneSlug = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
+                pendingSpawnSlotsByWorkspace[targetWorkspace] =
+                    (pendingSpawnSlotsByWorkspace[targetWorkspace] ?: emptySet()) + assignedIdx
                 statusBanner = tr(
                     curLang,
                     "Opening pane '$paneSlug' for $botDisplay ($roleLbl)…",
                     "正在为 $botDisplay（$roleLbl）打开终端面板 '$paneSlug'…",
                 )
                 coroutineScope.launch {
-                    backend.ensureAgentPane(
-                        workspacePath = targetWorkspace,
-                        slot = targetSlot,
-                        paneName = paneSlug,
-                        botDisplayName = botDisplay,
-                    ).onSuccess { session ->
-                        val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
-                        if (currentEpoch != spawnEpoch) {
-                            // Clear Orbit was clicked while this spawn was in flight — close stale pane immediately
-                            backend.closeOrbitSubagentPanes(targetWorkspace, listOf(session.id))
-                            return@onSuccess
-                        }
-                        val latest = orbitByWorkspace[targetWorkspace]
-                        if (latest != null && latest.getOrNull(assignedIdx)?.role == role) {
-                            val updatedWithBound = latest.mapIndexed { idx, s ->
-                                if (idx == assignedIdx && s != null) {
-                                    s.copy(boundAgentId = session.id)
-                                } else {
-                                    s
-                                }
-                            }
-                            orbitByWorkspace[targetWorkspace] = updatedWithBound
-                            val resolvedWs = TeamOrbitHelper.normalizePath(session.workspace)
-                            if (targetWorkspace == "~" && resolvedWs.isNotEmpty() && resolvedWs != "~") {
-                                if (orbitByWorkspace[resolvedWs]?.none { it != null } != false) {
-                                    orbitByWorkspace[resolvedWs] = updatedWithBound
-                                }
-                                selectedWorkspacePath = resolvedWs
-                            }
-                        }
-                        val nowLang = AppLanguageController.language.value
-                        val nowRoleLbl = AppStrings.roleName(nowLang, role)
-                        statusBanner = tr(
-                            nowLang,
-                            "Opened pane '${session.name}' for $botDisplay ($nowRoleLbl).",
-                            "已为 $botDisplay（$nowRoleLbl）打开终端面板 '${session.name}'。",
+                    try {
+                        val orchBotDisplay = BotStyleCatalog.optionForAssetPath(
+                            BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle)
+                        )?.let { BotStyleCatalog.cleanBotDisplayName(it) } ?: "Pink Orb"
+                        backend.ensureOrchestratorPane(
+                            workspacePath = targetWorkspace,
+                            runtime = selectedRuntime,
+                            provider = selectedProvider,
+                            model = selectedModel,
+                            botDisplayName = orchBotDisplay,
                         )
-                    }.onFailure { err ->
-                        val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
-                        if (currentEpoch == spawnEpoch) {
+                        backend.ensureAgentPane(
+                            workspacePath = targetWorkspace,
+                            slot = targetSlot,
+                            paneName = paneSlug,
+                            botDisplayName = botDisplay,
+                        ).onSuccess { session ->
+                            val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                            if (currentEpoch != spawnEpoch) {
+                                // Clear Orbit was clicked while this spawn was in flight — close stale pane immediately
+                                backend.closeAgentPane(session.id)
+                                return@onSuccess
+                            }
+                            val resolvedWs = TeamOrbitHelper.normalizePath(session.workspace)
+                            fun bindIntoWorkspace(wsKey: String) {
+                                val cur = orbitByWorkspace[wsKey] ?: return
+                                if (cur.getOrNull(assignedIdx)?.role == role) {
+                                    orbitByWorkspace[wsKey] = cur.mapIndexed { idx, s ->
+                                        if (idx == assignedIdx && s != null) s.copy(boundAgentId = session.id) else s
+                                    }
+                                }
+                            }
+                            bindIntoWorkspace(targetWorkspace)
+                            if (resolvedWs.isNotEmpty() && resolvedWs != targetWorkspace) {
+                                if (targetWorkspace == "~" && orbitByWorkspace[resolvedWs]?.none { it != null } != false) {
+                                    orbitByWorkspace[resolvedWs] = orbitByWorkspace[targetWorkspace]
+                                        ?: List(TeamOrbitHelper.ORBIT_CAPACITY) { null }
+                                } else {
+                                    bindIntoWorkspace(resolvedWs)
+                                }
+                                if (targetWorkspace == "~") {
+                                    selectedWorkspacePath = resolvedWs
+                                }
+                            }
                             val nowLang = AppLanguageController.language.value
+                            val nowRoleLbl = AppStrings.roleName(nowLang, role)
                             statusBanner = tr(
                                 nowLang,
-                                "Added $botDisplay (pane not opened: ${err.message ?: "SSH error"}).",
-                                "已添加 $botDisplay（未打开面板：${err.message ?: "SSH 错误"}）。",
+                                "Opened pane '${session.name}' for $botDisplay ($nowRoleLbl).",
+                                "已为 $botDisplay（$nowRoleLbl）打开终端面板 '${session.name}'。",
                             )
+                        }.onFailure { err ->
+                            val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                            if (currentEpoch == spawnEpoch) {
+                                val nowLang = AppLanguageController.language.value
+                                statusBanner = tr(
+                                    nowLang,
+                                    "Added $botDisplay (pane not opened: ${err.message ?: "SSH error"}).",
+                                    "已添加 $botDisplay（未打开面板：${err.message ?: "SSH 错误"}）。",
+                                )
+                            }
                         }
+                    } finally {
+                        val rem = (pendingSpawnSlotsByWorkspace[targetWorkspace] ?: emptySet()) - assignedIdx
+                        if (rem.isEmpty()) pendingSpawnSlotsByWorkspace.remove(targetWorkspace)
+                        else pendingSpawnSlotsByWorkspace[targetWorkspace] = rem
                     }
                 }
             } else {
@@ -897,32 +969,40 @@ fun AgentHubScreen(
                                     "Clearing orbit subagent panes for $workspaceLabel — keeping orchestrator…",
                                     "正在关闭 $workspaceLabel 的子代理面板 — 保留调度核心…",
                                 )
+                                clearingWorkspaces[targetWorkspace] =
+                                    (clearingWorkspaces[targetWorkspace] ?: 0) + 1
                                 coroutineScope.launch {
-                                    backend.closeOrbitSubagentPanes(targetWorkspace, boundIds)
-                                        .onSuccess { closed ->
-                                            val curLang = AppLanguageController.language.value
-                                            statusBanner = if (closed > 0) {
-                                                tr(
+                                    try {
+                                        backend.closeOrbitSubagentPanes(targetWorkspace, boundIds)
+                                            .onSuccess { closed ->
+                                                val curLang = AppLanguageController.language.value
+                                                statusBanner = if (closed > 0) {
+                                                    tr(
+                                                        curLang,
+                                                        "Cleared orbit — closed $closed subagent pane(s), orchestrator kept.",
+                                                        "已清空轨道 — 关闭 $closed 个子代理面板，保留调度核心。",
+                                                    )
+                                                } else {
+                                                    tr(
+                                                        curLang,
+                                                        "Cleared orbit — only orchestrator pane remains.",
+                                                        "已清空轨道 — 仅保留调度核心面板。",
+                                                    )
+                                                }
+                                            }
+                                            .onFailure { err ->
+                                                val curLang = AppLanguageController.language.value
+                                                statusBanner = tr(
                                                     curLang,
-                                                    "Cleared orbit — closed $closed subagent pane(s), orchestrator kept.",
-                                                    "已清空轨道 — 关闭 $closed 个子代理面板，保留调度核心。",
-                                                )
-                                            } else {
-                                                tr(
-                                                    curLang,
-                                                    "Cleared orbit — only orchestrator pane remains.",
-                                                    "已清空轨道 — 仅保留调度核心面板。",
+                                                    "Cleared orbit slots (could not close pane: ${err.message ?: "SSH error"}).",
+                                                    "已清空轨道槽位（关闭面板失败：${err.message ?: "SSH 错误"}）。",
                                                 )
                                             }
-                                        }
-                                        .onFailure { err ->
-                                            val curLang = AppLanguageController.language.value
-                                            statusBanner = tr(
-                                                curLang,
-                                                "Cleared orbit slots (could not close pane: ${err.message ?: "SSH error"}).",
-                                                "已清空轨道槽位（关闭面板失败：${err.message ?: "SSH 错误"}）。",
-                                            )
-                                        }
+                                    } finally {
+                                        val left = (clearingWorkspaces[targetWorkspace] ?: 1) - 1
+                                        if (left <= 0) clearingWorkspaces.remove(targetWorkspace)
+                                        else clearingWorkspaces[targetWorkspace] = left
+                                    }
                                 }
                             } else {
                                 if (isDemoMode && boundIds.isNotEmpty()) {
@@ -991,8 +1071,13 @@ fun AgentHubScreen(
                                 selected = group.path == activeWorkspacePath,
                                 orbitCount = orbitByWorkspace[group.path]?.count { it != null } ?: 0,
                                 onClick = {
+                                    suppressedAutoOrchestratorWorkspaces =
+                                        suppressedAutoOrchestratorWorkspaces - group.path
                                     selectedWorkspacePath = group.path
                                     focusedSlotIndex = null
+                                },
+                                onLongClick = {
+                                    workspaceToClose = group
                                 },
                             )
                         }
@@ -1187,7 +1272,11 @@ fun AgentHubScreen(
                             isTeamRunning = isTeamRunning,
                             isDragHovering = isDragHovering,
                             workspacePath = activeWorkspacePath,
-                            isOccluded = showHostDialog || showBotStyleDialog || showWorkspaceDialog || modelPickerTarget != null,
+                            isOccluded = showHostDialog ||
+                                showBotStyleDialog ||
+                                showWorkspaceDialog ||
+                                workspaceToClose != null ||
+                                modelPickerTarget != null,
                             lowQuotaSlotIndex = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
                                 activeLowQuotaSlotIndex
                             } else {
@@ -1483,8 +1572,34 @@ fun AgentHubScreen(
                                     }
                                 },
                                 onRemove = {
+                                    val targetWorkspace = activeWorkspacePath
+                                    val removedBoundId = slot?.boundAgentId
+                                    val removedName = bound?.name ?: slot?.botName ?: ""
                                     setCurrentSlots(TeamOrbitHelper.removeSlot(currentSlots, i))
                                     if (focusedSlotIndex == i) focusedSlotIndex = null
+                                    if (removedBoundId != null && (isDemoMode || connectionState.connected)) {
+                                        clearingWorkspaces[targetWorkspace] =
+                                            (clearingWorkspaces[targetWorkspace] ?: 0) + 1
+                                        coroutineScope.launch {
+                                            try {
+                                                backend.closeAgentPane(removedBoundId)
+                                                    .onSuccess { closed ->
+                                                        if (closed) {
+                                                            val curLang = AppLanguageController.language.value
+                                                            statusBanner = tr(
+                                                                curLang,
+                                                                "Removed $removedName and closed its pane.",
+                                                                "已移除 $removedName 并关闭对应终端面板。",
+                                                            )
+                                                        }
+                                                    }
+                                            } finally {
+                                                val left = (clearingWorkspaces[targetWorkspace] ?: 1) - 1
+                                                if (left <= 0) clearingWorkspaces.remove(targetWorkspace)
+                                                else clearingWorkspaces[targetWorkspace] = left
+                                            }
+                                        }
+                                    }
                                 },
                             )
                         }
@@ -1772,6 +1887,9 @@ fun AgentHubScreen(
                                 if (!isDemoMode && connectionState.connected && newlyAdded.isNotEmpty()) {
                                     val targetWorkspace = activeWorkspacePath
                                     val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                                    val addedIndices = newlyAdded.map { it.first }.toSet()
+                                    pendingSpawnSlotsByWorkspace[targetWorkspace] =
+                                        (pendingSpawnSlotsByWorkspace[targetWorkspace] ?: emptySet()) + addedIndices
                                     statusBanner = tr(
                                         lang,
                                         "Opening ${newlyAdded.size} bot-named pane(s) in $targetWorkspace…",
@@ -1780,36 +1898,63 @@ fun AgentHubScreen(
                                     coroutineScope.launch {
                                         var openedCount = 0
                                         var lastError: String? = null
-                                        for ((slotIdx, slot) in newlyAdded) {
-                                            if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) != spawnEpoch) {
-                                                break
-                                            }
-                                            val botDisplay = slot.botName ?: slot.role.displayName
-                                            val paneSlug = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
-                                            backend.ensureAgentPane(
+                                        try {
+                                            val orchBotDisplay = BotStyleCatalog.optionForAssetPath(
+                                                BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle)
+                                            )?.let { BotStyleCatalog.cleanBotDisplayName(it) } ?: "Pink Orb"
+                                            backend.ensureOrchestratorPane(
                                                 workspacePath = targetWorkspace,
-                                                slot = slot,
-                                                paneName = paneSlug,
-                                                botDisplayName = botDisplay,
-                                            ).onSuccess { session ->
+                                                runtime = selectedRuntime,
+                                                provider = selectedProvider,
+                                                model = selectedModel,
+                                                botDisplayName = orchBotDisplay,
+                                            )
+                                            for ((slotIdx, slot) in newlyAdded) {
                                                 if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) != spawnEpoch) {
-                                                    backend.closeOrbitSubagentPanes(targetWorkspace, listOf(session.id))
-                                                    return@onSuccess
+                                                    break
                                                 }
-                                                openedCount++
-                                                val latest = orbitByWorkspace[targetWorkspace]
-                                                if (latest != null && latest.getOrNull(slotIdx)?.role == slot.role) {
-                                                    orbitByWorkspace[targetWorkspace] = latest.mapIndexed { idx, s ->
-                                                        if (idx == slotIdx && s != null) {
-                                                            s.copy(boundAgentId = session.id)
-                                                        } else {
-                                                            s
+                                                val botDisplay = slot.botName ?: slot.role.displayName
+                                                val paneSlug = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
+                                                backend.ensureAgentPane(
+                                                    workspacePath = targetWorkspace,
+                                                    slot = slot,
+                                                    paneName = paneSlug,
+                                                    botDisplayName = botDisplay,
+                                                ).onSuccess { session ->
+                                                    if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) != spawnEpoch) {
+                                                        backend.closeAgentPane(session.id)
+                                                        return@onSuccess
+                                                    }
+                                                    openedCount++
+                                                    val resolvedWs = TeamOrbitHelper.normalizePath(session.workspace)
+                                                    fun bindSlot(wsKey: String) {
+                                                        val cur = orbitByWorkspace[wsKey] ?: return
+                                                        if (cur.getOrNull(slotIdx)?.role == slot.role) {
+                                                            orbitByWorkspace[wsKey] = cur.mapIndexed { idx, s ->
+                                                                if (idx == slotIdx && s != null) s.copy(boundAgentId = session.id) else s
+                                                            }
                                                         }
                                                     }
+                                                    bindSlot(targetWorkspace)
+                                                    if (resolvedWs.isNotEmpty() && resolvedWs != targetWorkspace) {
+                                                        if (targetWorkspace == "~" && orbitByWorkspace[resolvedWs]?.none { it != null } != false) {
+                                                            orbitByWorkspace[resolvedWs] = orbitByWorkspace[targetWorkspace]
+                                                                ?: List(TeamOrbitHelper.ORBIT_CAPACITY) { null }
+                                                        } else {
+                                                            bindSlot(resolvedWs)
+                                                        }
+                                                        if (targetWorkspace == "~") {
+                                                            selectedWorkspacePath = resolvedWs
+                                                        }
+                                                    }
+                                                }.onFailure { err ->
+                                                    lastError = err.message ?: "SSH error"
                                                 }
-                                            }.onFailure { err ->
-                                                lastError = err.message ?: "SSH error"
                                             }
+                                        } finally {
+                                            val rem = (pendingSpawnSlotsByWorkspace[targetWorkspace] ?: emptySet()) - addedIndices
+                                            if (rem.isEmpty()) pendingSpawnSlotsByWorkspace.remove(targetWorkspace)
+                                            else pendingSpawnSlotsByWorkspace[targetWorkspace] = rem
                                         }
                                         if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) == spawnEpoch) {
                                             val curLang = AppLanguageController.language.value
@@ -1857,20 +2002,58 @@ fun AgentHubScreen(
                                 )
                             }
                         } else {
+                            val boundIdsInOrbit = remember(currentSlots) {
+                                currentSlots.mapNotNull { it?.boundAgentId }.toSet()
+                            }
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(bottom = 4.dp),
                             ) {
                                 items(workspaceAgents, key = { it.id }) { agent ->
+                                    val isOrchestratorPane = agent.id.equals("orchestrator", ignoreCase = true) ||
+                                        agent.name.equals("orchestrator", ignoreCase = true) ||
+                                        agent.roleId.equals("orchestrator", ignoreCase = true) ||
+                                        agent.role.equals("orchestrator", ignoreCase = true)
                                     CompactPaneCard(
                                         agent = agent,
+                                        inOrbit = agent.id in boundIdsInOrbit,
+                                        canClose = !isOrchestratorPane && (isDemoMode || connectionState.connected),
                                         onPopOut = { onPopOutAgent(agent.id) },
                                         onApprove = { coroutineScope.launch { backend.approve(agent.id) } },
                                         onReject = { coroutineScope.launch { backend.reject(agent.id) } },
                                         onRetry = { coroutineScope.launch { backend.retry(agent.id) } },
                                         onStart = { coroutineScope.launch { backend.start(agent.id) } },
                                         onStop = { coroutineScope.launch { backend.stop(agent.id) } },
+                                        onClosePane = {
+                                            val targetWorkspace = activeWorkspacePath
+                                            val slotIdx = currentSlots.indexOfFirst { it?.boundAgentId == agent.id }
+                                            if (slotIdx >= 0) {
+                                                setCurrentSlots(TeamOrbitHelper.removeSlot(currentSlots, slotIdx))
+                                                if (focusedSlotIndex == slotIdx) focusedSlotIndex = null
+                                            }
+                                            clearingWorkspaces[targetWorkspace] =
+                                                (clearingWorkspaces[targetWorkspace] ?: 0) + 1
+                                            coroutineScope.launch {
+                                                try {
+                                                    backend.closeAgentPane(agent.id)
+                                                        .onSuccess { closed ->
+                                                            if (closed) {
+                                                                val curLang = AppLanguageController.language.value
+                                                                statusBanner = tr(
+                                                                    curLang,
+                                                                    "Closed pane '${agent.name}'.",
+                                                                    "已关闭终端面板 '${agent.name}'。",
+                                                                )
+                                                            }
+                                                        }
+                                                } finally {
+                                                    val left = (clearingWorkspaces[targetWorkspace] ?: 1) - 1
+                                                    if (left <= 0) clearingWorkspaces.remove(targetWorkspace)
+                                                    else clearingWorkspaces[targetWorkspace] = left
+                                                }
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -2100,6 +2283,8 @@ fun AgentHubScreen(
                         homePath = homePath,
                     )
                     if (resolved.isNotEmpty()) {
+                        suppressedAutoOrchestratorWorkspaces =
+                            suppressedAutoOrchestratorWorkspaces - resolved
                         if (workspaceGroups.none { it.path == resolved } && resolved !in customWorkspacePaths) {
                             customWorkspacePaths = customWorkspacePaths + resolved
                         }
@@ -2114,6 +2299,65 @@ fun AgentHubScreen(
                     showWorkspaceDialog = false
                 },
                 onDismiss = { showWorkspaceDialog = false },
+            )
+        }
+
+        val pendingCloseWorkspace = workspaceToClose
+        if (pendingCloseWorkspace != null) {
+            CloseWorkspaceConfirmDialog(
+                workspaceName = pendingCloseWorkspace.name,
+                workspacePath = pendingCloseWorkspace.path,
+                paneCount = pendingCloseWorkspace.agents.size,
+                isDemoMode = isDemoMode,
+                onDismiss = { workspaceToClose = null },
+                onConfirm = {
+                    val target = pendingCloseWorkspace
+                    workspaceToClose = null
+                    val targetPath = target.path
+                    suppressedAutoOrchestratorWorkspaces =
+                        suppressedAutoOrchestratorWorkspaces + targetPath
+                    clearingWorkspaces[targetPath] = (clearingWorkspaces[targetPath] ?: 0) + 1
+                    orbitClearEpochByWorkspace[targetPath] = (orbitClearEpochByWorkspace[targetPath] ?: 0) + 1
+                    pendingSpawnSlotsByWorkspace.remove(targetPath)
+                    orbitByWorkspace.remove(targetPath)
+                    customWorkspacePaths = customWorkspacePaths.filterNot { it == targetPath }
+                    if (selectedWorkspacePath == targetPath || activeWorkspacePath == targetPath) {
+                        selectedWorkspacePath = workspaceGroups
+                            .firstOrNull { it.path != targetPath }
+                            ?.path
+                            .orEmpty()
+                        focusedSlotIndex = null
+                    }
+                    val curLang = AppLanguageController.language.value
+                    statusBanner = tr(
+                        curLang,
+                        "Closing workspace \"${target.name}\"…",
+                        "正在关闭工作空间“${target.name}”…",
+                    )
+                    coroutineScope.launch {
+                        try {
+                            val res = backend.closeWorkspace(targetPath)
+                            val doneLang = AppLanguageController.language.value
+                            res.onSuccess { closed ->
+                                statusBanner = tr(
+                                    doneLang,
+                                    "Closed workspace \"${target.name}\" ($closed panes closed).",
+                                    "已关闭工作空间“${target.name}”（已结束 $closed 个面板）。",
+                                )
+                            }.onFailure { err ->
+                                statusBanner = tr(
+                                    doneLang,
+                                    "Could not close workspace \"${target.name}\": ${err.message}",
+                                    "关闭工作空间“${target.name}”失败：${err.message}",
+                                )
+                            }
+                        } finally {
+                            val left = (clearingWorkspaces[targetPath] ?: 1) - 1
+                            if (left <= 0) clearingWorkspaces.remove(targetPath)
+                            else clearingWorkspaces[targetPath] = left
+                        }
+                    }
+                },
             )
         }
 
@@ -2186,10 +2430,11 @@ private fun WorkspaceItemRow(
     selected: Boolean,
     orbitCount: Int,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
 ) {
     val lang = currentAppLanguage()
     // Matches PICO Settings sidebar rows: bare ink on glass at rest, crisp frosted-white capsule when
-    // selected or eye-focused!
+    // selected or eye-focused! Long-press opens the Close Workspace confirmation dialog.
     CrystalEyeItemContainer(
         selected = selected,
         showSelectedCapsule = true,
@@ -2197,6 +2442,7 @@ private fun WorkspaceItemRow(
         hoverKey = "ws_${group.path}",
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
+        onLongClick = onLongClick,
     ) {
         Column(
             modifier = Modifier
@@ -2465,12 +2711,15 @@ private fun DraggableRoleRow(
 @Composable
 private fun CompactPaneCard(
     agent: AgentSession,
+    inOrbit: Boolean = false,
+    canClose: Boolean = false,
     onPopOut: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onRetry: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onClosePane: () -> Unit = {},
 ) {
     val lang = currentAppLanguage()
     Column(
@@ -2487,13 +2736,22 @@ private fun CompactPaneCard(
         ) {
             Text(
                 text = agent.name,
-                color = SpatialPalette.TextPrimary,
+                color = if (inOrbit) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (inOrbit) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = tr(lang, "In Orbit", "在轨道"),
+                    color = SpatialPalette.Accent,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             Spacer(modifier = Modifier.width(6.dp))
             StatusBadge(status = agent.status)
         }
@@ -2580,6 +2838,18 @@ private fun CompactPaneCard(
             }
 
             Spacer(modifier = Modifier.weight(1f))
+
+            if (canClose) {
+                CrystalEyeButton(
+                    label = tr(lang, "Close", "关闭"),
+                    contentColor = SpatialPalette.TextMuted,
+                    fontSize = 11.sp,
+                    height = 28.dp,
+                    horizontalPadding = 8.dp,
+                    onClick = onClosePane,
+                    hoverKey = "pane_close_${agent.id}",
+                )
+            }
 
             CrystalEyeButton(
                 label = tr(lang, "Terminal", "终端"),

@@ -42,6 +42,9 @@ data class AgentSession(
     val pendingApproval: PendingApproval? = null,
     val lastError: String? = null,
     val updatedAtMs: Long = System.currentTimeMillis(),
+    val botName: String? = null,
+    val roleId: String? = null,
+    val provider: String? = null,
 )
 
 enum class BackendMode(val displayName: String) {

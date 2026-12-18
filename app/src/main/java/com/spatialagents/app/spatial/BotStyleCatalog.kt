@@ -287,6 +287,31 @@ object BotStyleCatalog {
     fun cleanBotDisplayName(option: BotStyleOption): String =
         option.displayName.replace(Regex("^\\d+\\.\\s*"), "").trim().ifEmpty { option.shortLabel }
 
+    /**
+     * Resolves a [BotStyleOption] by its clean display name (e.g. `"Blue Cloud"` or `"2. Blue Cloud"`).
+     */
+    fun optionForBotDisplayName(botName: String): BotStyleOption? {
+        val clean = botName.trim().replace(Regex("^\\d+\\.\\s*"), "")
+        if (clean.isEmpty()) return null
+        return BotStyleOption.ALL_BLOB_STYLES.firstOrNull { opt ->
+            cleanBotDisplayName(opt).equals(clean, ignoreCase = true)
+        }
+    }
+
+    /**
+     * Resolves a [BotStyleOption] from a sanitized `herdr-core` pane name (e.g. `"blue-cloud"`,
+     * `"orange-triangle-2"`), returning `null` for plain shells or non-bot terminals.
+     */
+    fun optionForPaneName(paneName: String): BotStyleOption? {
+        val normalized = paneName.trim().lowercase()
+        if (normalized.isEmpty()) return null
+        val baseSlug = normalized.replace(Regex("-\\d+$"), "")
+        return BotStyleOption.ALL_BLOB_STYLES.firstOrNull { opt ->
+            val slug = com.spatialagents.app.backend.TeamOrbitHelper.sanitizeBotPaneName(cleanBotDisplayName(opt))
+            slug == normalized || slug == baseSlug
+        }
+    }
+
     fun assetPathForRole(role: AgentRolePreset): String = when (role) {
         AgentRolePreset.ARCHITECT -> BotStyleOption.BLUE_CLOUD.assetPath!!
         AgentRolePreset.BUILDER -> BotStyleOption.PINK_ORB.assetPath!!
