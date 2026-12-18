@@ -180,7 +180,7 @@ fun ModelProviderPickerDialog(
                 }
                 CrystalEyeButton(
                     label = tr(lang, "Close", "关闭"),
-                    contentColor = SpatialPalette.TextSecondary,
+                    contentColor = SpatialPalette.StatusError,
                     fontSize = 13.sp,
                     onClick = onDismiss,
                     hoverKey = "model_picker_close",

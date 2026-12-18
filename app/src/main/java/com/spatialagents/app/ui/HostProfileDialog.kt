@@ -141,7 +141,7 @@ fun HostProfileDialog(
                 }
                 CrystalEyeButton(
                     label = tr(lang, "Close", "关闭"),
-                    contentColor = SpatialPalette.TextSecondary,
+                    contentColor = SpatialPalette.StatusError,
                     onClick = onDismiss,
                     hoverKey = "host_close",
                 )

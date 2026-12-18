@@ -179,6 +179,57 @@
   .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 
+  /* ── Floating Arrow Spatial Tutorial Overlay (1:1 SpatialTutorialOverlay.kt) ── */
+  .tutorial-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 35;
+    border-radius: inherit;
+    background: rgba(15, 23, 42, 0.16);
+    display: none;
+    overflow: hidden;
+  }
+  .tutorial-overlay.open { display: block; }
+  .tutorial-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  @keyframes tutFloatBob {
+    0%, 100% { transform: translateY(-4px); }
+    50% { transform: translateY(4px); }
+  }
+  .tutorial-card {
+    position: absolute;
+    width: 348px;
+    border-radius: 22px;
+    background: rgba(247, 250, 254, 0.96);
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    border: 1.25px solid rgba(37, 99, 235, 0.55);
+    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.85) inset;
+    padding: 15px 17px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    animation: tutFloatBob 2.6s ease-in-out infinite;
+    z-index: 2;
+  }
+  .tut-step-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pico-blue);
+    background: rgba(37, 99, 235, 0.12);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .tut-dots { display: flex; align-items: center; gap: 5px; }
+  .tut-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(28, 30, 33, 0.24); }
+  .tut-dot.active { width: 8px; height: 8px; background: var(--pico-blue); }
+
   /* ── Top Bar ── */
   .topbar {
     display: flex;
@@ -480,12 +531,22 @@
   .role-cta { font-size: 11px; font-weight: 600; color: var(--pico-blue); white-space: nowrap; }
 
   .pane-card {
-    border-radius: 16px;
-    background: var(--glass-subcard);
-    border: 0.75px solid rgba(255,255,255,0.8);
-    padding: 10px;
+    border-radius: 18px;
+    background: transparent;
+    border: 0.75px solid transparent;
+    padding: 10px 12px;
     display: flex; flex-direction: column; gap: 6px;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
   }
+  .pane-card:hover, .pane-card.selected {
+    background: var(--hover-capsule);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+  .pane-card.pending { border-color: rgba(180, 83, 9, 0.42); background: rgba(255, 251, 235, 0.45); }
+  .pane-card.pending:hover, .pane-card.pending.selected { background: rgba(255, 251, 235, 0.92); }
+  .pane-card.err { border-color: rgba(220, 38, 38, 0.40); background: rgba(254, 242, 242, 0.45); }
+  .pane-card.err:hover, .pane-card.err.selected { background: rgba(254, 242, 242, 0.92); }
   .pane-name-in-orbit { color: var(--pico-blue); }
   .in-orbit-tag { font-size: 9.5px; font-weight: 700; color: var(--pico-blue); white-space: nowrap; flex-shrink: 0; }
 
@@ -834,7 +895,9 @@
             <span style="font-size:13.5px;font-weight:600;" id="hdrWsName">spatial-agents</span>
             <span style="font-size:12px;font-weight:600;color:var(--pico-blue);" id="hdrSwarmCount">· 1+3 Neural Swarm</span>
             <span class="bar-divider"></span>
-            <button class="eye-btn compact muted" id="clearOrbitBtn" data-i18n="clearOrbit" type="button">Clear Orbit</button>
+            <button class="eye-btn compact muted" id="tutorialBtn" data-i18n="tutorialBtn" type="button">? Tutorial</button>
+            <span class="bar-divider"></span>
+            <button class="eye-btn compact red" id="clearOrbitBtn" data-i18n="clearOrbit" type="button">Clear Orbit</button>
           </div>
         </div>
 
@@ -958,7 +1021,7 @@
                 <div style="font-size:17px;font-weight:700;" data-i18n="wsPickerTitle">Add Workspace</div>
                 <div style="font-size:12px;color:var(--ink-secondary);" id="wsPickerSub">Choose a simulated folder (Demo Mode)</div>
               </div>
-              <button class="eye-btn muted" id="wsPickerClose" data-i18n="closeBtn" type="button">Close</button>
+              <button class="eye-btn red" id="wsPickerClose" data-i18n="closeBtn" type="button">Close</button>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,0.58);border:0.9px solid rgba(255,255,255,0.88);">
               <span class="mono" id="wsPickerPath" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">~</span>
@@ -987,7 +1050,7 @@
                 <div style="font-size:17px;font-weight:700;" id="mpTitle">Orchestrator · Model</div>
                 <div style="font-size:11.5px;color:var(--ink-secondary);" id="mpSub">Provider filters models · launches `agy --model &lt;id&gt;`</div>
               </div>
-              <button class="eye-btn muted" id="mpCloseBtn" data-i18n="closeBtn" type="button">Close</button>
+              <button class="eye-btn red" id="mpCloseBtn" data-i18n="closeBtn" type="button">Close</button>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <span class="section-hdr" style="padding:0;" data-i18n="mpRuntimeLbl">RUNTIME</span>
@@ -1039,7 +1102,7 @@
                 <div style="font-size:17px;font-weight:700;"><span data-i18n="sshTitlePrefix">SSH Host Profile</span> (<span class="mono">herdr-core</span>)</div>
                 <div style="font-size:12px;color:var(--ink-secondary);" data-i18n="sshSub">Stored only on this headset. Pure-Rust russh JNI with TOFU host-key pinning.</div>
               </div>
-              <button class="eye-btn muted" id="sshModalClose" data-i18n="closeBtn" type="button">Close</button>
+              <button class="eye-btn red" id="sshModalClose" data-i18n="closeBtn" type="button">Close</button>
             </div>
             <div class="h-divider"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -1068,6 +1131,45 @@
               <button class="eye-btn muted" id="closeWsCancelBtn" data-i18n="cancelBtn" type="button">Cancel</button>
               <span class="bar-divider"></span>
               <button class="eye-btn red" id="closeWsConfirmBtn" data-i18n="closeWsConfirmBtn" type="button">Close Workspace</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODAL 6: CLOSE PANE CONFIRMATION (Long-Press Pane Card, +48 dp Z, isOccluded = true) -->
+        <div class="modal-scrim" id="closePaneModal">
+          <div class="modal-card" style="max-width:420px;" onclick="event.stopPropagation()">
+            <div style="font-size:17px;font-weight:700;" data-i18n="closePaneTitle">Close Pane?</div>
+            <div class="mono" id="closePaneMeta" style="font-size:11px;color:var(--ink-muted);word-break:break-all;"></div>
+            <div id="closePaneBody" style="font-size:12.5px;color:var(--ink-secondary);line-height:1.45;"></div>
+            <div class="h-divider"></div>
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
+              <button class="eye-btn muted" id="closePaneCancelBtn" data-i18n="cancelBtn" type="button">Cancel</button>
+              <span class="bar-divider"></span>
+              <button class="eye-btn red" id="closePaneConfirmBtn" data-i18n="closePaneConfirmBtn" type="button">Close Pane</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- FLOATING ARROW SPATIAL TUTORIAL OVERLAY (1:1 SpatialTutorialOverlay.kt) -->
+        <div class="tutorial-overlay" id="tutorialOverlay">
+          <svg class="tutorial-svg" id="tutorialSvg"></svg>
+          <div class="tutorial-card" id="tutorialCard" onclick="event.stopPropagation()">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span class="tut-step-pill" id="tutStepBadge">1 / 5</span>
+                <strong id="tutTitle" style="font-size:14px;color:var(--ink-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Workspaces</strong>
+              </div>
+              <button class="eye-btn compact muted" id="tutCloseBtn" type="button" style="padding:2px 7px;">×</button>
+            </div>
+            <div id="tutBody" style="font-size:12px;color:var(--ink-secondary);line-height:1.48;"></div>
+            <div class="h-divider"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div class="tut-dots" id="tutDots"></div>
+              <div style="display:flex;align-items:center;gap:3px;">
+                <button class="eye-btn compact muted" id="tutPrevBtn" type="button">Skip</button>
+                <span class="bar-divider"></span>
+                <button class="eye-btn compact blue" id="tutNextBtn" type="button">Next →</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1209,7 +1311,7 @@
             <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="termTitle">Refactor Architect</div>
             <div style="font-size:10.5px;color:var(--ink-secondary);" data-i18n="termWindowSub">Planar Terminal (760×660 dp) · Placement.right · 72 dp</div>
           </div>
-          <button class="eye-btn compact muted" id="closeTermBtn" data-i18n="closeBtn" type="button">Close</button>
+          <button class="eye-btn compact red" id="closeTermBtn" data-i18n="closeBtn" type="button">Close</button>
         </div>
         <div class="h-divider"></div>
         <div style="display:flex;align-items:center;gap:4px;">
@@ -1289,6 +1391,21 @@ const I18N = {
     swarmCount: '· 1+{n} Neural Swarm',
     soloOrch: '· 1 Solo Orchestrator',
     clearOrbit: 'Clear Orbit',
+    tutorialBtn: '? Tutorial',
+    tutSkip: 'Skip',
+    tutPrev: 'Prev',
+    tutNext: 'Next →',
+    tutDone: 'Done',
+    tut1Title: 'Workspaces',
+    tut1Body: 'Tap a workspace to switch projects, tap + Add Workspace to browse folders, or long-press (right-click) any workspace row to confirm closing it.',
+    tut2Title: '3D Swarm Orbit',
+    tut2Body: 'Pinch & drag the 3D bot swarm in space — pull past the edge or tap ✦ Desk Window to float it freely, and tap the center sculpture button to cycle styles.',
+    tut3Title: 'Orchestrator & Role Orbit',
+    tut3Body: 'Choose your Orchestrator CLI/model (default agy), tap + Add or ✦ Auto-Fill 4-Bot Team to spawn 1-bot-1-pane agents, and switch to Panes to focus or long-press a pane to close it.',
+    tut4Title: 'Shared Mission Dispatch',
+    tut4Body: 'Enter a shared goal and tap ▶ Run Team to dispatch the mission simultaneously across every orbiting specialist bot.',
+    tut5Title: 'Mode, SSH, Bot Style & Language',
+    tut5Body: 'Use the floating bar below this window to switch Demo / Live SSH, configure SSH hosts, pick 25 3D bot styles, enter ✦ Room Mode, or toggle 中文 / EN.',
     workspacesHdr: 'WORKSPACES',
     addWorkspaceBtn: '+ Add Workspace',
     wsGateTag: '{n} gate',
@@ -1386,6 +1503,10 @@ const I18N = {
     closeWsBodyDemo: 'Remove "{name}" and its {n} demo panes from the workspace list?',
     closeWsBodySsh: 'Close "{name}" in herdr-app and end all {n} live panes (including orchestrator and subagents)?',
     closeWsDone: 'Closed workspace "{name}" ({n} panes closed).',
+    closePaneTitle: 'Close Pane?',
+    closePaneConfirmBtn: 'Close Pane',
+    closePaneBodyOrbit: 'Close pane "{name}" and remove its 3D bot from the orbit?',
+    closePaneBodyPlain: 'Close pane "{name}"?',
     sendBtn: 'Send',
     augDemo: 'Demo',
     augLiveSsh: 'Live SSH',
@@ -1467,6 +1588,21 @@ const I18N = {
     swarmCount: '· 1+{n} 神经蜂群',
     soloOrch: '· 1 独立调度核心',
     clearOrbit: '清空轨道',
+    tutorialBtn: '? 引导',
+    tutSkip: '跳过',
+    tutPrev: '上一步',
+    tutNext: '下一步 →',
+    tutDone: '完成',
+    tut1Title: '工作空间',
+    tut1Body: '点击切换项目工作空间，点击「+ 添加工作空间」浏览目录，长按（或右键）任意工作空间行可弹出确认关闭对话框。',
+    tut2Title: '3D 蜂群轨道',
+    tut2Body: '捏合并拖拽即可自由移动 3D 机器人蜂群；拖出边界或点击「✦ 桌面窗口」可独立悬浮，点击中心雕塑按钮可切换核心样式。',
+    tut3Title: '调度核心与角色轨道',
+    tut3Body: '选择调度核心 CLI 与模型（默认 agy），点击「+ 添加」或「✦ 一键配齐 4 机器人团队」生成一一对应终端面板，切换「终端面板」可注视高亮或长按确认关闭。',
+    tut4Title: '团队协同任务',
+    tut4Body: '输入共同目标并点击「▶ 团队执行」，即可将任务同步分发给轨道中的全部机器人协同完成。',
+    tut5Title: '模式、SSH、外观与语言',
+    tut5Body: '使用窗口下方的悬浮控制栏切换「演示 / 实时 SSH」、配置 SSH 主机、挑选 25 款 3D 机器人外观、进入「✦ 房间模式」或切换「中文 / EN」。',
     workspacesHdr: '工作空间',
     addWorkspaceBtn: '+ 添加工作空间',
     wsGateTag: '{n} 项审批',
@@ -1564,6 +1700,10 @@ const I18N = {
     closeWsBodyDemo: '确定移除演示工作空间“{name}”及其 {n} 个面板吗？',
     closeWsBodySsh: '确定在 herdr-app 中关闭“{name}”并结束全部 {n} 个运行中的面板（含调度核心与子代理）吗？',
     closeWsDone: '已关闭工作空间“{name}”（已结束 {n} 个面板）。',
+    closePaneTitle: '关闭面板？',
+    closePaneConfirmBtn: '关闭面板',
+    closePaneBodyOrbit: '确定关闭终端面板“{name}”并将其 3D 机器人移出轨道吗？',
+    closePaneBodyPlain: '确定关闭终端面板“{name}”吗？',
     sendBtn: '发送',
     augDemo: '演示',
     augLiveSsh: '实时 SSH',
@@ -2549,8 +2689,10 @@ function renderUI() {
     const canClose = !isOrchestrator;
     const sc = statusColor(ag.status);
     const rt = ag.rt || 'agy';
+    const matchingSlotIdx = ws.slots.findIndex(s => s && s.agentId === ag.id);
+    const isSelectedPane = selectedPaneId === ag.id || (matchingSlotIdx >= 0 && focusedSlot === matchingSlotIdx);
     const card = document.createElement('div');
-    card.className = 'pane-card';
+    card.className = 'pane-card' + (isSelectedPane ? ' selected' : '') + (ag.status === 'NEEDS_APPROVAL' ? ' pending' : (ag.status === 'ERROR' ? ' err' : ''));
     const taskTxt = ag.isOrchestratorPane ? t('sshOrchTask') : ag.task;
     let statusBtns = '';
     if (ag.status === 'NEEDS_APPROVAL') {
@@ -2573,10 +2715,46 @@ function renderUI() {
       <div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;">
         ${statusBtns}
         <span style="flex:1;"></span>
-        ${canClose ? `<button class="eye-btn compact muted" data-act="close" type="button">${escapeHtml(t('closeBtn'))}</button>` : ''}
         <button class="eye-btn compact blue" data-act="term" type="button">${escapeHtml(t('terminalBtn'))}</button>
       </div>
     `;
+    let paneLpTimer = null;
+    let paneLpTriggered = false;
+    const openPaneClosePrompt = () => {
+      if (!canClose) return;
+      pendingClosePaneId = ag.id;
+      document.getElementById('closePaneMeta').textContent = `${ag.name} · ${roleName(ag.role)} • ${ag.model || rt}`;
+      document.getElementById('closePaneBody').textContent = t(
+        inOrbit ? 'closePaneBodyOrbit' : 'closePaneBodyPlain',
+        { name: ag.name },
+      );
+      setModal('closePaneModal', true);
+    };
+    card.addEventListener('pointerdown', (ev) => {
+      if (!canClose || ev.button !== 0 || ev.target.closest('button')) return;
+      paneLpTriggered = false;
+      paneLpTimer = setTimeout(() => {
+        paneLpTriggered = true;
+        openPaneClosePrompt();
+      }, 550);
+    });
+    const cancelPaneLp = () => { if (paneLpTimer) { clearTimeout(paneLpTimer); paneLpTimer = null; } };
+    card.addEventListener('pointerup', cancelPaneLp);
+    card.addEventListener('pointerleave', cancelPaneLp);
+    card.addEventListener('pointercancel', cancelPaneLp);
+    card.addEventListener('contextmenu', (ev) => {
+      if (!canClose) return;
+      ev.preventDefault();
+      cancelPaneLp();
+      openPaneClosePrompt();
+    });
+    card.onclick = (ev) => {
+      if (ev.target.closest('button')) return;
+      if (paneLpTriggered) { paneLpTriggered = false; return; }
+      selectedPaneId = ag.id;
+      if (matchingSlotIdx >= 0) focusedSlot = matchingSlotIdx;
+      renderUI();
+    };
     card.querySelectorAll('button').forEach(b => {
       const a = b.dataset.act;
       if (a === 'approve') b.onclick = () => { ag.status='RUNNING'; triggerCelebration(`Approved ${ag.name}!`); renderUI(); };
@@ -2584,18 +2762,6 @@ function renderUI() {
       if (a === 'retry') b.onclick = () => { ag.status='RUNNING'; triggerCelebration(`Retrying ${ag.name}!`); renderUI(); };
       if (a === 'pause') b.onclick = () => { ag.status='IDLE'; renderUI(); };
       if (a === 'resume') b.onclick = () => { ag.status='RUNNING'; renderUI(); };
-      if (a === 'close') b.onclick = () => {
-        const slotIdx = ws.slots.findIndex(s => s && s.agentId === ag.id);
-        if (slotIdx >= 0) {
-          ws.slots[slotIdx] = null;
-          if (focusedSlot === slotIdx) focusedSlot = null;
-        }
-        ws.agents = ws.agents.filter(x => x.id !== ag.id);
-        if (rightChain.includes('term') && activeTermAgentId === ag.id) closeTerminalWindow();
-        setStatusBanner('closedPaneBanner', { name: ag.name });
-        setWhisper(`★ ${t('orchestratorName')}`, t('closedPaneBanner', { name: ag.name }), '#2563eb');
-        renderUI();
-      };
       if (a === 'term') b.onclick = () => openTerminal(ag);
     });
     panesView.appendChild(card);
@@ -2734,10 +2900,167 @@ function addRole(roleId, existingAgentId = null, rtOverride = null) {
 }
 
 let pendingCloseWsIdx = null;
+let pendingClosePaneId = null;
+let selectedPaneId = null;
+let tutorialStepIdx = null;
+const TUTORIAL_STEPS = [
+  { id: 'workspaces', selector: '#leftSidebar', titleKey: 'tut1Title', bodyKey: 'tut1Body' },
+  { id: 'orbit', selector: '.stage-card', titleKey: 'tut2Title', bodyKey: 'tut2Body' },
+  { id: 'roles', selector: '.right-card', titleKey: 'tut3Title', bodyKey: 'tut3Body' },
+  { id: 'mission', selector: '.mission-bar', titleKey: 'tut4Title', bodyKey: 'tut4Body' },
+  { id: 'augment', selector: null, titleKey: 'tut5Title', bodyKey: 'tut5Body' },
+];
+function updateOcclusionFlag() {
+  isOccluded = ['wsPickerModal', 'modelPickerModal', 'botModal', 'sshModal', 'closeWsModal', 'closePaneModal'].some(m => document.getElementById(m).classList.contains('open'))
+    || tutorialStepIdx !== null;
+}
+document.getElementById('closePaneCancelBtn').onclick = () => { pendingClosePaneId = null; setModal('closePaneModal', false); };
+document.getElementById('closePaneModal').onclick = () => { pendingClosePaneId = null; setModal('closePaneModal', false); };
+document.getElementById('closePaneConfirmBtn').onclick = () => {
+  const id = pendingClosePaneId;
+  pendingClosePaneId = null;
+  setModal('closePaneModal', false);
+  if (!id) return;
+  if (selectedPaneId === id) selectedPaneId = null;
+  const ws = curWs();
+  const ag = ws.agents.find(x => x.id === id);
+  if (!ag) return;
+  const slotIdx = ws.slots.findIndex(s => s && s.agentId === ag.id);
+  if (slotIdx >= 0) {
+    ws.slots[slotIdx] = null;
+    if (focusedSlot === slotIdx) focusedSlot = null;
+  }
+  ws.agents = ws.agents.filter(x => x.id !== ag.id);
+  if (rightChain.includes('term') && activeTermAgentId === ag.id) closeTerminalWindow();
+  setStatusBanner('closedPaneBanner', { name: ag.name });
+  setWhisper(`★ ${t('orchestratorName')}`, t('closedPaneBanner', { name: ag.name }), '#2563eb');
+  renderUI();
+};
 function setModal(id, open) {
   document.getElementById(id).classList.toggle('open', open);
-  isOccluded = ['wsPickerModal', 'modelPickerModal', 'botModal', 'sshModal', 'closeWsModal'].some(m => document.getElementById(m).classList.contains('open'));
+  updateOcclusionFlag();
 }
+function renderTutorialOverlay() {
+  const overlay = document.getElementById('tutorialOverlay');
+  const btn = document.getElementById('tutorialBtn');
+  const isOpen = tutorialStepIdx !== null;
+  overlay.classList.toggle('open', isOpen);
+  btn.classList.toggle('active', isOpen);
+  btn.classList.toggle('muted', !isOpen);
+  updateOcclusionFlag();
+  if (!isOpen) return;
+
+  const step = TUTORIAL_STEPS[tutorialStepIdx];
+  const isFirst = tutorialStepIdx === 0;
+  const isLast = tutorialStepIdx === TUTORIAL_STEPS.length - 1;
+  document.getElementById('tutStepBadge').textContent = `${tutorialStepIdx + 1} / ${TUTORIAL_STEPS.length}`;
+  document.getElementById('tutTitle').textContent = t(step.titleKey);
+  document.getElementById('tutBody').textContent = t(step.bodyKey);
+  document.getElementById('tutPrevBtn').textContent = isFirst ? t('tutSkip') : t('tutPrev');
+  document.getElementById('tutNextBtn').textContent = isLast ? t('tutDone') : t('tutNext');
+  document.getElementById('tutDots').innerHTML = TUTORIAL_STEPS.map((_, i) => `<span class="tut-dot${i === tutorialStepIdx ? ' active' : ''}"></span>`).join('');
+
+  const hubEl = document.getElementById('hubWindow');
+  const cardEl = document.getElementById('tutorialCard');
+  const svgEl = document.getElementById('tutorialSvg');
+  const cw = hubEl.clientWidth || 1238;
+  const ch = hubEl.clientHeight || 738;
+  const cardW = 348;
+  const cardH = Math.max(162, cardEl.offsetHeight || 176);
+  const margin = 18;
+  const gap = 26;
+  const clampX = (x) => Math.max(margin, Math.min(cw - cardW - margin, x));
+  const clampY = (y) => Math.max(margin, Math.min(ch - cardH - margin, y));
+
+  const hubRect = hubEl.getBoundingClientRect();
+  let rect = null;
+  if (step.selector) {
+    const tEl = hubEl.querySelector(step.selector);
+    if (tEl) {
+      const tr = tEl.getBoundingClientRect();
+      rect = {
+        left: tr.left - hubRect.left,
+        top: tr.top - hubRect.top,
+        right: tr.right - hubRect.left,
+        bottom: tr.bottom - hubRect.top,
+        width: tr.width,
+        height: tr.height,
+      };
+    }
+  }
+
+  let cardLeft, cardTop, p0, p1, p2;
+  if (step.id === 'workspaces' && rect) {
+    cardLeft = clampX(rect.right + gap * 2.25);
+    cardTop = clampY((rect.top + rect.bottom) * 0.5 - cardH * 0.5);
+    p0 = { x: cardLeft, y: cardTop + cardH * 0.48 };
+    p2 = { x: rect.right + 6, y: (rect.top + rect.bottom) * 0.5 };
+    p1 = { x: (p0.x + p2.x) * 0.5, y: Math.min(p0.y, p2.y) - 24 };
+  } else if (step.id === 'orbit' && rect) {
+    cardLeft = clampX(rect.right - cardW - 8);
+    cardTop = clampY(rect.top + 22);
+    p0 = { x: cardLeft + cardW * 0.28, y: cardTop + cardH };
+    p2 = { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.52 };
+    p1 = { x: p0.x - 18, y: (p0.y + p2.y) * 0.5 + 12 };
+  } else if (step.id === 'roles' && rect) {
+    cardLeft = clampX(rect.left - cardW - gap * 2.25);
+    cardTop = clampY((rect.top + rect.bottom) * 0.5 - cardH * 0.5);
+    p0 = { x: cardLeft + cardW, y: cardTop + cardH * 0.48 };
+    p2 = { x: rect.left - 6, y: (rect.top + rect.bottom) * 0.5 };
+    p1 = { x: (p0.x + p2.x) * 0.5, y: Math.min(p0.y, p2.y) - 24 };
+  } else if (step.id === 'mission' && rect) {
+    cardLeft = clampX((rect.left + rect.right) * 0.5 - cardW * 0.5);
+    cardTop = clampY(rect.top - cardH - gap * 1.5);
+    p0 = { x: cardLeft + cardW * 0.5, y: cardTop + cardH };
+    p2 = { x: (rect.left + rect.right) * 0.5, y: rect.top - 6 };
+    p1 = { x: p0.x + 18, y: (p0.y + p2.y) * 0.5 };
+  } else {
+    cardLeft = clampX((cw - cardW) * 0.5);
+    cardTop = clampY(ch - cardH - margin - gap * 2.0);
+    p0 = { x: cardLeft + cardW * 0.5, y: cardTop + cardH };
+    p2 = { x: cw * 0.5, y: ch - 8 };
+    p1 = { x: p0.x + 16, y: (p0.y + p2.y) * 0.5 };
+  }
+
+  cardEl.style.left = `${Math.round(cardLeft)}px`;
+  cardEl.style.top = `${Math.round(cardTop)}px`;
+
+  const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+  const hLen = 13;
+  const sp = 0.48;
+  const lx = p2.x - hLen * Math.cos(ang - sp);
+  const ly = p2.y - hLen * Math.sin(ang - sp);
+  const rx = p2.x - hLen * Math.cos(ang + sp);
+  const ry = p2.y - hLen * Math.sin(ang + sp);
+  const highlightSvg = rect
+    ? `<rect x="${(rect.left - 4).toFixed(1)}" y="${(rect.top - 4).toFixed(1)}" width="${(rect.width + 8).toFixed(1)}" height="${(rect.height + 8).toFixed(1)}" rx="22" fill="rgba(37,99,235,0.09)" stroke="#2563eb" stroke-width="2.4" />`
+    : '';
+  svgEl.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
+  svgEl.innerHTML = `
+    ${highlightSvg}
+    <path d="M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="6" stroke-linecap="round" />
+    <path d="M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" />
+    <polygon points="${p2.x.toFixed(1)},${p2.y.toFixed(1)} ${lx.toFixed(1)},${ly.toFixed(1)} ${rx.toFixed(1)},${ry.toFixed(1)}" fill="#2563eb" />
+    <circle cx="${p2.x.toFixed(1)}" cy="${p2.y.toFixed(1)}" r="9" fill="rgba(37,99,235,0.22)" />
+    <circle cx="${p2.x.toFixed(1)}" cy="${p2.y.toFixed(1)}" r="3.8" fill="#2563eb" />
+  `;
+}
+document.getElementById('tutorialBtn').onclick = () => {
+  tutorialStepIdx = tutorialStepIdx === null ? 0 : null;
+  renderTutorialOverlay();
+};
+document.getElementById('tutCloseBtn').onclick = () => { tutorialStepIdx = null; renderTutorialOverlay(); };
+document.getElementById('tutorialOverlay').onclick = () => { tutorialStepIdx = null; renderTutorialOverlay(); };
+document.getElementById('tutPrevBtn').onclick = () => {
+  if (tutorialStepIdx === null || tutorialStepIdx === 0) tutorialStepIdx = null;
+  else tutorialStepIdx -= 1;
+  renderTutorialOverlay();
+};
+document.getElementById('tutNextBtn').onclick = () => {
+  if (tutorialStepIdx === null || tutorialStepIdx >= TUTORIAL_STEPS.length - 1) tutorialStepIdx = null;
+  else tutorialStepIdx += 1;
+  renderTutorialOverlay();
+};
 document.getElementById('closeWsCancelBtn').onclick = () => { pendingCloseWsIdx = null; setModal('closeWsModal', false); };
 document.getElementById('closeWsModal').onclick = () => { pendingCloseWsIdx = null; setModal('closeWsModal', false); };
 document.getElementById('closeWsConfirmBtn').onclick = () => {
@@ -3286,6 +3609,7 @@ function applyLanguage() {
   renderUI();
   if (document.getElementById('wsPickerModal').classList.contains('open')) renderWorkspacePicker();
   if (document.getElementById('modelPickerModal').classList.contains('open')) renderModelPicker();
+  renderTutorialOverlay();
 }
 document.getElementById('augLangToggle').onclick = () => {
   currentLang = currentLang === 'en' ? 'zh' : 'en';

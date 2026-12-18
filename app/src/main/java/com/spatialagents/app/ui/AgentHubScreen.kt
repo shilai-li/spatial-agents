@@ -154,8 +154,12 @@ fun AgentHubScreen(
     var showBotStyleDialog by remember { mutableStateOf(false) }
     var showWorkspaceDialog by remember { mutableStateOf(false) }
     var workspaceToClose by remember { mutableStateOf<ProjectWorkspaceGroup?>(null) }
+    var paneToClose by remember { mutableStateOf<AgentSession?>(null) }
+    var selectedPaneId by remember { mutableStateOf<String?>(null) }
     var suppressedAutoOrchestratorWorkspaces by remember { mutableStateOf(setOf<String>()) }
     var modelPickerTarget by remember { mutableStateOf<ModelPickerTarget?>(null) }
+    var tutorialStepIndex by remember { mutableStateOf<Int?>(null) }
+    val tutorialTargetBounds = remember { mutableStateMapOf<TutorialTargetId, Rect>() }
     var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
     var selectedWorkspacePath by remember { mutableStateOf("") }
@@ -953,8 +957,18 @@ fun AgentHubScreen(
                     )
                     CrystalBarDivider()
                     CrystalEyeButton(
+                        label = tr(lang, "? Tutorial", "? 引导"),
+                        active = tutorialStepIndex != null,
+                        contentColor = if (tutorialStepIndex != null) SpatialPalette.Accent else SpatialPalette.TextSecondary,
+                        onClick = {
+                            tutorialStepIndex = if (tutorialStepIndex == null) 0 else null
+                        },
+                        hoverKey = "hub_tutorial_btn",
+                    )
+                    CrystalBarDivider()
+                    CrystalEyeButton(
                         label = tr(lang, "Clear Orbit", "清空轨道"),
-                        contentColor = SpatialPalette.TextSecondary,
+                        contentColor = SpatialPalette.StatusError,
                         onClick = {
                             val targetWorkspace = activeWorkspacePath
                             val workspaceLabel = activeWorkspace?.name ?: activeWorkspacePath
@@ -1034,6 +1048,7 @@ fun AgentHubScreen(
                     modifier = Modifier
                         .width(228.dp)
                         .fillMaxHeight()
+                        .onGloballyPositioned { tutorialTargetBounds[TutorialTargetId.WORKSPACES] = it.boundsInRoot() }
                         .graphicsLayer {
                             alpha = launchFrame.sidebarAlpha
                             translationY = with(density) { launchFrame.sidebarOffsetDp.dp.toPx() }
@@ -1100,7 +1115,11 @@ fun AgentHubScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .onGloballyPositioned { orbitStageBounds = it.boundsInRoot() }
+                        .onGloballyPositioned {
+                            val b = it.boundsInRoot()
+                            orbitStageBounds = b
+                            tutorialTargetBounds[TutorialTargetId.ORBIT_STAGE] = b
+                        }
                         .crystalSurface(
                             cornerRadius = 22.dp,
                             fill = SpatialPalette.StageBg,
@@ -1276,7 +1295,9 @@ fun AgentHubScreen(
                                 showBotStyleDialog ||
                                 showWorkspaceDialog ||
                                 workspaceToClose != null ||
-                                modelPickerTarget != null,
+                                paneToClose != null ||
+                                modelPickerTarget != null ||
+                                tutorialStepIndex != null,
                             lowQuotaSlotIndex = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
                                 activeLowQuotaSlotIndex
                             } else {
@@ -1703,6 +1724,7 @@ fun AgentHubScreen(
                     modifier = Modifier
                         .width(296.dp)
                         .fillMaxHeight()
+                        .onGloballyPositioned { tutorialTargetBounds[TutorialTargetId.ROLE_ORBIT] = it.boundsInRoot() }
                         .graphicsLayer {
                             alpha = launchFrame.rightColAlpha
                             translationY = with(density) { launchFrame.rightColOffsetDp.dp.toPx() }
@@ -2015,45 +2037,27 @@ fun AgentHubScreen(
                                         agent.name.equals("orchestrator", ignoreCase = true) ||
                                         agent.roleId.equals("orchestrator", ignoreCase = true) ||
                                         agent.role.equals("orchestrator", ignoreCase = true)
+                                    val matchingSlotIdx = currentSlots.indexOfFirst { it?.boundAgentId == agent.id }
+                                    val isSelectedPane = selectedPaneId == agent.id ||
+                                        (matchingSlotIdx >= 0 && focusedSlotIndex == matchingSlotIdx)
                                     CompactPaneCard(
                                         agent = agent,
+                                        selected = isSelectedPane,
                                         inOrbit = agent.id in boundIdsInOrbit,
                                         canClose = !isOrchestratorPane && (isDemoMode || connectionState.connected),
+                                        onSelect = {
+                                            selectedPaneId = agent.id
+                                            if (matchingSlotIdx >= 0) {
+                                                focusedSlotIndex = matchingSlotIdx
+                                            }
+                                        },
+                                        onRequestClose = { paneToClose = agent },
                                         onPopOut = { onPopOutAgent(agent.id) },
                                         onApprove = { coroutineScope.launch { backend.approve(agent.id) } },
                                         onReject = { coroutineScope.launch { backend.reject(agent.id) } },
                                         onRetry = { coroutineScope.launch { backend.retry(agent.id) } },
                                         onStart = { coroutineScope.launch { backend.start(agent.id) } },
                                         onStop = { coroutineScope.launch { backend.stop(agent.id) } },
-                                        onClosePane = {
-                                            val targetWorkspace = activeWorkspacePath
-                                            val slotIdx = currentSlots.indexOfFirst { it?.boundAgentId == agent.id }
-                                            if (slotIdx >= 0) {
-                                                setCurrentSlots(TeamOrbitHelper.removeSlot(currentSlots, slotIdx))
-                                                if (focusedSlotIndex == slotIdx) focusedSlotIndex = null
-                                            }
-                                            clearingWorkspaces[targetWorkspace] =
-                                                (clearingWorkspaces[targetWorkspace] ?: 0) + 1
-                                            coroutineScope.launch {
-                                                try {
-                                                    backend.closeAgentPane(agent.id)
-                                                        .onSuccess { closed ->
-                                                            if (closed) {
-                                                                val curLang = AppLanguageController.language.value
-                                                                statusBanner = tr(
-                                                                    curLang,
-                                                                    "Closed pane '${agent.name}'.",
-                                                                    "已关闭终端面板 '${agent.name}'。",
-                                                                )
-                                                            }
-                                                        }
-                                                } finally {
-                                                    val left = (clearingWorkspaces[targetWorkspace] ?: 1) - 1
-                                                    if (left <= 0) clearingWorkspaces.remove(targetWorkspace)
-                                                    else clearingWorkspaces[targetWorkspace] = left
-                                                }
-                                            }
-                                        },
                                     )
                                 }
                             }
@@ -2066,6 +2070,7 @@ fun AgentHubScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onGloballyPositioned { tutorialTargetBounds[TutorialTargetId.MISSION_BAR] = it.boundsInRoot() }
                     .graphicsLayer {
                         alpha = launchFrame.bottomAlpha
                         translationY = with(density) { launchFrame.bottomOffsetDp.dp.toPx() }
@@ -2361,6 +2366,50 @@ fun AgentHubScreen(
             )
         }
 
+        val pendingClosePane = paneToClose
+        if (pendingClosePane != null) {
+            val isPaneInOrbit = currentSlots.any { it?.boundAgentId == pendingClosePane.id }
+            ClosePaneConfirmDialog(
+                paneName = pendingClosePane.name,
+                paneMeta = "${pendingClosePane.role} • ${pendingClosePane.model}",
+                inOrbit = isPaneInOrbit,
+                isDemoMode = isDemoMode,
+                onDismiss = { paneToClose = null },
+                onConfirm = {
+                    val target = pendingClosePane
+                    paneToClose = null
+                    if (selectedPaneId == target.id) selectedPaneId = null
+                    val targetWorkspace = activeWorkspacePath
+                    val slotIdx = currentSlots.indexOfFirst { it?.boundAgentId == target.id }
+                    if (slotIdx >= 0) {
+                        setCurrentSlots(TeamOrbitHelper.removeSlot(currentSlots, slotIdx))
+                        if (focusedSlotIndex == slotIdx) focusedSlotIndex = null
+                    }
+                    clearingWorkspaces[targetWorkspace] =
+                        (clearingWorkspaces[targetWorkspace] ?: 0) + 1
+                    coroutineScope.launch {
+                        try {
+                            backend.closeAgentPane(target.id)
+                                .onSuccess { closed ->
+                                    if (closed) {
+                                        val curLang = AppLanguageController.language.value
+                                        statusBanner = tr(
+                                            curLang,
+                                            "Closed pane '${target.name}'.",
+                                            "已关闭终端面板 '${target.name}'。",
+                                        )
+                                    }
+                                }
+                        } finally {
+                            val left = (clearingWorkspaces[targetWorkspace] ?: 1) - 1
+                            if (left <= 0) clearingWorkspaces.remove(targetWorkspace)
+                            else clearingWorkspaces[targetWorkspace] = left
+                        }
+                    }
+                },
+            )
+        }
+
         val activePicker = modelPickerTarget
         if (activePicker != null) {
             val editingSlot = activePicker.slotIndex?.let { currentSlots.getOrNull(it) }
@@ -2419,6 +2468,22 @@ fun AgentHubScreen(
                     }
                     modelPickerTarget = null
                 },
+            )
+        }
+
+        val activeTutorialStep = tutorialStepIndex
+        if (activeTutorialStep != null) {
+            SpatialTutorialOverlay(
+                stepIndex = activeTutorialStep,
+                targetBounds = tutorialTargetBounds,
+                onPrev = {
+                    tutorialStepIndex = (activeTutorialStep - 1).coerceAtLeast(0)
+                },
+                onNext = {
+                    val lastIdx = SpatialTutorialCatalog.steps.lastIndex
+                    tutorialStepIndex = if (activeTutorialStep < lastIdx) activeTutorialStep + 1 else null
+                },
+                onDismiss = { tutorialStepIndex = null },
             )
         }
     }
@@ -2711,155 +2776,156 @@ private fun DraggableRoleRow(
 @Composable
 private fun CompactPaneCard(
     agent: AgentSession,
+    selected: Boolean = false,
     inOrbit: Boolean = false,
     canClose: Boolean = false,
+    onSelect: () -> Unit = {},
+    onRequestClose: () -> Unit = {},
     onPopOut: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onRetry: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    onClosePane: () -> Unit = {},
 ) {
     val lang = currentAppLanguage()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .crystalSurface(cornerRadius = 16.dp, fill = SpatialPalette.SubCardBg)
-            .padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    // Matches WorkspaceItemRow: bare translucent Cloud Crystal glass at rest, crisp frosted-white
+    // capsule when eye-focused or selected; long-press opens Close Pane confirmation dialog.
+    CrystalEyeItemContainer(
+        selected = selected,
+        showSelectedCapsule = true,
+        cornerRadius = 18.dp,
+        hoverKey = "pane_card_${agent.id}",
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onSelect,
+        onLongClick = if (canClose) onRequestClose else null,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = agent.name,
+                    color = if (inOrbit) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (inOrbit) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = tr(lang, "In Orbit", "在轨道"),
+                        color = SpatialPalette.Accent,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                StatusBadge(status = agent.status)
+            }
+
             Text(
-                text = agent.name,
-                color = if (inOrbit) SpatialPalette.Accent else SpatialPalette.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = "${agent.role} • ${agent.model}",
+                color = SpatialPalette.TextMuted,
+                fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            if (inOrbit) {
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = tr(lang, "In Orbit", "在轨道"),
-                    color = SpatialPalette.Accent,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            StatusBadge(status = agent.status)
-        }
 
-        Text(
-            text = "${agent.role} • ${agent.model}",
-            color = SpatialPalette.TextMuted,
-            fontSize = 10.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            Text(
+                text = agent.pendingApproval?.command ?: agent.lastError ?: agent.currentTask,
+                color = when (agent.status) {
+                    AgentStatus.NEEDS_APPROVAL -> SpatialPalette.StatusApproval
+                    AgentStatus.ERROR -> SpatialPalette.StatusError
+                    else -> SpatialPalette.TextSecondary
+                },
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
 
-        Text(
-            text = agent.pendingApproval?.command ?: agent.lastError ?: agent.currentTask,
-            color = when (agent.status) {
-                AgentStatus.NEEDS_APPROVAL -> SpatialPalette.StatusApproval
-                AgentStatus.ERROR -> SpatialPalette.StatusError
-                else -> SpatialPalette.TextSecondary
-            },
-            fontSize = 11.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when (agent.status) {
-                AgentStatus.NEEDS_APPROVAL -> {
-                    CrystalEyeButton(
-                        label = tr(lang, "Approve", "批准"),
-                        contentColor = SpatialPalette.StatusRunning,
-                        fontSize = 11.sp,
-                        height = 28.dp,
-                        horizontalPadding = 8.dp,
-                        onClick = onApprove,
-                        hoverKey = "pane_app_${agent.id}",
-                    )
-                    CrystalEyeButton(
-                        label = tr(lang, "Reject", "拒绝"),
-                        contentColor = SpatialPalette.StatusError,
-                        fontSize = 11.sp,
-                        height = 28.dp,
-                        horizontalPadding = 8.dp,
-                        onClick = onReject,
-                        hoverKey = "pane_rej_${agent.id}",
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when (agent.status) {
+                    AgentStatus.NEEDS_APPROVAL -> {
+                        CrystalEyeButton(
+                            label = tr(lang, "Approve", "批准"),
+                            contentColor = SpatialPalette.StatusRunning,
+                            fontSize = 11.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = onApprove,
+                            hoverKey = "pane_app_${agent.id}",
+                        )
+                        CrystalEyeButton(
+                            label = tr(lang, "Reject", "拒绝"),
+                            contentColor = SpatialPalette.StatusError,
+                            fontSize = 11.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = onReject,
+                            hoverKey = "pane_rej_${agent.id}",
+                        )
+                    }
+                    AgentStatus.ERROR -> {
+                        CrystalEyeButton(
+                            label = tr(lang, "Retry", "重试"),
+                            contentColor = SpatialPalette.Accent,
+                            fontSize = 11.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = onRetry,
+                            hoverKey = "pane_ret_${agent.id}",
+                        )
+                    }
+                    AgentStatus.RUNNING -> {
+                        CrystalEyeButton(
+                            label = tr(lang, "Pause", "暂停"),
+                            contentColor = SpatialPalette.TextSecondary,
+                            fontSize = 11.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = onStop,
+                            hoverKey = "pane_stop_${agent.id}",
+                        )
+                    }
+                    AgentStatus.IDLE -> {
+                        CrystalEyeButton(
+                            label = tr(lang, "Resume", "继续"),
+                            contentColor = SpatialPalette.Accent,
+                            fontSize = 11.sp,
+                            height = 28.dp,
+                            horizontalPadding = 8.dp,
+                            onClick = onStart,
+                            hoverKey = "pane_start_${agent.id}",
+                        )
+                    }
                 }
-                AgentStatus.ERROR -> {
-                    CrystalEyeButton(
-                        label = tr(lang, "Retry", "重试"),
-                        contentColor = SpatialPalette.Accent,
-                        fontSize = 11.sp,
-                        height = 28.dp,
-                        horizontalPadding = 8.dp,
-                        onClick = onRetry,
-                        hoverKey = "pane_ret_${agent.id}",
-                    )
-                }
-                AgentStatus.RUNNING -> {
-                    CrystalEyeButton(
-                        label = tr(lang, "Pause", "暂停"),
-                        contentColor = SpatialPalette.TextSecondary,
-                        fontSize = 11.sp,
-                        height = 28.dp,
-                        horizontalPadding = 8.dp,
-                        onClick = onStop,
-                        hoverKey = "pane_stop_${agent.id}",
-                    )
-                }
-                AgentStatus.IDLE -> {
-                    CrystalEyeButton(
-                        label = tr(lang, "Resume", "继续"),
-                        contentColor = SpatialPalette.Accent,
-                        fontSize = 11.sp,
-                        height = 28.dp,
-                        horizontalPadding = 8.dp,
-                        onClick = onStart,
-                        hoverKey = "pane_start_${agent.id}",
-                    )
-                }
-            }
 
-            Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.weight(1f))
 
-            if (canClose) {
                 CrystalEyeButton(
-                    label = tr(lang, "Close", "关闭"),
-                    contentColor = SpatialPalette.TextMuted,
+                    label = tr(lang, "Terminal", "终端"),
+                    contentColor = SpatialPalette.Accent,
                     fontSize = 11.sp,
                     height = 28.dp,
                     horizontalPadding = 8.dp,
-                    onClick = onClosePane,
-                    hoverKey = "pane_close_${agent.id}",
+                    onClick = onPopOut,
+                    hoverKey = "pane_term_${agent.id}",
                 )
             }
-
-            CrystalEyeButton(
-                label = tr(lang, "Terminal", "终端"),
-                contentColor = SpatialPalette.Accent,
-                fontSize = 11.sp,
-                height = 28.dp,
-                horizontalPadding = 8.dp,
-                onClick = onPopOut,
-                hoverKey = "pane_term_${agent.id}",
-            )
         }
     }
 }

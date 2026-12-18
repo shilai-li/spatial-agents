@@ -270,9 +270,61 @@
   }
   .grab-close:hover { background: #ffffff; color: var(--ink-primary); }
 
+  /* ── FLOATING ARROW TUTORIAL OVERLAY (1:1 SpatialTutorialOverlay.kt) ── */
+  .tutorial-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    border-radius: inherit;
+    background: rgba(15, 23, 42, 0.16);
+    display: none;
+    overflow: hidden;
+  }
+  .tutorial-overlay.open { display: block; }
+  .tutorial-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  @keyframes tutFloatBob {
+    0%, 100% { transform: translateY(-4px); }
+    50% { transform: translateY(4px); }
+  }
+  .tutorial-card {
+    position: absolute;
+    width: 318px;
+    border-radius: 20px;
+    background: rgba(247, 250, 254, 0.96);
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    border: 1.25px solid rgba(37, 99, 235, 0.55);
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.85) inset;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: tutFloatBob 2.6s ease-in-out infinite;
+    z-index: 2;
+  }
+  .tut-step-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--pico-blue);
+    background: rgba(37, 99, 235, 0.12);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .tut-dots { display: flex; align-items: center; gap: 5px; }
+  .tut-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(28, 30, 33, 0.24); }
+  .tut-dot.active { width: 8px; height: 8px; background: var(--pico-blue); }
+
   /* ── 1. MAIN PLANAR HUB WINDOW (MAIN_HUB_ID) ── */
   #winHub { width: 920px; }
   .hub-body {
+    position: relative;
     height: 552px;
     padding: 12px 14px;
     display: flex;
@@ -576,16 +628,25 @@
   }
   .role-row-wrap:hover { background: var(--hover-capsule); }
   .pane-item {
-    padding: 8px 9px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.54);
-    border: 1px solid rgba(255, 255, 255, 0.80);
+    padding: 8px 10px;
+    border-radius: 16px;
+    background: transparent;
+    border: 1px solid transparent;
     display: flex;
     flex-direction: column;
     gap: 4px;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
   }
-  .pane-item.pending { border-color: rgba(180, 83, 9, 0.52); background: rgba(255, 251, 235, 0.72); }
-  .pane-item.err { border-color: rgba(220, 38, 38, 0.45); background: rgba(254, 242, 242, 0.72); }
+  .pane-item:hover { background: rgba(255, 255, 255, 0.78); }
+  .pane-item.selected {
+    background: rgba(255, 255, 255, 0.90);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+  .pane-item.pending { border-color: rgba(180, 83, 9, 0.42); background: rgba(255, 251, 235, 0.46); }
+  .pane-item.pending:hover, .pane-item.pending.selected { background: rgba(255, 251, 235, 0.90); }
+  .pane-item.err { border-color: rgba(220, 38, 38, 0.40); background: rgba(254, 242, 242, 0.46); }
+  .pane-item.err:hover, .pane-item.err.selected { background: rgba(254, 242, 242, 0.90); }
   .pane-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
   .pane-name { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
   .pane-name.in-orbit { color: var(--pico-blue); }
@@ -1055,7 +1116,9 @@
             <span id="hubWsChip" style="font-size:12px;font-weight:700">spatial-agents</span>
             <span id="hubSwarmCount" style="font-size:11px;font-weight:700;color:var(--pico-blue)">· 1+3 Neural Swarm</span>
             <span class="bar-divider"></span>
-            <button class="eye-btn xs muted" id="btnHeaderClearOrbit" data-i18n="clearOrbit" type="button">Clear Orbit</button>
+            <button class="eye-btn xs muted" id="btnHeaderTutorial" data-i18n="tutorialBtn" type="button">? Tutorial</button>
+            <span class="bar-divider"></span>
+            <button class="eye-btn xs red" id="btnHeaderClearOrbit" data-i18n="clearOrbit" type="button">Clear Orbit</button>
           </div>
         </div>
 
@@ -1156,6 +1219,30 @@
           <span class="bar-divider"></span>
           <button class="eye-btn xs green" id="btnHubRunTeam" data-i18n="runTeam" type="button">▶ Run Team</button>
         </div>
+
+        <!-- FLOATING ARROW TUTORIAL OVERLAY (1:1 SpatialTutorialOverlay.kt) -->
+        <div class="tutorial-overlay" id="hubTutorialOverlay">
+          <svg class="tutorial-svg" id="hubTutorialSvg"></svg>
+          <div class="tutorial-card" id="hubTutorialCard">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="display:flex;align-items:center;gap:7px;min-width:0">
+                <span class="tut-step-pill" id="hubTutStepBadge">1 / 5</span>
+                <strong id="hubTutTitle" style="font-size:13.5px;color:var(--ink-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Workspaces</strong>
+              </div>
+              <button class="eye-close" id="btnHubTutClose" type="button" title="Close">×</button>
+            </div>
+            <div id="hubTutBody" style="font-size:11.5px;color:var(--ink-secondary);line-height:1.45"></div>
+            <div class="h-divider"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <div class="tut-dots" id="hubTutDots"></div>
+              <div style="display:flex;align-items:center;gap:3px">
+                <button class="eye-btn xs muted" id="btnHubTutPrev" type="button">Skip</button>
+                <span class="bar-divider"></span>
+                <button class="eye-btn xs blue" id="btnHubTutNext" type="button">Next →</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Floating HubControlAugment strictly 24px below Hub (NO Pop Out Pods!) -->
@@ -1185,7 +1272,7 @@
             <strong id="termTitle" style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Builder · claude</strong>
             <span class="mono" id="termStatusLabel" style="font-size:10px;color:var(--pico-green);font-weight:700">RUNNING</span>
           </div>
-          <button class="eye-btn xs muted" id="btnCloseTerm" data-i18n="closeBtn" type="button">Close</button>
+          <button class="eye-btn xs red" id="btnCloseTerm" data-i18n="closeBtn" type="button">Close</button>
         </div>
 
         <div class="term-approval" id="termApprovalBox">
@@ -1336,7 +1423,7 @@
         <strong style="font-size:16px" data-i18n="wsPickerTitle">Add Workspace</strong>
         <div id="wsPickerSub" style="font-size:11.5px;color:var(--ink-secondary)" data-i18n="wsPickerSubDemo">Choose a simulated folder (Demo Mode)</div>
       </div>
-      <button class="eye-btn muted" id="btnCloseWsPicker" data-i18n="closeBtn" type="button">Close</button>
+      <button class="eye-btn red" id="btnCloseWsPicker" data-i18n="closeBtn" type="button">Close</button>
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,0.56);border:1px solid rgba(255,255,255,0.84)">
@@ -1368,7 +1455,7 @@
         <strong id="mpTitle" style="font-size:16px">Orchestrator · Model</strong>
         <div id="mpSub" style="font-size:11.5px;color:var(--ink-secondary)">Provider filters models · launches `agy --model &lt;id&gt;`</div>
       </div>
-      <button class="eye-btn muted" id="btnCloseModelPicker" data-i18n="closeBtn" type="button">Close</button>
+      <button class="eye-btn red" id="btnCloseModelPicker" data-i18n="closeBtn" type="button">Close</button>
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -1465,6 +1552,21 @@
   </div>
 </div>
 
+<!-- 5f. Close Pane Confirm (Long-Press Pane Card) -->
+<div class="modal-backdrop" id="modalClosePane">
+  <div class="modal-card" style="width:min(400px, 90vw)">
+    <strong style="font-size:16px" data-i18n="closePaneTitle">Close Pane?</strong>
+    <div class="mono" id="closePaneMeta" style="font-size:11px;color:var(--ink-muted);word-break:break-all"></div>
+    <div id="closePaneBody" style="font-size:12.5px;color:var(--ink-secondary);line-height:1.45"></div>
+    <div class="h-divider"></div>
+    <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px">
+      <button class="eye-btn muted" id="btnCancelClosePane" data-i18n="cancelBtn" type="button">Cancel</button>
+      <span class="bar-divider"></span>
+      <button class="eye-btn red" id="btnConfirmClosePane" data-i18n="closePaneConfirmBtn" type="button">Close Pane</button>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════════════════════════════════════════════════════
      6. FULL SPACE ROOM MODE (Mixed VST + WorldAnchors)
      ═══════════════════════════════════════════════════════════ -->
@@ -1479,7 +1581,7 @@
     <button class="eye-btn xs muted" data-room-agent="qa" id="rmPickQa" data-i18n="role_qa_short" type="button">QA</button>
     <span class="bar-divider"></span>
     <span class="mono" id="roomAnchorCount" style="font-size:10.5px;color:var(--pico-blue);font-weight:700;padding:0 4px">1 / 1024 WorldAnchors</span>
-    <button class="eye-btn xs muted" id="btnRoomClearPins" data-i18n="roomClearPins" type="button">Clear Pins</button>
+    <button class="eye-btn xs red" id="btnRoomClearPins" data-i18n="roomClearPins" type="button">Clear Pins</button>
     <button class="eye-btn xs blue" id="btnExitRoomMode" data-i18n="roomExitBtn" type="button">Exit Room Mode</button>
     <span class="bar-divider"></span>
     <button class="eye-btn xs lang-toggle-btn" id="btnRoomLangToggle" data-i18n-title="langToggleTitle" type="button" title="Switch language / 切换语言"><span class="lang-seg" data-lang-opt="zh">中文</span><span class="lang-sep">/</span><span class="lang-seg is-active" data-lang-opt="en">EN</span></button>
@@ -1561,6 +1663,21 @@
       swarmCount: '· 1+{n} Neural Swarm',
       soloOrch: '· 1 Solo Orchestrator',
       clearOrbit: 'Clear Orbit',
+      tutorialBtn: '? Tutorial',
+      tutSkip: 'Skip',
+      tutPrev: 'Prev',
+      tutNext: 'Next →',
+      tutDone: 'Done',
+      tut1Title: 'Workspaces',
+      tut1Body: 'Tap a workspace to switch projects, tap + Add Workspace to browse folders, or long-press (right-click) any workspace row to confirm closing it.',
+      tut2Title: '3D Swarm Orbit',
+      tut2Body: 'Pinch & drag the 3D bot swarm in space — pull past the edge or tap ✦ Desk Window to float it freely, and tap the center sculpture button to cycle styles.',
+      tut3Title: 'Orchestrator & Role Orbit',
+      tut3Body: 'Choose your Orchestrator CLI/model (default agy), tap + Add or ✦ Auto-Fill 4-Bot Team to spawn 1-bot-1-pane agents, and switch to Panes to focus or long-press a pane to close it.',
+      tut4Title: 'Shared Mission Dispatch',
+      tut4Body: 'Enter a shared goal and tap ▶ Run Team to dispatch the mission simultaneously across every orbiting specialist bot.',
+      tut5Title: 'Mode, SSH, Bot Style & Language',
+      tut5Body: 'Use the floating bar below this window to switch Demo / Live SSH, configure SSH hosts, pick 25 3D bot styles, enter ✦ Room Mode, or toggle 中文 / EN.',
       workspacesHdr: 'WORKSPACES',
       addWorkspaceBtn: '+ Add Workspace',
       wsGateMeta: '{n} gate · NEEDS APPROVAL',
@@ -1624,6 +1741,10 @@
       closeWsBodyDemo: 'Remove "{name}" and its {n} demo panes from the workspace list?',
       closeWsBodySsh: 'Close "{name}" in herdr-app and end all {n} live panes (including orchestrator and subagents)?',
       closeWsDone: 'Closed workspace "{name}" ({n} panes closed).',
+      closePaneTitle: 'Close Pane?',
+      closePaneConfirmBtn: 'Close Pane',
+      closePaneBodyOrbit: 'Close pane "{name}" and remove its 3D bot from the orbit?',
+      closePaneBodyPlain: 'Close pane "{name}"?',
       applyBtn: 'Apply',
       sendBtn: 'Send',
       selectBtn: 'Select',
@@ -1794,6 +1915,21 @@
       swarmCount: '· 1+{n} 神经蜂群',
       soloOrch: '· 1 独立调度核心',
       clearOrbit: '清空轨道',
+      tutorialBtn: '? 引导',
+      tutSkip: '跳过',
+      tutPrev: '上一步',
+      tutNext: '下一步 →',
+      tutDone: '完成',
+      tut1Title: '工作空间',
+      tut1Body: '点击切换项目工作空间，点击「+ 添加工作空间」浏览目录，长按（或右键）任意工作空间行可弹出确认关闭对话框。',
+      tut2Title: '3D 蜂群轨道',
+      tut2Body: '捏合并拖拽即可自由移动 3D 机器人蜂群；拖出边界或点击「✦ 桌面窗口」可独立悬浮，点击中心雕塑按钮可切换核心样式。',
+      tut3Title: '调度核心与角色轨道',
+      tut3Body: '选择调度核心 CLI 与模型（默认 agy），点击「+ 添加」或「✦ 一键配齐 4 机器人团队」生成一一对应终端面板，切换「终端面板」可注视高亮或长按确认关闭。',
+      tut4Title: '团队协同任务',
+      tut4Body: '输入共同目标并点击「▶ 团队执行」，即可将任务同步分发给轨道中的全部机器人协同完成。',
+      tut5Title: '模式、SSH、外观与语言',
+      tut5Body: '使用窗口下方的悬浮控制栏切换「演示 / 实时 SSH」、配置 SSH 主机、挑选 25 款 3D 机器人外观、进入「✦ 房间模式」或切换「中文 / EN」。',
       workspacesHdr: '工作空间',
       addWorkspaceBtn: '+ 添加工作空间',
       wsGateMeta: '{n} 项待审批',
@@ -1857,6 +1993,10 @@
       closeWsBodyDemo: '确定移除演示工作空间“{name}”及其 {n} 个面板吗？',
       closeWsBodySsh: '确定在 herdr-app 中关闭“{name}”并结束全部 {n} 个运行中的面板（含调度核心与子代理）吗？',
       closeWsDone: '已关闭工作空间“{name}”（已结束 {n} 个面板）。',
+      closePaneTitle: '关闭面板？',
+      closePaneConfirmBtn: '关闭面板',
+      closePaneBodyOrbit: '确定关闭终端面板“{name}”并将其 3D 机器人移出轨道吗？',
+      closePaneBodyPlain: '确定关闭终端面板“{name}”吗？',
       applyBtn: '应用',
       sendBtn: '发送',
       selectBtn: '选择',
@@ -3051,8 +3191,10 @@
       const isOrchestrator = Boolean(ag.isOrchestratorPane || ag.id === 'orchestrator' || ag.name === 'orchestrator' || ag.roleId === 'orchestrator');
       const canClose = !isOrchestrator;
       const stCol = statusColorHex(ag.status);
+      const matchingSlotIdx = ws.slots.findIndex((s) => s && s.boundAgentId === ag.id);
+      const isSelectedPane = selectedPaneId === ag.id || (matchingSlotIdx >= 0 && focusedSlotIndex === matchingSlotIdx);
       const item = document.createElement('div');
-      item.className = 'pane-item' + (ag.status === 'NEEDS_APPROVAL' ? ' pending' : (ag.status === 'ERROR' ? ' err' : ''));
+      item.className = 'pane-item' + (isSelectedPane ? ' selected' : '') + (ag.status === 'NEEDS_APPROVAL' ? ' pending' : (ag.status === 'ERROR' ? ' err' : ''));
       const taskText = ag.isOrchestratorPane ? t('sshOrchTask') : (ag.approvalCmd || ag.lastError || ag.task);
       const taskCol = ag.status === 'NEEDS_APPROVAL' ? '#b45309' : (ag.status === 'ERROR' ? '#dc2626' : 'var(--ink-secondary)');
       const preset = ROLE_PRESETS.find((r) => r.id === ag.roleId || r.name === ag.role);
@@ -3079,16 +3221,51 @@
         <div class="pane-actions">
           ${statusActs}
           <span style="flex:1"></span>
-          ${canClose ? `<button class="eye-btn xs muted" data-act="close" type="button">${escapeHtml(t('closeBtn'))}</button>` : ''}
           <button class="eye-btn xs blue" data-act="term" type="button">${escapeHtml(t('terminalBtn'))}</button>
         </div>
       `;
+      let paneLpTimer = null;
+      let paneLpTriggered = false;
+      const openPaneClosePrompt = () => {
+        if (!canClose) return;
+        pendingClosePaneId = ag.id;
+        document.getElementById('closePaneMeta').textContent = `${agentDisplayName(ag)} · ${roleDisp} • ${modelDisp}`;
+        document.getElementById('closePaneBody').textContent = t(
+          inOrbit ? 'closePaneBodyOrbit' : 'closePaneBodyPlain',
+          { name: agentDisplayName(ag) },
+        );
+        openModal('closePane');
+      };
+      item.addEventListener('pointerdown', (ev) => {
+        if (!canClose || ev.button !== 0 || ev.target.closest('button')) return;
+        paneLpTriggered = false;
+        paneLpTimer = setTimeout(() => {
+          paneLpTriggered = true;
+          openPaneClosePrompt();
+        }, 550);
+      });
+      const cancelPaneLp = () => { if (paneLpTimer) { clearTimeout(paneLpTimer); paneLpTimer = null; } };
+      item.addEventListener('pointerup', cancelPaneLp);
+      item.addEventListener('pointerleave', cancelPaneLp);
+      item.addEventListener('pointercancel', cancelPaneLp);
+      item.addEventListener('contextmenu', (ev) => {
+        if (!canClose) return;
+        ev.preventDefault();
+        cancelPaneLp();
+        openPaneClosePrompt();
+      });
+      item.addEventListener('click', (ev) => {
+        if (ev.target.closest('button')) return;
+        if (paneLpTriggered) { paneLpTriggered = false; return; }
+        selectedPaneId = ag.id;
+        if (matchingSlotIdx >= 0) focusedSlotIndex = matchingSlotIdx;
+        renderAllUI();
+      });
       item.querySelector('[data-act="approve"]')?.addEventListener('click', () => approveAgent(ag.id));
       item.querySelector('[data-act="reject"]')?.addEventListener('click', () => rejectAgent(ag.id));
       item.querySelector('[data-act="retry"]')?.addEventListener('click', () => retryAgent(ag.id));
       item.querySelector('[data-act="pause"]')?.addEventListener('click', () => pauseAgent(ag.id));
       item.querySelector('[data-act="resume"]')?.addEventListener('click', () => resumeAgent(ag.id));
-      item.querySelector('[data-act="close"]')?.addEventListener('click', () => closePaneAndRemoveOrbitSlot(ag.id));
       item.querySelector('[data-act="term"]')?.addEventListener('click', () => openTerminalWindow(ag.id));
       panesEl.appendChild(item);
     });
@@ -3236,6 +3413,8 @@
   let wsPickerPath = null;
   let wsPickerHidden = false;
   let pendingCloseWsKey = null;
+  let pendingClosePaneId = null;
+  let selectedPaneId = null;
   function openModal(which) {
     modalOpen = which;
     document.getElementById('modalWorkspacePicker').classList.toggle('open', which === 'workspace');
@@ -3243,16 +3422,28 @@
     document.getElementById('modalBotPicker').classList.toggle('open', which === 'bots');
     document.getElementById('modalSshHost').classList.toggle('open', which === 'ssh');
     document.getElementById('modalCloseWorkspace').classList.toggle('open', which === 'closeWs');
+    document.getElementById('modalClosePane').classList.toggle('open', which === 'closePane');
     if (which === 'workspace') { wsPickerPath = null; document.getElementById('wsPickerManualInput').value = ''; renderWorkspacePicker(); }
     if (which === 'bots') renderBotPickerGrid();
   }
   function closeModals() {
     modalOpen = null;
     pendingCloseWsKey = null;
-    ['modalWorkspacePicker', 'modalModelPicker', 'modalBotPicker', 'modalSshHost', 'modalCloseWorkspace'].forEach((id) => {
+    pendingClosePaneId = null;
+    ['modalWorkspacePicker', 'modalModelPicker', 'modalBotPicker', 'modalSshHost', 'modalCloseWorkspace', 'modalClosePane'].forEach((id) => {
       document.getElementById(id).classList.remove('open');
     });
   }
+  document.getElementById('btnCancelClosePane').addEventListener('click', closeModals);
+  document.getElementById('modalClosePane').addEventListener('click', (ev) => {
+    if (ev.target === ev.currentTarget) closeModals();
+  });
+  document.getElementById('btnConfirmClosePane').addEventListener('click', () => {
+    const id = pendingClosePaneId;
+    if (selectedPaneId === id) selectedPaneId = null;
+    closeModals();
+    if (id) closePaneAndRemoveOrbitSlot(id);
+  });
   document.getElementById('btnCancelCloseWs').addEventListener('click', closeModals);
   document.getElementById('modalCloseWorkspace').addEventListener('click', (ev) => {
     if (ev.target === ev.currentTarget) closeModals();
@@ -4065,6 +4256,145 @@
   }
   document.getElementById('btnPlayGuidedDemo').addEventListener('click', () => { if (directorRunning) stopGuidedDemo(); else startGuidedDemo(); });
 
+  // ── Floating Arrow Spatial Tutorial Overlay (1:1 SpatialTutorialOverlay.kt) ──
+  const TUTORIAL_STEPS = [
+    { id: 'workspaces', selector: '.hub-sidebar', titleKey: 'tut1Title', bodyKey: 'tut1Body' },
+    { id: 'orbit', selector: '.hub-stage-card', titleKey: 'tut2Title', bodyKey: 'tut2Body' },
+    { id: 'roles', selector: '.hub-right-card', titleKey: 'tut3Title', bodyKey: 'tut3Body' },
+    { id: 'mission', selector: '#hubMissionBar', titleKey: 'tut4Title', bodyKey: 'tut4Body' },
+    { id: 'augment', selector: null, titleKey: 'tut5Title', bodyKey: 'tut5Body' },
+  ];
+  let tutorialStepIdx = null;
+
+  function renderHubTutorial() {
+    const overlay = document.getElementById('hubTutorialOverlay');
+    const btnHdr = document.getElementById('btnHeaderTutorial');
+    const isOpen = tutorialStepIdx !== null;
+    overlay.classList.toggle('open', isOpen);
+    btnHdr.classList.toggle('active', isOpen);
+    btnHdr.classList.toggle('muted', !isOpen);
+    if (!isOpen) return;
+
+    const step = TUTORIAL_STEPS[tutorialStepIdx];
+    const isFirst = tutorialStepIdx === 0;
+    const isLast = tutorialStepIdx === TUTORIAL_STEPS.length - 1;
+
+    document.getElementById('hubTutStepBadge').textContent = `${tutorialStepIdx + 1} / ${TUTORIAL_STEPS.length}`;
+    document.getElementById('hubTutTitle').textContent = t(step.titleKey);
+    document.getElementById('hubTutBody').textContent = t(step.bodyKey);
+    document.getElementById('btnHubTutPrev').textContent = isFirst ? t('tutSkip') : t('tutPrev');
+    document.getElementById('btnHubTutNext').textContent = isLast ? t('tutDone') : t('tutNext');
+
+    const dotsEl = document.getElementById('hubTutDots');
+    dotsEl.innerHTML = TUTORIAL_STEPS.map((_, i) => `<span class="tut-dot${i === tutorialStepIdx ? ' active' : ''}"></span>`).join('');
+
+    const hubEl = document.getElementById('hubGlassCard');
+    const cardEl = document.getElementById('hubTutorialCard');
+    const svgEl = document.getElementById('hubTutorialSvg');
+    const cw = hubEl.clientWidth || 918;
+    const ch = hubEl.clientHeight || 552;
+    const cardW = 318;
+    const cardH = Math.max(150, cardEl.offsetHeight || 168);
+    const margin = 16;
+    const gap = 24;
+    const clampX = (x) => Math.max(margin, Math.min(cw - cardW - margin, x));
+    const clampY = (y) => Math.max(margin, Math.min(ch - cardH - margin, y));
+
+    const hubRect = hubEl.getBoundingClientRect();
+    const scaleX = hubRect.width > 0 ? cw / hubRect.width : 1;
+    const scaleY = hubRect.height > 0 ? ch / hubRect.height : 1;
+    let rect = null;
+    if (step.selector) {
+      const tEl = hubEl.querySelector(step.selector);
+      if (tEl) {
+        const tr = tEl.getBoundingClientRect();
+        rect = {
+          left: (tr.left - hubRect.left) * scaleX,
+          top: (tr.top - hubRect.top) * scaleY,
+          right: (tr.right - hubRect.left) * scaleX,
+          bottom: (tr.bottom - hubRect.top) * scaleY,
+          width: tr.width * scaleX,
+          height: tr.height * scaleY,
+        };
+      }
+    }
+
+    let cardLeft, cardTop, p0, p1, p2;
+    if (step.id === 'workspaces' && rect) {
+      cardLeft = clampX(rect.right + gap * 2.25);
+      cardTop = clampY((rect.top + rect.bottom) * 0.5 - cardH * 0.5);
+      p0 = { x: cardLeft, y: cardTop + cardH * 0.48 };
+      p2 = { x: rect.right + 6, y: (rect.top + rect.bottom) * 0.5 };
+      p1 = { x: (p0.x + p2.x) * 0.5, y: Math.min(p0.y, p2.y) - 24 };
+    } else if (step.id === 'orbit' && rect) {
+      cardLeft = clampX(rect.right - cardW - 6);
+      cardTop = clampY(rect.top + 18);
+      p0 = { x: cardLeft + cardW * 0.28, y: cardTop + cardH };
+      p2 = { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.52 };
+      p1 = { x: p0.x - 18, y: (p0.y + p2.y) * 0.5 + 12 };
+    } else if (step.id === 'roles' && rect) {
+      cardLeft = clampX(rect.left - cardW - gap * 2.25);
+      cardTop = clampY((rect.top + rect.bottom) * 0.5 - cardH * 0.5);
+      p0 = { x: cardLeft + cardW, y: cardTop + cardH * 0.48 };
+      p2 = { x: rect.left - 6, y: (rect.top + rect.bottom) * 0.5 };
+      p1 = { x: (p0.x + p2.x) * 0.5, y: Math.min(p0.y, p2.y) - 24 };
+    } else if (step.id === 'mission' && rect) {
+      cardLeft = clampX((rect.left + rect.right) * 0.5 - cardW * 0.5);
+      cardTop = clampY(rect.top - cardH - gap * 1.5);
+      p0 = { x: cardLeft + cardW * 0.5, y: cardTop + cardH };
+      p2 = { x: (rect.left + rect.right) * 0.5, y: rect.top - 5 };
+      p1 = { x: p0.x + 18, y: (p0.y + p2.y) * 0.5 };
+    } else {
+      cardLeft = clampX((cw - cardW) * 0.5);
+      cardTop = clampY(ch - cardH - margin - gap * 1.9);
+      p0 = { x: cardLeft + cardW * 0.5, y: cardTop + cardH };
+      p2 = { x: cw * 0.5, y: ch - 8 };
+      p1 = { x: p0.x + 14, y: (p0.y + p2.y) * 0.5 };
+    }
+
+    cardEl.style.left = `${Math.round(cardLeft)}px`;
+    cardEl.style.top = `${Math.round(cardTop)}px`;
+
+    const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    const hLen = 12;
+    const sp = 0.48;
+    const lx = p2.x - hLen * Math.cos(ang - sp);
+    const ly = p2.y - hLen * Math.sin(ang - sp);
+    const rx = p2.x - hLen * Math.cos(ang + sp);
+    const ry = p2.y - hLen * Math.sin(ang + sp);
+    const highlightSvg = rect
+      ? `<rect x="${(rect.left - 4).toFixed(1)}" y="${(rect.top - 4).toFixed(1)}" width="${(rect.width + 8).toFixed(1)}" height="${(rect.height + 8).toFixed(1)}" rx="20" fill="rgba(37,99,235,0.09)" stroke="#2563eb" stroke-width="2.4" />`
+      : '';
+    svgEl.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
+    svgEl.innerHTML = `
+      ${highlightSvg}
+      <path d="M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="6" stroke-linecap="round" />
+      <path d="M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round" />
+      <polygon points="${p2.x.toFixed(1)},${p2.y.toFixed(1)} ${lx.toFixed(1)},${ly.toFixed(1)} ${rx.toFixed(1)},${ry.toFixed(1)}" fill="#2563eb" />
+      <circle cx="${p2.x.toFixed(1)}" cy="${p2.y.toFixed(1)}" r="9" fill="rgba(37,99,235,0.22)" />
+      <circle cx="${p2.x.toFixed(1)}" cy="${p2.y.toFixed(1)}" r="3.6" fill="#2563eb" />
+    `;
+  }
+
+  document.getElementById('btnHeaderTutorial').addEventListener('click', () => {
+    tutorialStepIdx = tutorialStepIdx === null ? 0 : null;
+    renderHubTutorial();
+  });
+  document.getElementById('btnHubTutClose').addEventListener('click', () => { tutorialStepIdx = null; renderHubTutorial(); });
+  document.getElementById('hubTutorialOverlay').addEventListener('click', (ev) => {
+    if (ev.target === ev.currentTarget) { tutorialStepIdx = null; renderHubTutorial(); }
+  });
+  document.getElementById('btnHubTutPrev').addEventListener('click', () => {
+    if (tutorialStepIdx === null || tutorialStepIdx === 0) { tutorialStepIdx = null; }
+    else { tutorialStepIdx -= 1; }
+    renderHubTutorial();
+  });
+  document.getElementById('btnHubTutNext').addEventListener('click', () => {
+    if (tutorialStepIdx === null || tutorialStepIdx >= TUTORIAL_STEPS.length - 1) { tutorialStepIdx = null; }
+    else { tutorialStepIdx += 1; }
+    renderHubTutorial();
+  });
+
   // ── Language Switcher (EN / 中文) ──
   function applyLanguage() {
     document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
@@ -4095,6 +4425,7 @@
     if (modalOpen === 'workspace') renderWorkspacePicker();
     if (modalOpen === 'model') renderModelPicker();
     if (modalOpen === 'bots') renderBotPickerGrid();
+    renderHubTutorial();
   }
 
   function toggleLanguage() {
@@ -4521,7 +4852,7 @@
           }
         });
       } else {
-        if (!modalOpen && beginViewport(hubOrbitBox, [0, 1.35, 5.6], [0, 0.05, 0], 38)) {
+        if (!modalOpen && tutorialStepIdx === null && beginViewport(hubOrbitBox, [0, 1.35, 5.6], [0, 0.05, 0], 38)) {
           renderLiveOrbit(t, false);
         }
         if (winPos.quota.open && !modalOpen) {

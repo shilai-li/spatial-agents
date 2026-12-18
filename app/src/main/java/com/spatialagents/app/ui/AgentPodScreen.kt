@@ -291,7 +291,7 @@ fun AgentPodScreen(
                             CrystalBarDivider()
                             CrystalEyeButton(
                                 label = tr(lang, "Close", "关闭"),
-                                contentColor = SpatialPalette.TextSecondary,
+                                contentColor = SpatialPalette.StatusError,
                                 onClick = onClosePod,
                                 fontSize = 14.sp,
                                 height = 38.dp,

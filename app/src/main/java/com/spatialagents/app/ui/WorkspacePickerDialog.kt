@@ -137,7 +137,7 @@ fun WorkspacePickerDialog(
                 }
                 CrystalEyeButton(
                     label = tr(lang, "Close", "关闭"),
-                    contentColor = SpatialPalette.TextSecondary,
+                    contentColor = SpatialPalette.StatusError,
                     fontSize = 13.sp,
                     onClick = onDismiss,
                     hoverKey = "ws_picker_close",
@@ -491,6 +491,105 @@ fun CloseWorkspaceConfirmDialog(
                     contentColor = SpatialPalette.StatusError,
                     onClick = onConfirm,
                     hoverKey = "close_ws_confirm",
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Cloud Crystal confirmation dialog triggered ONLY when the user long-presses a non-orchestrator
+ * pane card in the right `Panes` list. Lifted forward `+48.dp` in Z while the Hub occludes 3D.
+ */
+@Composable
+fun ClosePaneConfirmDialog(
+    paneName: String,
+    paneMeta: String,
+    inOrbit: Boolean,
+    isDemoMode: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val lang = currentAppLanguage()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SpatialPalette.ScrimBg)
+            .clickable(onClick = onDismiss)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .offset(z = SpatialWindowSpacing.MODAL_LIFT_Z_DP.dp)
+                .width(420.dp)
+                .crystalSurface(
+                    cornerRadius = 24.dp,
+                    fill = SpatialPalette.PanelBg,
+                    borderWidth = 1.2.dp,
+                )
+                .clickable(enabled = false, onClick = {})
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = tr(lang, "Close Pane?", "关闭面板？"),
+                color = SpatialPalette.TextPrimary,
+                style = PicoTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "$paneName · $paneMeta",
+                color = SpatialPalette.TextMuted,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = when {
+                    isDemoMode && inOrbit -> tr(
+                        lang,
+                        "Close demo pane \"$paneName\" and remove its 3D bot from the orbit?",
+                        "确定关闭演示面板“$paneName”并将其 3D 机器人移出轨道吗？",
+                    )
+                    isDemoMode -> tr(
+                        lang,
+                        "Close demo pane \"$paneName\"?",
+                        "确定关闭演示面板“$paneName”吗？",
+                    )
+                    inOrbit -> tr(
+                        lang,
+                        "Close terminal pane \"$paneName\" in herdr-app / herdr-core and remove its 3D bot from the orbit?",
+                        "确定在 herdr-app / herdr-core 中关闭终端面板“$paneName”并将其 3D 机器人移出轨道吗？",
+                    )
+                    else -> tr(
+                        lang,
+                        "Close terminal pane \"$paneName\" in herdr-app / herdr-core?",
+                        "确定在 herdr-app / herdr-core 中关闭终端面板“$paneName”吗？",
+                    )
+                },
+                color = SpatialPalette.TextSecondary,
+                fontSize = 13.sp,
+            )
+            HorizontalDivider(color = SpatialPalette.DividerColor)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CrystalEyeButton(
+                    label = tr(lang, "Cancel", "取消"),
+                    contentColor = SpatialPalette.TextSecondary,
+                    onClick = onDismiss,
+                    hoverKey = "close_pane_cancel",
+                )
+                CrystalBarDivider()
+                CrystalEyeButton(
+                    label = tr(lang, "Close Pane", "关闭面板"),
+                    contentColor = SpatialPalette.StatusError,
+                    onClick = onConfirm,
+                    hoverKey = "close_pane_confirm",
                 )
             }
         }

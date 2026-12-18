@@ -387,7 +387,7 @@ fun AgentDetailScreen(
 
                 CrystalEyeButton(
                     label = tr(lang, "Close", "关闭"),
-                    contentColor = SpatialPalette.TextSecondary,
+                    contentColor = SpatialPalette.StatusError,
                     onClick = onCloseWindow,
                     hoverKey = "detail_close_$resolvedId",
                 )
