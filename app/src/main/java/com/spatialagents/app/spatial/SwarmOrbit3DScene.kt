@@ -341,25 +341,6 @@ class SwarmOrbit3DScene private constructor(
         val occupiedIndices = slots.indices.filter { slots[it] != null }
         val hasWorkers = occupiedIndices.isNotEmpty()
 
-        // Fire staggered emerald wake-up pulses along active neural wires during the launch expansion
-        if (!launchFrame.isComplete) {
-            val wakeEmerald = Color4(0.10f, 0.94f, 0.52f, 1f)
-            for (i in occupiedIndices) {
-                if (!launchPulseFired[i] && SpatialLaunchAnimator.slotWireCap(effectiveLaunchSec, i) >= 0.42f) {
-                    launchPulseFired[i] = true
-                    activePulses.add(
-                        ActiveWirePulse(
-                            fromSlot = -1,
-                            toSlot = i,
-                            progress = 0f,
-                            speed = 1.18f,
-                            color = wakeEmerald,
-                        )
-                    )
-                }
-            }
-        }
-
         // Determine which bot (if any) needs user attention right now (NEEDS_APPROVAL, ERROR, or low quota)
         val slotStatuses = List(TeamOrbitHelper.ORBIT_CAPACITY) { i ->
             val slot = slots.getOrNull(i)
@@ -400,35 +381,8 @@ class SwarmOrbit3DScene private constructor(
             else -> Color4(0.24f, 0.54f, 0.94f, 1f)
         }
 
-        // Ambient living neural light-flow pulses when active agents are collaborating
-        ambientPulseCooldown -= dt
-        if (showThoughtShards && ambientPulseCooldown <= 0f && !anyDecisionStep && celebrationTimer <= 0f && occupiedIndices.isNotEmpty()) {
-            ambientPulseCooldown = if (isTeamRunning) 2.2f else 3.8f
-            val slotI = occupiedIndices[ambientCursor % occupiedIndices.size]
-            val slot = slots[slotI]
-            val bound = slot?.boundAgentId?.let { agentsById[it] }
-            val sendOut = (ambientCursor % 2 == 0)
-            ambientCursor++
-            if (slot != null) {
-                val from = if (sendOut) -1 else slotI
-                val to = if (sendOut) slotI else -1
-                // Vivid, crystal-clear emerald green light flow so signals pop cleanly on Cloud Crystal glass!
-                val col = Color4(0.10f, 0.94f, 0.52f, 1f)
-                activePulses.add(ActiveWirePulse(fromSlot = from, toSlot = to, progress = 0f, speed = 0.88f, color = col))
-                val route = if (sendOut) {
-                    "Orchestrator ──⚡──▶ ${slot.role.displayName}"
-                } else {
-                    "${slot.role.displayName} ──⚡──▶ Orchestrator"
-                }
-                val body = bound?.currentTask?.take(46)
-                    ?: if (sendOut) "delegating ${slot.role.displayName.lowercase()} subtask" else "reporting progress ✓"
-                NeuralChoreographyController.publishMessage(
-                    routeLabel = route,
-                    body = body,
-                    accentHex = 0xFF16A34AL,
-                )
-            }
-        }
+        // Only animate green neural message pips when an actual message pulse is fired
+        // (via NeuralChoreographyController.firePulse on real message/mission dispatch).
 
         // Subtle outer track ring (hidden during 3D-only solo intro; blooms once window expands!)
         val showOrbitRing = launchFrame.windowGlassAlpha > 0.01f

@@ -2895,7 +2895,7 @@ function addRole(roleId, existingAgentId = null, rtOverride = null) {
   ws.slots[openIdx] = { role: roleId, rt, provider: prov, model: mod, agentId: boundId, botId, botName: botDisplay };
   wireGrows[openIdx] = 0;
   focusedSlot = openIdx;
-  firePulse(-1, openIdx, `${t('orchestratorName')} ──⚡──▶ ${botShortLoc(botMeta)}`, `wired ${roleName(roleId)} (${summary})`, '#16a34a');
+  setWhisper(`${t('orchestratorName')} · ${botShortLoc(botMeta)}`, `${roleName(roleId)} (${summary})`, '#2563eb');
   renderUI();
 }
 
@@ -4111,25 +4111,7 @@ function renderFrame(nowMs) {
   const wHealth = worstHealth(activeRts.length ? activeRts : RUNTIMES);
   const attnSlot = selectAttentionSlot(ws);
 
-  ambientCd -= dt;
-  const occupied = ws.slots.map((s, i) => s ? i : -1).filter(i => i >= 0);
-  if (ambientCd <= 0 && attnSlot < -1 && celebrationTimer <= 0 && occupied.length > 0 && lf.done) {
-    ambientCd = running ? 2.1 : 3.4;
-    const sIdx = occupied[ambientCur % occupied.length];
-    const sendOut = (ambientCur % 2 === 0);
-    ambientCur++;
-    const sl = ws.slots[sIdx];
-    const rName = roleName(sl.role);
-    const ag = ws.agents.find(a => a.id === sl.agentId);
-    firePulse(
-      sendOut ? -1 : sIdx,
-      sendOut ? sIdx : -1,
-      sendOut ? `${t('orchestratorName')} ──⚡──▶ ${rName}` : `${rName} ──⚡──▶ ${t('orchestratorName')}`,
-      ag && ag.task ? ag.task.slice(0, 44) : 'syncing neural subtask ✓',
-      '#16a34a',
-    );
-  }
-
+  // Only animate green neural message pips when a real message/mission is actually dispatched.
   activePulses.forEach(p => { p.u += dt * p.speed; });
   activePulses = activePulses.filter(p => p.u < 1.06);
 

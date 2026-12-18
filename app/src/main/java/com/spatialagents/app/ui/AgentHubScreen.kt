@@ -486,18 +486,6 @@ fun AgentHubScreen(
             val roleLbl = AppStrings.roleName(curLang, role)
             val botDisplay = targetSlot.botName ?: roleLbl
             val assignedSummary = TeamOrbitHelper.formatSlotRuntimeSummary(targetSlot)
-            NeuralChoreographyController.firePulse(
-                fromSlot = -1,
-                toSlot = assignedIdx,
-                routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $botDisplay", "调度核心 ──⚡──▶ $botDisplay"),
-                message = tr(
-                    curLang,
-                    "spawn & wire ${role.displayName.lowercase()} ($assignedSummary)",
-                    "连接 $roleLbl（$assignedSummary）",
-                ),
-                accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
-                accentHex = 0xFF16A34AL,
-            )
             if (!wasAlreadyPresent && !isDemoMode && connectionState.connected) {
                 val targetWorkspace = activeWorkspacePath
                 val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
@@ -2159,6 +2147,24 @@ fun AgentHubScreen(
                                     "Running ${spawned.size}-bot swarm together in ${activeWorkspace?.name ?: activeWorkspacePath}!",
                                     "正在 ${activeWorkspace?.name ?: activeWorkspacePath} 中协同运行 ${spawned.size} 个机器人代理！",
                                 )
+                                // Fire real green message pips as the Orchestrator dispatches the shared mission
+                                val dispatchedGoal = missionGoal.trim().ifBlank {
+                                    tr(curLang, "Run team mission", "执行团队任务")
+                                }.take(44)
+                                coroutineScope.launch {
+                                    for (slot in launchSlots) {
+                                        val botLabel = slot.botName ?: AppStrings.roleName(curLang, slot.role)
+                                        NeuralChoreographyController.firePulse(
+                                            fromSlot = -1,
+                                            toSlot = slot.slotIndex,
+                                            routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $botLabel", "调度核心 ──⚡──▶ $botLabel"),
+                                            message = dispatchedGoal,
+                                            accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
+                                            accentHex = 0xFF16A34AL,
+                                        )
+                                        delay(140L)
+                                    }
+                                }
                             }.onFailure { err ->
                                 statusBanner = tr(
                                     curLang,

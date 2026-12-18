@@ -2980,7 +2980,6 @@
     };
     ws.slots[emptyIdx] = slot;
     focusedSlotIndex = emptyIdx;
-    firePulse(emptyIdx, '#10f084');
     if (!quiet) {
       if (connectionMode === 'ssh' && paneSlug) {
         setWhisperI18n('whisperWiredRoute', { bot: paneSlug }, 'whisperSshSpawnBody', { pane: paneSlug, summary, slot: emptyIdx + 1 }, '#16a34a');
@@ -4823,11 +4822,6 @@
     if (celebrationTimer > 0) celebrationTimer = Math.max(0, celebrationTimer - dt);
     if (shockwaveProg < 1.05) shockwaveProg += dt * 1.15;
     activePulses = activePulses.filter((p) => { p.u += dt * p.speed; return p.u <= 1.05; });
-    ambientTimer -= dt;
-    if (ambientTimer <= 0 && subs.length > 0 && att.idx < 0 && !roomModeOpen) {
-      ambientTimer = 3.2;
-      firePulse(Math.floor(Math.random() * subs.length), '#10f084');
-    }
     if (spacingGuidesOn) updateSpacingGuides();
 
     if (gl && M) {
