@@ -62,7 +62,11 @@ object SwarmOrbitStateController {
         val cur = _snapshot.value
         if (slotIndex !in cur.slots.indices) return
         val updatedSlots = cur.slots.mapIndexed { idx, slot ->
-            if (idx == slotIndex && slot != null) slot.copy(runtime = newRuntime) else slot
+            if (idx == slotIndex && slot != null) {
+                slot.copy(runtime = newRuntime, provider = null, model = null)
+            } else {
+                slot
+            }
         }
         _snapshot.value = cur.copy(slots = updatedSlots)
         _runtimeSwitchRequest.value = SlotRuntimeSwitchRequest(
@@ -88,7 +92,7 @@ object SwarmOrbitStateController {
         val updatedSlots = cur.slots.map { slot ->
             if (slot != null && slot.runtime == fromRuntime) {
                 migrated++
-                slot.copy(runtime = toRuntime)
+                slot.copy(runtime = toRuntime, provider = null, model = null)
             } else {
                 slot
             }

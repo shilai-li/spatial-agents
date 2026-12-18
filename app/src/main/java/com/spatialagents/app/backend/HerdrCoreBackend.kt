@@ -48,6 +48,14 @@ class HerdrCoreBackend(
                 "elif command -v hc >/dev/null 2>&1; then command -v hc; " +
                 "elif [ -x \"\$HOME/.local/bin/herdr-core\" ]; then echo \"\$HOME/.local/bin/herdr-core\"; " +
                 "else exit 127; fi'"
+
+        private const val RESOLVE_HERDR_APP_CMD =
+            "sh -lc 'if command -v herdr-app >/dev/null 2>&1; then command -v herdr-app; " +
+                "elif [ -x \"\$HOME/.local/bin/herdr-app\" ]; then echo \"\$HOME/.local/bin/herdr-app\"; " +
+                "else exit 127; fi'"
+
+        private const val RESOLVE_HOME_CMD =
+            "sh -lc 'cd \"\$HOME\" 2>/dev/null && pwd -P || printf \"%s\\n\" \"\$HOME\"'"
     }
 
     private val _connectionState = MutableStateFlow(
@@ -71,6 +79,12 @@ class HerdrCoreBackend(
 
     @Volatile
     private var herdrBin: String? = null
+
+    @Volatile
+    internal var herdrAppBin: String? = null
+
+    @Volatile
+    internal var remoteHomeDir: String? = null
 
     @Volatile
     private var eventsStream: SshStreamHandle? = null
@@ -135,6 +149,20 @@ class HerdrCoreBackend(
             hostLabel = profile.displayLabel(),
             statusMessage = "Connected to ${profile.endpointSummary()} ($resolvedBin)",
         )
+
+        // Best-effort resolve herdr-app binary and remote $HOME (never fails connectNow)
+        runCatching {
+            val appRes = client.exec(RESOLVE_HERDR_APP_CMD, timeoutMs = 5_000L).getOrNull()
+            val candidate = appRes?.takeIf { it.exitCode == 0 }
+                ?.stdout?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
+            herdrAppBin = candidate?.takeIf { it.startsWith("/") || it.contains("herdr-app") }
+        }
+        runCatching {
+            val homeRes = client.exec(RESOLVE_HOME_CMD, timeoutMs = 5_000L).getOrNull()
+            val candidate = homeRes?.takeIf { it.exitCode == 0 }
+                ?.stdout?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
+            remoteHomeDir = candidate?.takeIf { it.startsWith("/") }
+        }
 
         refreshAgents()
         startEventsStream(client, resolvedBin)
@@ -352,6 +380,335 @@ class HerdrCoreBackend(
         return runCatching { HerdrCoreParser.parseFolderListing(res.stdout) }
     }
 
+    override suspend fun listModels(runtime: AgentRuntimeOption): Result<List<RuntimeModelOption>> {
+        if (runtime == AgentRuntimeOption.AGY) {
+            val client = sshClient
+            if (client != null) {
+                val res = client.exec("sh -lc 'agy models 2>/dev/null'", timeoutMs = 8_000L).getOrNull()
+                if (res != null && res.exitCode == 0) {
+                    val parsed = HerdrCoreParser.parseAgyModels(res.stdout)
+                    if (parsed.isNotEmpty()) {
+                        return Result.success(parsed)
+                    }
+                }
+            }
+        }
+        return Result.success(ModelProviderCatalog.curatedModels(runtime))
+    }
+
+    private suspend fun spawnSlotPane(
+        client: SshClient,
+        bin: String,
+        normPath: String,
+        slot: OrbitSlotAssignment,
+        uniqueName: String,
+        botDisplayName: String,
+        teamId: String? = null,
+    ): Result<String> {
+        val cwdExpr = if (normPath.startsWith("~/")) {
+            "\"\$HOME/${normPath.removePrefix("~/")}\""
+        } else if (normPath == "~") {
+            "\"\$HOME\""
+        } else {
+            HerdrCoreParser.shellQuote(normPath)
+        }
+        val cleanProvider = slot.provider?.trim()?.takeIf { it.isNotEmpty() && !it.equals("auto", ignoreCase = true) }
+        val cleanModel = slot.model?.trim()?.takeIf { it.isNotEmpty() }
+        val launchArgs = TeamOrbitHelper.buildRuntimeLaunchArgs(slot.runtime, cleanProvider, cleanModel)
+        val cmd = buildString {
+            append("sh -lc ")
+            val inner = buildString {
+                append(HerdrCoreParser.shellQuote(bin))
+                append(" run --bg --keep --json")
+                append(" --cwd ").append(cwdExpr)
+                append(" --name ").append(HerdrCoreParser.shellQuote(uniqueName))
+                append(" --label ").append(HerdrCoreParser.shellQuote("bot=$botDisplayName"))
+                append(" --label ").append(HerdrCoreParser.shellQuote("role=${slot.role.id}"))
+                if (teamId != null) {
+                    append(" --label ").append(HerdrCoreParser.shellQuote("team=$teamId"))
+                }
+                if (cleanProvider != null) {
+                    append(" --label ").append(HerdrCoreParser.shellQuote("provider=$cleanProvider"))
+                }
+                if (cleanModel != null) {
+                    append(" --label ").append(HerdrCoreParser.shellQuote("model=$cleanModel"))
+                }
+                append(" ")
+                append(launchArgs.joinToString(" ") { HerdrCoreParser.shellQuote(it) })
+            }
+            append(HerdrCoreParser.shellQuote(inner))
+        }
+
+        val res = client.exec(cmd, timeoutMs = 12_000L).getOrElse { return Result.failure(it) }
+        if (res.exitCode != 0) {
+            return Result.failure(
+                IllegalStateException(
+                    "Failed to launch $botDisplayName (${slot.runtime.cliName}): " +
+                        res.stderr.ifBlank { res.stdout }
+                )
+            )
+        }
+        val address = runCatching {
+            val obj = JSONObject(res.stdout.trim())
+            obj.optString("address", "").ifBlank {
+                obj.optJSONObject("terminal")?.optString("address", "").orEmpty()
+            }
+        }.getOrDefault("").ifBlank { uniqueName }
+        return Result.success(address)
+    }
+
+    private fun resolveWorkspaceFolder(rawPath: String): String {
+        val norm = TeamOrbitHelper.normalizePath(rawPath.ifBlank { "~" })
+        val home = remoteHomeDir?.let { TeamOrbitHelper.normalizePath(it) }?.takeIf { it.startsWith("/") }
+        return TeamOrbitHelper.normalizePath(
+            when {
+                norm == "~" && home != null -> home
+                norm.startsWith("~/") && home != null ->
+                    "$home/${norm.removePrefix("~/")}"
+                else -> norm
+            }
+        )
+    }
+
+    private suspend fun surfacePaneInHerdrApp(
+        client: SshClient,
+        address: String,
+        normWorkspacePath: String,
+        paneName: String,
+    ) {
+        val appBin = herdrAppBin?.takeIf { it.isNotBlank() } ?: return
+        val quotedBin = HerdrCoreParser.shellQuote(appBin)
+        runCatching {
+            val lsRes = client.exec("sh -lc ${HerdrCoreParser.shellQuote("$quotedBin ls")}", timeoutMs = 5_000L)
+                .getOrNull() ?: return
+            if (lsRes.exitCode != 0) return
+
+            val spaces = HerdrCoreParser.parseHerdrAppSpaces(lsRes.stdout)
+            if (spaces.any { address in it.terminalAddresses }) {
+                return
+            }
+
+            val resolvedFolder = resolveWorkspaceFolder(normWorkspacePath)
+
+            val matchingSpace = spaces.firstOrNull { space ->
+                space.machine.isNullOrBlank() &&
+                    space.folder.isNotBlank() &&
+                    TeamOrbitHelper.normalizePath(space.folder) == resolvedFolder
+            }
+
+            if (matchingSpace != null) {
+                if (!matchingSpace.active) {
+                    val selectInner = "$quotedBin do space.select --id ${HerdrCoreParser.shellQuote(matchingSpace.id)}"
+                    client.exec("sh -lc ${HerdrCoreParser.shellQuote(selectInner)}", timeoutMs = 5_000L)
+                    delay(150L)
+                }
+            } else if (resolvedFolder.isNotBlank() && !resolvedFolder.startsWith("~")) {
+                val spaceName = TeamOrbitHelper.projectNameFromPath(resolvedFolder)
+                val newSpaceInner = "$quotedBin do space.new " +
+                    "--name ${HerdrCoreParser.shellQuote(spaceName)} " +
+                    "--folder ${HerdrCoreParser.shellQuote(resolvedFolder)}"
+                client.exec("sh -lc ${HerdrCoreParser.shellQuote(newSpaceInner)}", timeoutMs = 5_000L)
+                delay(200L)
+            }
+
+            val keepInner = "$quotedBin do terminal.keep --terminal ${HerdrCoreParser.shellQuote(address)} --place tab"
+            val keepRes = client.exec("sh -lc ${HerdrCoreParser.shellQuote(keepInner)}", timeoutMs = 5_000L)
+                .getOrNull()
+            if (keepRes != null && keepRes.exitCode == 0) {
+                val paneId = HerdrCoreParser.parseHerdrAppKeepPaneId(keepRes.stdout)
+                if (paneId != null) {
+                    delay(150L)
+                    val renameInner = "$quotedBin do pane.rename " +
+                        "--pane ${HerdrCoreParser.shellQuote(paneId)} " +
+                        "--name ${HerdrCoreParser.shellQuote(paneName)}"
+                    client.exec("sh -lc ${HerdrCoreParser.shellQuote(renameInner)}", timeoutMs = 5_000L)
+                }
+            }
+        }
+    }
+
+    override suspend fun ensureAgentPane(
+        workspacePath: String,
+        slot: OrbitSlotAssignment,
+        paneName: String,
+        botDisplayName: String,
+    ): Result<AgentSession> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("SSH session is not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path is not resolved"))
+
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~" })
+        val liveAgents = _agents.value
+
+        // 1. Reuse already-bound live pane (never duplicate!) and ensure surfaced in herdr-app
+        slot.boundAgentId?.let { boundId ->
+            liveAgents.firstOrNull { it.id == boundId }?.let { existing ->
+                surfacePaneInHerdrApp(client, existing.id, normPath, existing.name)
+                return Result.success(existing)
+            }
+        }
+
+        // 2. Reuse existing live pane in the SAME normalized workspace with the matching name
+        val cleanDesiredSlug = TeamOrbitHelper.sanitizeBotPaneName(paneName)
+        liveAgents.firstOrNull { agent ->
+            TeamOrbitHelper.normalizePath(agent.workspace.ifBlank { "~" }) == normPath &&
+                (agent.name.equals(paneName, ignoreCase = true) ||
+                    agent.name.equals(cleanDesiredSlug, ignoreCase = true))
+        }?.let { existing ->
+            surfacePaneInHerdrApp(client, existing.id, normPath, existing.name)
+            return Result.success(existing)
+        }
+
+        // 3. Otherwise spawn 1 new herdr-core pane with a globally unique sanitized bot name
+        val uniqueName = TeamOrbitHelper.sanitizeBotPaneName(
+            botDisplayName = paneName,
+            existingLiveNames = liveAgents.map { it.name }.toSet(),
+        )
+        val address = spawnSlotPane(
+            client = client,
+            bin = bin,
+            normPath = normPath,
+            slot = slot,
+            uniqueName = uniqueName,
+            botDisplayName = botDisplayName,
+        ).getOrElse { return Result.failure(it) }
+
+        surfacePaneInHerdrApp(client, address, normPath, uniqueName)
+
+        val refreshed = refreshAgents().getOrDefault(_agents.value)
+        val matched = refreshed.firstOrNull { it.id == address }
+            ?: refreshed.firstOrNull { it.name.equals(uniqueName, ignoreCase = true) }
+            ?: AgentSession(
+                id = address,
+                name = uniqueName,
+                role = slot.role.displayName,
+                workspace = normPath,
+                branch = "",
+                model = TeamOrbitHelper.formatSlotRuntimeSummary(slot),
+                status = AgentStatus.RUNNING,
+                currentTask = "$botDisplayName (${slot.role.displayName})",
+                updatedAtMs = System.currentTimeMillis(),
+            )
+        return Result.success(matched)
+    }
+
+    override suspend fun closeOrbitSubagentPanes(
+        workspacePath: String,
+        boundAgentIds: List<String>,
+    ): Result<Int> {
+        val client = sshClient
+            ?: return Result.failure(IllegalStateException("SSH session is not connected"))
+        val bin = herdrBin
+            ?: return Result.failure(IllegalStateException("herdr-core path is not resolved"))
+
+        val targetFolder = resolveWorkspaceFolder(workspacePath)
+        val liveAgents = _agents.value
+        val agentsById = liveAgents.associateBy { it.id }
+        val targetIds = LinkedHashSet<String>()
+
+        // 1. Add currently bound orbit subagent IDs (never touching any orchestrator pane)
+        for (rawId in boundAgentIds) {
+            val id = rawId.trim().takeIf { it.isNotEmpty() } ?: continue
+            val live = agentsById[id]
+            val isOrchestrator = id.equals("orchestrator", ignoreCase = true) ||
+                live?.name.equals("orchestrator", ignoreCase = true) ||
+                live?.role.equals("orchestrator", ignoreCase = true)
+            if (!isOrchestrator) {
+                targetIds.add(id)
+            }
+        }
+
+        // 2. Inspect any other terminal in the SAME normalized workspace and include ONLY
+        //    terminals carrying Spatial Agents subagent labels (`labels.bot` && `labels.role != orchestrator`)
+        val quotedBin = HerdrCoreParser.shellQuote(bin)
+        for (agent in liveAgents) {
+            if (agent.id in targetIds) continue
+            if (agent.name.isBlank()) continue
+            if (agent.name.equals("orchestrator", ignoreCase = true) ||
+                agent.role.equals("orchestrator", ignoreCase = true)
+            ) {
+                continue
+            }
+            if (resolveWorkspaceFolder(agent.workspace) != targetFolder) continue
+
+            val getInner = "$quotedBin get ${HerdrCoreParser.shellQuote(agent.id)} --json"
+            val getRes = runCatching {
+                client.exec("sh -lc ${HerdrCoreParser.shellQuote(getInner)}", timeoutMs = 5_000L).getOrNull()
+            }.getOrNull()
+            if (getRes != null && getRes.exitCode == 0 &&
+                HerdrCoreParser.isSpatialAgentsSubagentTerminalJson(getRes.stdout)
+            ) {
+                targetIds.add(agent.id)
+            }
+        }
+
+        if (targetIds.isEmpty()) {
+            return Result.success(0)
+        }
+
+        // 3. Best-effort fetch terminal -> paneId map from herdr-app (never invoke bare herdr-app)
+        val appBin = herdrAppBin?.takeIf { it.isNotBlank() }
+        val quotedAppBin = appBin?.let { HerdrCoreParser.shellQuote(it) }
+        val paneByTerminal = LinkedHashMap<String, String>()
+        if (quotedAppBin != null) {
+            runCatching {
+                val lsRes = client.exec("sh -lc ${HerdrCoreParser.shellQuote("$quotedAppBin ls")}", timeoutMs = 5_000L)
+                    .getOrNull()
+                if (lsRes != null && lsRes.exitCode == 0) {
+                    for (space in HerdrCoreParser.parseHerdrAppSpaces(lsRes.stdout)) {
+                        paneByTerminal.putAll(space.terminalToPaneId)
+                    }
+                }
+            }
+        }
+
+        // 4. Close via herdr-app pane.close when surfaced, otherwise fall back to herdr-core kill + rm
+        var closedCount = 0
+        var closedViaHerdrApp = false
+        for (addr in targetIds) {
+            var closed = false
+            val paneId = paneByTerminal[addr]
+            if (paneId != null && quotedAppBin != null) {
+                val closeInner = "$quotedAppBin do pane.close --pane ${HerdrCoreParser.shellQuote(paneId)}"
+                val closeRes = runCatching {
+                    client.exec("sh -lc ${HerdrCoreParser.shellQuote(closeInner)}", timeoutMs = 5_000L).getOrNull()
+                }.getOrNull()
+                if (closeRes != null && closeRes.exitCode == 0) {
+                    closed = true
+                    closedViaHerdrApp = true
+                }
+            }
+            if (!closed) {
+                val quotedAddr = HerdrCoreParser.shellQuote(addr)
+                val killRes = runCatching {
+                    client.exec("sh -lc ${HerdrCoreParser.shellQuote("$quotedBin kill $quotedAddr")}", timeoutMs = 6_000L)
+                        .getOrNull()
+                }.getOrNull()
+                val rmRes = runCatching {
+                    client.exec("sh -lc ${HerdrCoreParser.shellQuote("$quotedBin rm $quotedAddr")}", timeoutMs = 6_000L)
+                        .getOrNull()
+                }.getOrNull()
+                if (killRes?.exitCode == 0 || rmRes?.exitCode == 0) {
+                    closed = true
+                }
+            }
+            if (closed) {
+                closedCount++
+            }
+            logFlows.remove(addr)
+        }
+
+        if (closedCount > 0) {
+            if (closedViaHerdrApp) {
+                delay(180L)
+            }
+            refreshAgents()
+        }
+
+        return Result.success(closedCount)
+    }
+
     override suspend fun launchTeam(
         workspacePath: String,
         slots: List<OrbitSlotAssignment>,
@@ -366,80 +723,52 @@ class HerdrCoreBackend(
         }
 
         val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~" })
-        val projectName = TeamOrbitHelper.projectNameFromPath(normPath)
-        val teamId = "team-${System.currentTimeMillis() % 100000}"
-        val launchedIds = mutableListOf<Pair<OrbitSlotAssignment, String>>()
+        val boundPairs = mutableListOf<Pair<OrbitSlotAssignment, AgentSession>>()
 
-        // 1. Spawn one live `herdr-core` terminal pane per orbiting role in the target workspace.
+        // 1. Reuse already-bound live panes, or spawn 1 bot-named pane per unbound slot (1 bot = 1 pane).
         for (slot in slots) {
-            val termName = TeamOrbitHelper.sanitizeTerminalName(
-                projectName = projectName,
-                roleId = slot.role.id,
-                suffix = "${System.currentTimeMillis() % 1000}",
-            )
-            val cwdExpr = if (normPath.startsWith("~/")) {
-                "\"\$HOME/${normPath.removePrefix("~/")}\""
-            } else if (normPath == "~") {
-                "\"\$HOME\""
+            val existingBound = slot.boundAgentId?.let { boundId ->
+                _agents.value.firstOrNull { it.id == boundId }
+            }
+            val session = if (existingBound != null) {
+                surfacePaneInHerdrApp(client, existingBound.id, normPath, existingBound.name)
+                existingBound
             } else {
-                HerdrCoreParser.shellQuote(normPath)
+                val botDisplay = slot.botName?.trim()?.takeIf { it.isNotEmpty() } ?: slot.role.displayName
+                val desiredPaneName = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
+                ensureAgentPane(
+                    workspacePath = normPath,
+                    slot = slot,
+                    paneName = desiredPaneName,
+                    botDisplayName = botDisplay,
+                ).getOrElse { return Result.failure(it) }
             }
-            val cmd = buildString {
-                append("sh -lc ")
-                val inner = buildString {
-                    append(HerdrCoreParser.shellQuote(bin))
-                    append(" run --bg --keep --json")
-                    append(" --cwd ").append(cwdExpr)
-                    append(" --name ").append(HerdrCoreParser.shellQuote(termName))
-                    append(" --label ").append(HerdrCoreParser.shellQuote("role=${slot.role.id}"))
-                    append(" --label ").append(HerdrCoreParser.shellQuote("team=$teamId"))
-                    append(" ").append(HerdrCoreParser.shellQuote(slot.runtime.cliName))
-                }
-                append(HerdrCoreParser.shellQuote(inner))
-            }
-
-            val res = client.exec(cmd, timeoutMs = 12_000L).getOrElse { return Result.failure(it) }
-            if (res.exitCode != 0) {
-                return Result.failure(
-                    IllegalStateException(
-                        "Failed to launch ${slot.role.displayName} (${slot.runtime.cliName}): " +
-                            res.stderr.ifBlank { res.stdout }
-                    )
-                )
-            }
-            val address = runCatching {
-                val obj = JSONObject(res.stdout.trim())
-                obj.optString("address", "").ifBlank {
-                    obj.optJSONObject("terminal")?.optString("address", "").orEmpty()
-                }
-            }.getOrDefault("").ifBlank { termName }
-            launchedIds.add(slot to address)
+            boundPairs.add(slot to session)
         }
 
-        // 2. Send each spawned bot its role-scoped prompt including sibling terminal addresses so
+        // 2. Send each bot its role-scoped prompt including sibling terminal addresses so
         //    all agents in the orbit can collaborate via `hc read` / `hc send` in the same project.
         val goal = sharedGoal.trim()
         if (goal.isNotEmpty()) {
-            val teammates = launchedIds.joinToString(", ") { (s, addr) ->
-                "${s.role.displayName}=$addr (${s.runtime.label})"
+            val teammates = boundPairs.joinToString(", ") { (s, sess) ->
+                "${s.role.displayName}=${sess.id} (${s.runtime.label})"
             }
-            for ((slot, addr) in launchedIds) {
+            for ((slot, sess) in boundPairs) {
                 val prompt = TeamOrbitHelper.buildCollaborativePrompt(
                     role = slot.role,
                     sharedGoal = goal,
                     workspacePath = normPath,
                     teammateSummary = teammates,
                 )
-                val sendCmd = "${HerdrCoreParser.shellQuote(bin)} send ${HerdrCoreParser.shellQuote(addr)} " +
+                val sendCmd = "${HerdrCoreParser.shellQuote(bin)} send ${HerdrCoreParser.shellQuote(sess.id)} " +
                     "${HerdrCoreParser.shellQuote(prompt)} --json"
                 client.exec(sendCmd, timeoutMs = 8_000L)
             }
         }
 
         val refreshed = refreshAgents().getOrDefault(_agents.value)
-        val addrSet = launchedIds.map { it.second }.toSet()
-        val matched = refreshed.filter { it.id in addrSet }
-        return Result.success(matched.ifEmpty { refreshed.takeLast(launchedIds.size) })
+        val refreshedById = refreshed.associateBy { it.id }
+        return Result.success(boundPairs.map { (_, sess) -> refreshedById[sess.id] ?: sess })
     }
 
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> {

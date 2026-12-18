@@ -155,6 +155,79 @@ class DemoAgentBackend(
         }
     }
 
+    override suspend fun ensureAgentPane(
+        workspacePath: String,
+        slot: OrbitSlotAssignment,
+        paneName: String,
+        botDisplayName: String,
+    ): Result<AgentSession> {
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~/Projects/spatial-agents" })
+        val liveAgents = _agents.value
+
+        slot.boundAgentId?.let { boundId ->
+            liveAgents.firstOrNull { it.id == boundId }?.let { existing ->
+                return Result.success(existing)
+            }
+        }
+
+        val cleanDesiredSlug = TeamOrbitHelper.sanitizeBotPaneName(paneName)
+        liveAgents.firstOrNull { agent ->
+            TeamOrbitHelper.normalizePath(agent.workspace.ifBlank { "~" }) == normPath &&
+                (agent.name.equals(paneName, ignoreCase = true) ||
+                    agent.name.equals(cleanDesiredSlug, ignoreCase = true))
+        }?.let { existing ->
+            return Result.success(existing)
+        }
+
+        val uniqueName = TeamOrbitHelper.sanitizeBotPaneName(
+            botDisplayName = paneName,
+            existingLiveNames = liveAgents.map { it.name }.toSet(),
+        )
+        val id = "pane-$uniqueName"
+        val cleanModel = slot.model?.trim()?.takeIf { it.isNotEmpty() }
+        val session = AgentSession(
+            id = id,
+            name = uniqueName,
+            role = slot.role.displayName,
+            workspace = normPath,
+            branch = "main",
+            model = cleanModel ?: slot.runtime.label,
+            status = AgentStatus.IDLE,
+            currentTask = "$botDisplayName standing by in $normPath",
+            updatedAtMs = clock(),
+        )
+        _agents.update { existing -> existing + session }
+        appendLog(id, LogLevel.INFO, "Opened pane '$uniqueName' for $botDisplayName (${slot.role.displayName}) in $normPath")
+        return Result.success(session)
+    }
+
+    override suspend fun closeOrbitSubagentPanes(
+        workspacePath: String,
+        boundAgentIds: List<String>,
+    ): Result<Int> {
+        val normPath = TeamOrbitHelper.normalizePath(workspacePath.ifBlank { "~/Projects/spatial-agents" })
+        val candidateIds = boundAgentIds.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (candidateIds.isEmpty()) return Result.success(0)
+
+        val toRemove = _agents.value
+            .filter { agent ->
+                agent.id in candidateIds &&
+                    TeamOrbitHelper.normalizePath(agent.workspace.ifBlank { "~" }) == normPath &&
+                    !agent.id.equals("orchestrator", ignoreCase = true) &&
+                    !agent.name.equals("orchestrator", ignoreCase = true) &&
+                    !agent.role.equals("orchestrator", ignoreCase = true)
+            }
+            .map { it.id }
+            .toSet()
+
+        if (toRemove.isEmpty()) return Result.success(0)
+        _agents.update { existing -> existing.filterNot { it.id in toRemove } }
+        for (id in toRemove) {
+            logFlows.remove(id)
+        }
+        return Result.success(toRemove.size)
+    }
+
     override suspend fun launchTeam(
         workspacePath: String,
         slots: List<OrbitSlotAssignment>,
@@ -172,23 +245,56 @@ class DemoAgentBackend(
             lowerGoal.contains("push") ||
             lowerGoal.contains("delete")
 
-        val teammateNames = slots.joinToString(", ") { "${it.role.displayName} (${it.runtime.label})" }
+        val teammateNames = slots.joinToString(", ") {
+            "${it.role.displayName} (${TeamOrbitHelper.formatSlotRuntimeSummary(it)})"
+        }
         val spawned = mutableListOf<AgentSession>()
         val now = clock()
 
         for ((idx, slot) in slots.withIndex()) {
-            val id = "team-${projectName.lowercase().replace(Regex("[^a-z0-9]"), "")}-${slot.role.id}"
+            val existingBound = slot.boundAgentId?.let { boundId -> findAgent(boundId) }
             val triggerApproval = needsGate && slot.role == AgentRolePreset.BUILDER
-            val session = AgentSession(
-                id = id,
-                name = "${slot.role.displayName} · $projectName",
+            val runtimeSummary = TeamOrbitHelper.formatSlotRuntimeSummary(slot)
+            val modelTag = slot.model?.trim()?.takeIf { it.isNotEmpty() }
+            val providerTag = slot.provider?.trim()?.takeIf { it.isNotEmpty() && !it.equals("auto", ignoreCase = true) }
+
+            val baseSession = if (existingBound != null) {
+                existingBound
+            } else {
+                val botDisplay = slot.botName?.trim()?.takeIf { it.isNotEmpty() }
+                val paneName = if (botDisplay != null) {
+                    TeamOrbitHelper.sanitizeBotPaneName(botDisplay, _agents.value.map { it.name }.toSet())
+                } else {
+                    "${slot.role.displayName} · $projectName"
+                }
+                val id = if (botDisplay != null) {
+                    "pane-$paneName"
+                } else {
+                    "team-${projectName.lowercase().replace(Regex("[^a-z0-9]"), "")}-${slot.role.id}"
+                }
+                AgentSession(
+                    id = id,
+                    name = paneName,
+                    role = slot.role.displayName,
+                    workspace = normPath,
+                    branch = "team/orbit",
+                    model = runtimeSummary,
+                    status = AgentStatus.RUNNING,
+                    currentTask = "",
+                    updatedAtMs = now + idx,
+                )
+            }
+
+            val id = baseSession.id
+            val session = baseSession.copy(
                 role = slot.role.displayName,
                 workspace = normPath,
-                branch = "team/orbit",
-                model = slot.runtime.label,
+                model = runtimeSummary,
                 status = if (triggerApproval) AgentStatus.NEEDS_APPROVAL else AgentStatus.RUNNING,
                 currentTask = if (triggerApproval) {
                     "Approval gate before applying: $goal"
+                } else if (modelTag != null || providerTag != null) {
+                    "${slot.role.shortDesc} [$runtimeSummary] — $goal"
                 } else {
                     "${slot.role.shortDesc} — $goal"
                 },
@@ -219,7 +325,8 @@ class DemoAgentBackend(
             if (triggerApproval) {
                 appendLog(id, LogLevel.WARN, "Paused for human approval before high-impact action")
             } else {
-                appendLog(id, LogLevel.STDOUT, "Coordinating live with orbit siblings…")
+                val launchCmd = TeamOrbitHelper.buildRuntimeLaunchArgs(slot.runtime, providerTag, modelTag).joinToString(" ")
+                appendLog(id, LogLevel.STDOUT, "Running `$launchCmd` — coordinating live with orbit siblings…")
             }
         }
 

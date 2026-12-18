@@ -142,6 +142,20 @@ class SwitchableAgentBackend(
     override suspend fun readFullHistory(agentId: String, lines: Int): Result<String> =
         activeBackend.readFullHistory(agentId, lines)
 
+    override suspend fun ensureAgentPane(
+        workspacePath: String,
+        slot: OrbitSlotAssignment,
+        paneName: String,
+        botDisplayName: String,
+    ): Result<AgentSession> =
+        activeBackend.ensureAgentPane(workspacePath, slot, paneName, botDisplayName)
+
+    override suspend fun closeOrbitSubagentPanes(
+        workspacePath: String,
+        boundAgentIds: List<String>,
+    ): Result<Int> =
+        activeBackend.closeOrbitSubagentPanes(workspacePath, boundAgentIds)
+
     override suspend fun launchTeam(
         workspacePath: String,
         slots: List<OrbitSlotAssignment>,
@@ -154,6 +168,9 @@ class SwitchableAgentBackend(
         includeHidden: Boolean,
     ): Result<RemoteFolderListing> =
         activeBackend.listFolders(path, includeHidden)
+
+    override suspend fun listModels(runtime: AgentRuntimeOption): Result<List<RuntimeModelOption>> =
+        activeBackend.listModels(runtime)
 
     override suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit> =
         activeBackend.sendPrompt(agentId, prompt)

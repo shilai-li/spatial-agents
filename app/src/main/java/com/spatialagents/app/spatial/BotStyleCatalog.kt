@@ -281,6 +281,12 @@ enum class BotStyleOption(
  */
 object BotStyleCatalog {
 
+    fun optionForAssetPath(assetPath: String): BotStyleOption? =
+        BotStyleOption.entries.firstOrNull { it.assetPath == assetPath }
+
+    fun cleanBotDisplayName(option: BotStyleOption): String =
+        option.displayName.replace(Regex("^\\d+\\.\\s*"), "").trim().ifEmpty { option.shortLabel }
+
     fun assetPathForRole(role: AgentRolePreset): String = when (role) {
         AgentRolePreset.ARCHITECT -> BotStyleOption.BLUE_CLOUD.assetPath!!
         AgentRolePreset.BUILDER -> BotStyleOption.PINK_ORB.assetPath!!

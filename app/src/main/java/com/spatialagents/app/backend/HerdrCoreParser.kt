@@ -3,6 +3,16 @@ package com.spatialagents.app.backend
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class HerdrAppSpace(
+    val id: String,
+    val name: String,
+    val folder: String,
+    val machine: String?,
+    val active: Boolean,
+    val terminalAddresses: Set<String>,
+    val terminalToPaneId: Map<String, String> = emptyMap(),
+)
+
 /**
  * Pure-Kotlin parser for `herdr-core` (`hc`) JSON outputs (`ls --json`, `get --json`,
  * `read --json`, and `events --json` lines) and POSIX shell argument quoting.
@@ -292,6 +302,112 @@ object HerdrCoreParser {
             slash == 0 -> "/"
             else -> norm.substring(0, slash)
         }
+    }
+
+    /**
+     * Parses tab-separated `<id>\t<displayName>` lines from `agy models`, skipping blank lines and
+     * status/header lines without tabs (such as `"Fetching available models..."`).
+     */
+    fun parseAgyModels(stdout: String): List<RuntimeModelOption> {
+        val seen = LinkedHashSet<String>()
+        return buildList {
+            for (rawLine in stdout.lineSequence()) {
+                val line = rawLine.trimEnd('\r')
+                if (line.isBlank() || !line.contains('\t')) continue
+                val parts = line.split('\t', limit = 2)
+                val id = parts[0].trim()
+                if (id.isEmpty() || !seen.add(id)) continue
+                val displayName = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { id }
+                add(
+                    RuntimeModelOption(
+                        id = id,
+                        displayName = displayName,
+                        provider = ModelProviderCatalog.inferProviderForModel(id),
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Parses `herdr-app ls` JSON into [HerdrAppSpace] records including all attached terminal addresses.
+     */
+    fun parseHerdrAppSpaces(json: String): List<HerdrAppSpace> {
+        val trimmed = json.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return runCatching {
+            val root = JSONObject(trimmed)
+            val spacesArr = root.optJSONArray("spaces") ?: return emptyList()
+            buildList {
+                for (i in 0 until spacesArr.length()) {
+                    val obj = spacesArr.optJSONObject(i) ?: continue
+                    val id = obj.optNullableString("id") ?: continue
+                    val name = obj.optNullableString("name").orEmpty()
+                    val folder = obj.optNullableString("folder").orEmpty()
+                    val machine = obj.optNullableString("machine")
+                    val active = obj.optBoolean("active", false)
+                    val addresses = LinkedHashSet<String>()
+                    val terminalToPane = LinkedHashMap<String, String>()
+                    val tabs = obj.optJSONArray("tabs")
+                    if (tabs != null) {
+                        for (t in 0 until tabs.length()) {
+                            val tabObj = tabs.optJSONObject(t) ?: continue
+                            val terminals = tabObj.optJSONArray("terminals") ?: continue
+                            for (k in 0 until terminals.length()) {
+                                val termObj = terminals.optJSONObject(k)
+                                val addr = termObj?.optNullableString("terminal")
+                                    ?: termObj?.optNullableString("address")
+                                if (addr != null) {
+                                    addresses.add(addr)
+                                    val paneId = termObj.optNullableString("pane")
+                                    if (paneId != null) {
+                                        terminalToPane[addr] = paneId
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    add(
+                        HerdrAppSpace(
+                            id = id,
+                            name = name,
+                            folder = folder,
+                            machine = machine,
+                            active = active,
+                            terminalAddresses = addresses,
+                            terminalToPaneId = terminalToPane,
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Extracts `"pane"` ID from `herdr-app do terminal.keep` JSON output, or `null` if absent.
+     */
+    fun parseHerdrAppKeepPaneId(json: String): String? {
+        val trimmed = json.trim()
+        if (trimmed.isEmpty()) return null
+        return runCatching { JSONObject(trimmed).optNullableString("pane") }.getOrNull()
+    }
+
+    /**
+     * Parses a `herdr-core get <addr> --json` object and returns `true` ONLY when `labels.bot` is
+     * non-blank AND `labels.role` is NOT `"orchestrator"` — protecting user-created unlabeled
+     * terminals and orchestrator panes from ever being closed by Clear Orbit.
+     */
+    fun isSpatialAgentsSubagentTerminalJson(json: String): Boolean {
+        val trimmed = json.trim()
+        if (trimmed.isEmpty()) return false
+        return runCatching {
+            val root = JSONObject(trimmed)
+            val terminalObj = root.optJSONObject("terminal") ?: root
+            val labels = terminalObj.optJSONObject("labels") ?: return false
+            val bot = labels.optNullableString("bot") ?: return false
+            val role = labels.optNullableString("role")
+            bot.isNotBlank() && !role.equals("orchestrator", ignoreCase = true)
+        }.getOrDefault(false)
     }
 
     /**

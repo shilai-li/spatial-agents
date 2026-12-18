@@ -653,14 +653,19 @@ class SwarmOrbit3DScene private constructor(
             slotRig.roleCrownRoot.enabled = false
             slotRig.statusBeaconRoot.enabled = false
 
-            val desiredAsset = BotStyleCatalog.resolveUniqueSubagentAssetPath(
-                selectedStyle = selectedBotStyle,
-                role = assignment.role,
-                usedAssets = usedModels,
-                agentId = boundAgent?.id,
-                agentName = boundAgent?.name,
-                agentRole = boundAgent?.role,
-            )
+            val desiredAsset = if (assignment.botAssetPath != null && assignment.botAssetPath !in usedModels) {
+                usedModels.add(assignment.botAssetPath)
+                assignment.botAssetPath
+            } else {
+                BotStyleCatalog.resolveUniqueSubagentAssetPath(
+                    selectedStyle = selectedBotStyle,
+                    role = assignment.role,
+                    usedAssets = usedModels,
+                    agentId = boundAgent?.id,
+                    agentName = boundAgent?.name,
+                    agentRole = boundAgent?.role,
+                )
+            }
             if (slotRig.podHandle == null || slotRig.loadedAssetPath != desiredAsset) {
                 slotRig.podHandle?.root?.let { oldRoot ->
                     oldRoot.removeFromParent()

@@ -60,6 +60,27 @@ interface AgentBackend {
         )
 
     /**
+     * Ensures a single live terminal pane exists for [slot] in [workspacePath], reusing any
+     * existing bound or same-workspace matching pane named [paneName] (1 bot = 1 pane).
+     */
+    suspend fun ensureAgentPane(
+        workspacePath: String,
+        slot: OrbitSlotAssignment,
+        paneName: String,
+        botDisplayName: String,
+    ): Result<AgentSession> =
+        Result.failure(UnsupportedOperationException("Single-pane spawn is not supported by this backend"))
+
+    /**
+     * Closes orbiting subagent terminal panes in [workspacePath] (leaving any orchestrator or
+     * user-created unlabeled panes untouched), returning the count of closed panes.
+     */
+    suspend fun closeOrbitSubagentPanes(
+        workspacePath: String,
+        boundAgentIds: List<String>,
+    ): Result<Int> = Result.success(0)
+
+    /**
      * Spawns and starts a coordinated multi-agent team in [workspacePath] for all roles placed
      * in the 3D orbit, returning the live [AgentSession]s bound to those slots.
      */
@@ -78,6 +99,13 @@ interface AgentBackend {
         includeHidden: Boolean = false,
     ): Result<RemoteFolderListing> =
         Result.failure(UnsupportedOperationException("Folder browsing is not supported by this backend"))
+
+    /**
+     * Lists available model options for [runtime] (dynamically queried when supported, falling
+     * back cleanly to [ModelProviderCatalog.curatedModels]).
+     */
+    suspend fun listModels(runtime: AgentRuntimeOption): Result<List<RuntimeModelOption>> =
+        Result.success(ModelProviderCatalog.curatedModels(runtime))
 
     suspend fun sendPrompt(agentId: String, prompt: String): Result<Unit>
     suspend fun approve(agentId: String): Result<Unit>

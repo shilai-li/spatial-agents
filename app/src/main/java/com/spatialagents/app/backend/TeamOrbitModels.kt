@@ -71,6 +71,10 @@ data class OrbitSlotAssignment(
     val role: AgentRolePreset,
     val runtime: AgentRuntimeOption,
     val boundAgentId: String? = null,
+    val provider: String? = null,
+    val model: String? = null,
+    val botName: String? = null,
+    val botAssetPath: String? = null,
 )
 
 data class ProjectWorkspaceGroup(
@@ -159,6 +163,10 @@ object TeamOrbitHelper {
         role: AgentRolePreset,
         runtime: AgentRuntimeOption,
         preferredSlot: Int = -1,
+        provider: String? = null,
+        model: String? = null,
+        botName: String? = null,
+        botAssetPath: String? = null,
     ): Pair<List<OrbitSlotAssignment?>, Int> {
         val slots = List(ORBIT_CAPACITY) { i -> current.getOrNull(i) }.toMutableList()
         val existingIdx = slots.indexOfFirst { it?.role == role }
@@ -175,10 +183,18 @@ object TeamOrbitHelper {
             return slots to -1
         }
 
+        val cleanProvider = provider?.trim()?.takeIf { it.isNotEmpty() && !it.equals("auto", ignoreCase = true) }
+        val cleanModel = model?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanBotName = botName?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanBotAssetPath = botAssetPath?.trim()?.takeIf { it.isNotEmpty() }
         slots[targetIdx] = OrbitSlotAssignment(
             slotIndex = targetIdx,
             role = role,
             runtime = runtime,
+            provider = cleanProvider,
+            model = cleanModel,
+            botName = cleanBotName,
+            botAssetPath = cleanBotAssetPath,
         )
         return slots to targetIdx
     }
@@ -186,12 +202,88 @@ object TeamOrbitHelper {
     fun autoFillFourTeam(
         current: List<OrbitSlotAssignment?>,
         runtime: AgentRuntimeOption,
+        provider: String? = null,
+        model: String? = null,
     ): List<OrbitSlotAssignment?> {
         var slots = List(ORBIT_CAPACITY) { i -> current.getOrNull(i) }
         for (role in AgentRolePreset.DEFAULT_FOUR) {
-            slots = assignRoleToOrbit(slots, role, runtime).first
+            slots = assignRoleToOrbit(
+                current = slots,
+                role = role,
+                runtime = runtime,
+                provider = provider,
+                model = model,
+            ).first
         }
         return slots
+    }
+
+    /**
+     * Builds the exact verified CLI launch argv for [runtime] with optional [provider] and [model].
+     *
+     * - `agy`: `["agy"]` + optional `["--model", model]` (never `--provider`, which `agy` rejects)
+     * - `hermes`: `["hermes"]` + optional `["--provider", provider]` + optional `["--model", model]`
+     * - `claude`: `["claude"]` + optional `["--model", model]`
+     * - `codex`: `["codex"]` + optional `["--model", model]`
+     */
+    fun buildRuntimeLaunchArgs(
+        runtime: AgentRuntimeOption,
+        provider: String?,
+        model: String?,
+    ): List<String> {
+        val cleanModel = model?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanProvider = provider?.trim()?.takeIf { it.isNotEmpty() && !it.equals("auto", ignoreCase = true) }
+        return when (runtime) {
+            AgentRuntimeOption.AGY -> buildList {
+                add("agy")
+                if (cleanModel != null) {
+                    add("--model")
+                    add(cleanModel)
+                }
+            }
+            AgentRuntimeOption.HERMES -> buildList {
+                add("hermes")
+                if (cleanProvider != null) {
+                    add("--provider")
+                    add(cleanProvider)
+                }
+                if (cleanModel != null) {
+                    add("--model")
+                    add(cleanModel)
+                }
+            }
+            AgentRuntimeOption.CLAUDE -> buildList {
+                add("claude")
+                if (cleanModel != null) {
+                    add("--model")
+                    add(cleanModel)
+                }
+            }
+            AgentRuntimeOption.CODEX -> buildList {
+                add("codex")
+                if (cleanModel != null) {
+                    add("--model")
+                    add(cleanModel)
+                }
+            }
+        }
+    }
+
+    /**
+     * Compact 1-line summary of an [OrbitSlotAssignment]'s runtime, provider, and model
+     * (e.g. `"agy"`, `"agy · Neon High"`, or `"hermes · openrouter · Sonnet 4"`).
+     */
+    fun formatSlotRuntimeSummary(slot: OrbitSlotAssignment): String {
+        val cleanProvider = slot.provider?.trim()?.takeIf { it.isNotEmpty() && !it.equals("auto", ignoreCase = true) }
+        val cleanModel = slot.model?.trim()?.takeIf { it.isNotEmpty() }
+        val parts = mutableListOf(slot.runtime.label)
+        if (cleanProvider != null && (slot.runtime == AgentRuntimeOption.HERMES || cleanModel == null)) {
+            parts += cleanProvider
+        }
+        if (cleanModel != null) {
+            parts += ModelProviderCatalog.shortModelLabel(cleanModel)
+        }
+        return parts.joinToString(" · ")
     }
 
     fun removeSlot(current: List<OrbitSlotAssignment?>, slotIndex: Int): List<OrbitSlotAssignment?> {
@@ -223,6 +315,37 @@ object TeamOrbitHelper {
             .replace(Regex("[^a-z0-9_-]"), "-")
             .trim('-', '_')
         return raw.take(32).ifBlank { roleId }
+    }
+
+    /**
+     * Converts a human 3D bot label (e.g. `"Orange Triangle"`) into a valid `herdr-core` `--name`
+     * slug (`1..32` chars of `[a-z0-9_-]`), guaranteeing uniqueness against [existingLiveNames]
+     * (case-insensitive) by appending `-2`, `-3`, ... while keeping total length `<= 32`.
+     */
+    fun sanitizeBotPaneName(
+        botDisplayName: String,
+        existingLiveNames: Set<String> = emptySet(),
+    ): String {
+        val raw = botDisplayName
+            .lowercase()
+            .replace(Regex("[^a-z0-9_-]+"), "-")
+            .trim('-', '_')
+        val base = raw.take(32).trimEnd('-', '_').ifBlank { "agent-bot" }
+        val existingLower = existingLiveNames.map { it.lowercase() }.toSet()
+        if (base !in existingLower) {
+            return base
+        }
+        var suffixNum = 2
+        while (true) {
+            val suffix = "-$suffixNum"
+            val maxBaseLen = (32 - suffix.length).coerceAtLeast(1)
+            val trimmedBase = base.take(maxBaseLen).trimEnd('-', '_').ifBlank { "bot" }
+            val candidate = "$trimmedBase$suffix"
+            if (candidate !in existingLower) {
+                return candidate
+            }
+            suffixNum++
+        }
     }
 
     fun buildCollaborativePrompt(

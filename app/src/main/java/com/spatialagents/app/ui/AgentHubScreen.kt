@@ -65,12 +65,14 @@ import com.spatialagents.app.backend.DemoTourPhase
 import com.spatialagents.app.backend.DemoTourState
 import com.spatialagents.app.backend.GuidedDemoScript
 import com.spatialagents.app.backend.LowQuotaPolicy
+import com.spatialagents.app.backend.ModelProviderCatalog
 import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.ProjectWorkspaceGroup
 import com.spatialagents.app.backend.QuotaHealth
 import com.spatialagents.app.backend.SwitchableAgentBackend
 import com.spatialagents.app.backend.TeamOrbitHelper
 import com.spatialagents.app.spatial.AbstractSculptureCatalog
+import com.spatialagents.app.spatial.BotStyleCatalog
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.CoreSculptureOption
@@ -89,6 +91,8 @@ private enum class RightColumnTab {
     ROLE_ORBIT,
     PROJECT_PANES,
 }
+
+private data class ModelPickerTarget(val slotIndex: Int?)
 
 @Composable
 fun AgentHubScreen(
@@ -148,10 +152,15 @@ fun AgentHubScreen(
     var showHostDialog by remember { mutableStateOf(false) }
     var showBotStyleDialog by remember { mutableStateOf(false) }
     var showWorkspaceDialog by remember { mutableStateOf(false) }
+    var modelPickerTarget by remember { mutableStateOf<ModelPickerTarget?>(null) }
     var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
     var selectedWorkspacePath by remember { mutableStateOf("") }
     var selectedRuntime by remember { mutableStateOf(AgentRuntimeOption.AGY) }
+    var selectedProviderByRuntime by remember { mutableStateOf<Map<AgentRuntimeOption, String?>>(emptyMap()) }
+    var selectedModelByRuntime by remember { mutableStateOf<Map<AgentRuntimeOption, String?>>(emptyMap()) }
+    val selectedProvider = selectedProviderByRuntime[selectedRuntime]
+    val selectedModel = selectedModelByRuntime[selectedRuntime]
     var rightTab by remember { mutableStateOf(RightColumnTab.ROLE_ORBIT) }
     var missionGoal by remember { mutableStateOf("Build & verify feature end-to-end with tests and spatial UX review") }
     var isLaunchingTeam by remember { mutableStateOf(false) }
@@ -159,6 +168,7 @@ fun AgentHubScreen(
     var focusedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     val orbitByWorkspace = remember { mutableStateMapOf<String, List<OrbitSlotAssignment?>>() }
+    val orbitClearEpochByWorkspace = remember { mutableStateMapOf<String, Int>() }
 
     var orbitStageBounds by remember { mutableStateOf(Rect.Zero) }
     var draggedRole by remember { mutableStateOf<AgentRolePreset?>(null) }
@@ -182,6 +192,14 @@ fun AgentHubScreen(
     val isDemoMode = connectionState.mode == BackendMode.DEMO
     val agentsById = remember(agents) { agents.associateBy { it.id } }
 
+    // Reset stale orbit assignments whenever switching between Demo Mode and Live SSH
+    LaunchedEffect(connectionState.mode) {
+        orbitByWorkspace.clear()
+        orbitClearEpochByWorkspace.clear()
+        focusedSlotIndex = null
+        selectedWorkspacePath = ""
+    }
+
     val workspaceGroups = remember(agents, customWorkspacePaths) {
         TeamOrbitHelper.groupByWorkspace(agents, customWorkspacePaths)
     }
@@ -196,26 +214,46 @@ fun AgentHubScreen(
         workspaceGroups.firstOrNull { it.path == selectedWorkspacePath }
             ?: workspaceGroups.firstOrNull()
     }
-    val activeWorkspacePath = activeWorkspace?.path ?: "~/Projects/spatial-agents"
+    val activeWorkspacePath = activeWorkspace?.path ?: if (isDemoMode) "~/Projects/spatial-agents" else "~"
     val workspaceAgents = activeWorkspace?.agents ?: emptyList()
 
-    LaunchedEffect(activeWorkspacePath, workspaceAgents) {
+    LaunchedEffect(activeWorkspacePath, workspaceAgents, isDemoMode) {
         if (activeWorkspacePath.isNotBlank() && !orbitByWorkspace.containsKey(activeWorkspacePath)) {
-            val seeded = MutableList<OrbitSlotAssignment?>(TeamOrbitHelper.ORBIT_CAPACITY) { null }
-            val usedRoles = mutableSetOf<AgentRolePreset>()
-            for ((idx, agent) in workspaceAgents.take(TeamOrbitHelper.ORBIT_CAPACITY).withIndex()) {
-                val role = inferRolePreset(agent, usedRoles)
-                usedRoles.add(role)
-                seeded[idx] = OrbitSlotAssignment(
-                    slotIndex = idx,
-                    role = role,
-                    runtime = inferRuntimeOption(agent),
-                    boundAgentId = agent.id,
-                )
-            }
-            orbitByWorkspace[activeWorkspacePath] = seeded
-            if (focusedSlotIndex == null && seeded.any { it != null }) {
-                focusedSlotIndex = seeded.indexOfFirst { it != null }
+            if (isDemoMode) {
+                val seeded = MutableList<OrbitSlotAssignment?>(TeamOrbitHelper.ORBIT_CAPACITY) { null }
+                val usedRoles = mutableSetOf<AgentRolePreset>()
+                val usedAssets = mutableSetOf(BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle))
+                for ((idx, agent) in workspaceAgents.take(TeamOrbitHelper.ORBIT_CAPACITY).withIndex()) {
+                    val role = inferRolePreset(agent, usedRoles)
+                    usedRoles.add(role)
+                    val botAsset = BotStyleCatalog.resolveUniqueSubagentAssetPath(
+                        selectedStyle = selectedBotStyle,
+                        role = role,
+                        usedAssets = usedAssets,
+                        agentId = agent.id,
+                        agentName = agent.name,
+                        agentRole = agent.role,
+                    )
+                    val botDisplay = BotStyleCatalog.optionForAssetPath(botAsset)
+                        ?.let { BotStyleCatalog.cleanBotDisplayName(it) }
+                        ?: role.displayName
+                    seeded[idx] = OrbitSlotAssignment(
+                        slotIndex = idx,
+                        role = role,
+                        runtime = inferRuntimeOption(agent),
+                        boundAgentId = agent.id,
+                        botName = botDisplay,
+                        botAssetPath = botAsset,
+                    )
+                }
+                orbitByWorkspace[activeWorkspacePath] = seeded
+                if (focusedSlotIndex == null && seeded.any { it != null }) {
+                    focusedSlotIndex = seeded.indexOfFirst { it != null }
+                }
+            } else {
+                // Default Live SSH = ONLY the 1 Center Orchestrator (0 outer subagents).
+                // Existing unrelated SSH terminals remain accessible in Panes (N).
+                orbitByWorkspace[activeWorkspacePath] = List(TeamOrbitHelper.ORBIT_CAPACITY) { null }
             }
         }
     }
@@ -236,9 +274,6 @@ fun AgentHubScreen(
     }
     val worstQuotaHealth = remember(quotaState, activeRuntimes) {
         quotaState.worstHealth(activeRuntimes)
-    }
-    val allWorstQuotaHealth = remember(quotaState) {
-        quotaState.worstHealth()
     }
     val rawLowQuotaSlotIndex = remember(currentSlots, quotaState) {
         currentSlots.indexOfFirst { slot ->
@@ -271,8 +306,10 @@ fun AgentHubScreen(
         val updated = existing.mapIndexed { idx, slot ->
             when {
                 slot == null -> null
-                req.fromRuntime != null && slot.runtime == req.fromRuntime -> slot.copy(runtime = req.newRuntime)
-                idx == req.slotIndex -> slot.copy(runtime = req.newRuntime)
+                req.fromRuntime != null && slot.runtime == req.fromRuntime ->
+                    slot.copy(runtime = req.newRuntime, provider = null, model = null)
+                idx == req.slotIndex ->
+                    slot.copy(runtime = req.newRuntime, provider = null, model = null)
                 else -> slot
             }
         }
@@ -287,7 +324,11 @@ fun AgentHubScreen(
             val best = quotaState.bestFallback(slot.runtime) ?: return@LaunchedEffect
             if (best.remainingPercent > currentQuota.remainingPercent) {
                 val updated = currentSlots.mapIndexed { idx, s ->
-                    if (idx == rawLowQuotaSlotIndex && s != null) s.copy(runtime = best.runtime) else s
+                    if (idx == rawLowQuotaSlotIndex && s != null) {
+                        s.copy(runtime = best.runtime, provider = null, model = null)
+                    } else {
+                        s
+                    }
                 }
                 orbitByWorkspace[activeWorkspacePath] = updated
                 statusBanner = "Auto-switched ${slot.role.displayName} from ${slot.runtime.label} → ${best.runtime.label} (${best.remainingPercent}% left)."
@@ -318,24 +359,104 @@ fun AgentHubScreen(
         orbitByWorkspace[activeWorkspacePath] = next
     }
 
-    fun addRoleToOrbit(role: AgentRolePreset) {
-        val (updated, assignedIdx) = TeamOrbitHelper.assignRoleToOrbit(
-            current = currentSlots,
+    fun assignUniqueRoleSlot(
+        current: List<OrbitSlotAssignment?>,
+        role: AgentRolePreset,
+    ): Pair<List<OrbitSlotAssignment?>, Int> {
+        val usedAssets = mutableSetOf(BotStyleCatalog.resolveOrchestratorAssetPath(selectedBotStyle))
+        for (existing in current) {
+            if (existing != null) {
+                val existingAsset = existing.botAssetPath ?: BotStyleCatalog.resolveUniqueSubagentAssetPath(
+                    selectedStyle = selectedBotStyle,
+                    role = existing.role,
+                    usedAssets = usedAssets,
+                )
+                usedAssets.add(existingAsset)
+            }
+        }
+        val botAsset = BotStyleCatalog.resolveUniqueSubagentAssetPath(
+            selectedStyle = selectedBotStyle,
+            role = role,
+            usedAssets = usedAssets,
+        )
+        val botDisplay = BotStyleCatalog.optionForAssetPath(botAsset)
+            ?.let { BotStyleCatalog.cleanBotDisplayName(it) }
+            ?: role.displayName
+        return TeamOrbitHelper.assignRoleToOrbit(
+            current = current,
             role = role,
             runtime = selectedRuntime,
+            provider = selectedProvider,
+            model = selectedModel,
+            botName = botDisplay,
+            botAssetPath = botAsset,
         )
+    }
+
+    fun addRoleToOrbit(role: AgentRolePreset) {
+        val wasAlreadyPresent = currentSlots.any { it?.role == role }
+        val (updated, assignedIdx) = assignUniqueRoleSlot(currentSlots, role)
         if (assignedIdx >= 0) {
             setCurrentSlots(updated)
             focusedSlotIndex = assignedIdx
-            statusBanner = "Orchestrator grew neural wire to ${role.displayName} (${selectedRuntime.label}) in Slot ${assignedIdx + 1}."
+            val targetSlot = updated[assignedIdx]!!
+            val botDisplay = targetSlot.botName ?: role.displayName
+            val assignedSummary = TeamOrbitHelper.formatSlotRuntimeSummary(targetSlot)
             NeuralChoreographyController.firePulse(
                 fromSlot = -1,
                 toSlot = assignedIdx,
-                routeLabel = "Orchestrator ──⚡──▶ ${role.displayName}",
-                message = "spawn & wire ${role.displayName.lowercase()} (${selectedRuntime.label})",
+                routeLabel = "Orchestrator ──⚡──▶ $botDisplay",
+                message = "spawn & wire ${role.displayName.lowercase()} ($assignedSummary)",
                 accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                 accentHex = 0xFF16A34AL,
             )
+            if (!wasAlreadyPresent && !isDemoMode && connectionState.connected) {
+                val targetWorkspace = activeWorkspacePath
+                val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                val paneSlug = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
+                statusBanner = "Opening pane '$paneSlug' for $botDisplay (${role.displayName})…"
+                coroutineScope.launch {
+                    backend.ensureAgentPane(
+                        workspacePath = targetWorkspace,
+                        slot = targetSlot,
+                        paneName = paneSlug,
+                        botDisplayName = botDisplay,
+                    ).onSuccess { session ->
+                        val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                        if (currentEpoch != spawnEpoch) {
+                            // Clear Orbit was clicked while this spawn was in flight — close stale pane immediately
+                            backend.closeOrbitSubagentPanes(targetWorkspace, listOf(session.id))
+                            return@onSuccess
+                        }
+                        val latest = orbitByWorkspace[targetWorkspace]
+                        if (latest != null && latest.getOrNull(assignedIdx)?.role == role) {
+                            val updatedWithBound = latest.mapIndexed { idx, s ->
+                                if (idx == assignedIdx && s != null) {
+                                    s.copy(boundAgentId = session.id)
+                                } else {
+                                    s
+                                }
+                            }
+                            orbitByWorkspace[targetWorkspace] = updatedWithBound
+                            val resolvedWs = TeamOrbitHelper.normalizePath(session.workspace)
+                            if (targetWorkspace == "~" && resolvedWs.isNotEmpty() && resolvedWs != "~") {
+                                if (orbitByWorkspace[resolvedWs]?.none { it != null } != false) {
+                                    orbitByWorkspace[resolvedWs] = updatedWithBound
+                                }
+                                selectedWorkspacePath = resolvedWs
+                            }
+                        }
+                        statusBanner = "Opened pane '${session.name}' for $botDisplay (${role.displayName})."
+                    }.onFailure { err ->
+                        val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                        if (currentEpoch == spawnEpoch) {
+                            statusBanner = "Added $botDisplay (pane not opened: ${err.message ?: "SSH error"})."
+                        }
+                    }
+                }
+            } else {
+                statusBanner = "Orchestrator grew neural wire to $botDisplay · ${role.displayName} ($assignedSummary) in Slot ${assignedIdx + 1}."
+            }
         } else {
             statusBanner = "All 4 specialist slots are wired. Remove a bot or click Clear to solo."
         }
@@ -649,29 +770,40 @@ fun AgentHubScreen(
                         maxLines = 1,
                     )
                     CrystalBarDivider()
-                    val headerQuotaColor = quotaHealthColor(allWorstQuotaHealth)
-                    CrystalEyeButton(
-                        label = "⚡ ${quotaState.compactHeaderSummary()}",
-                        leadingDotColor = headerQuotaColor,
-                        contentColor = if (allWorstQuotaHealth == QuotaHealth.HEALTHY) {
-                            SpatialPalette.TextPrimary
-                        } else {
-                            headerQuotaColor
-                        },
-                        fontSize = 11.sp,
-                        height = 30.dp,
-                        horizontalPadding = 9.dp,
-                        onClick = onOpenAccountQuota,
-                        hoverKey = "header_account_quota",
-                    )
-                    CrystalBarDivider()
                     CrystalEyeButton(
                         label = "Clear Orbit",
                         contentColor = SpatialPalette.TextSecondary,
                         onClick = {
+                            val targetWorkspace = activeWorkspacePath
+                            val workspaceLabel = activeWorkspace?.name ?: activeWorkspacePath
+                            val boundIds = currentSlots.mapNotNull { it?.boundAgentId }.distinct()
+                            orbitClearEpochByWorkspace[targetWorkspace] =
+                                (orbitClearEpochByWorkspace[targetWorkspace] ?: 0) + 1
                             setCurrentSlots(List(TeamOrbitHelper.ORBIT_CAPACITY) { null })
                             focusedSlotIndex = null
-                            statusBanner = "Cleared orbital slots for ${activeWorkspace?.name ?: activeWorkspacePath}."
+                            if (!isDemoMode && connectionState.connected) {
+                                statusBanner = "Clearing orbit subagent panes for $workspaceLabel — keeping orchestrator…"
+                                coroutineScope.launch {
+                                    backend.closeOrbitSubagentPanes(targetWorkspace, boundIds)
+                                        .onSuccess { closed ->
+                                            statusBanner = if (closed > 0) {
+                                                "Cleared orbit — closed $closed subagent pane(s), orchestrator kept."
+                                            } else {
+                                                "Cleared orbit — only orchestrator pane remains."
+                                            }
+                                        }
+                                        .onFailure { err ->
+                                            statusBanner = "Cleared orbit slots (could not close pane: ${err.message ?: "SSH error"})."
+                                        }
+                                }
+                            } else {
+                                if (isDemoMode && boundIds.isNotEmpty()) {
+                                    coroutineScope.launch {
+                                        backend.closeOrbitSubagentPanes(targetWorkspace, boundIds)
+                                    }
+                                }
+                                statusBanner = "Cleared orbit for $workspaceLabel — only orchestrator remains."
+                            }
                         },
                         hoverKey = "clear_orbit",
                     )
@@ -898,7 +1030,7 @@ fun AgentHubScreen(
                             isTeamRunning = isTeamRunning,
                             isDragHovering = isDragHovering,
                             workspacePath = activeWorkspacePath,
-                            isOccluded = showHostDialog || showBotStyleDialog || showWorkspaceDialog,
+                            isOccluded = showHostDialog || showBotStyleDialog || showWorkspaceDialog || modelPickerTarget != null,
                             lowQuotaSlotIndex = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
                                 activeLowQuotaSlotIndex
                             } else {
@@ -1075,7 +1207,7 @@ fun AgentHubScreen(
                                             onClick = {
                                                 val updated = currentSlots.mapIndexed { idx, s ->
                                                     if (idx == activeLowQuotaSlotIndex && s != null) {
-                                                        s.copy(runtime = best.runtime)
+                                                        s.copy(runtime = best.runtime, provider = null, model = null)
                                                     } else {
                                                         s
                                                     }
@@ -1297,78 +1429,85 @@ fun AgentHubScreen(
                     HorizontalDivider(color = SpatialPalette.DividerColor)
 
                     if (rightTab == RightColumnTab.ROLE_ORBIT) {
-                        // Eye-focus-only CLI Runtime row (active in PICO blue #2563EB, no permanent pill boxes)
+                        // Eye-focus-only Orchestrator area: single clean Model choose button (runtime + provider + model inside dialog)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "AGENT CLI RUNTIME",
-                                color = SpatialPalette.TextMuted,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                for (rt in AgentRuntimeOption.entries) {
-                                    val q = quotaState.quotaFor(rt)
-                                    val health = quotaState.healthFor(rt)
-                                    val healthColor = quotaHealthColor(health)
-                                    val isSelected = rt == selectedRuntime
-                                    val frac = (q.remainingPercent.coerceIn(0, 100)) / 100f
-                                    CrystalEyeItemContainer(
-                                        selected = isSelected,
-                                        showSelectedCapsule = false,
-                                        cornerRadius = 14.dp,
-                                        hoverKey = "rt_${rt.cliName}",
+                                Text(
+                                    text = "ORCHESTRATOR",
+                                    color = SpatialPalette.TextMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "Center",
+                                    color = SpatialPalette.TextMuted,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+
+                            val cleanOrchProvider = selectedProvider?.trim()
+                                ?.takeIf { it.isNotEmpty() && !it.equals("auto", ignoreCase = true) }
+                            val cleanOrchModel = selectedModel?.trim()?.takeIf { it.isNotEmpty() }
+                            val orchSummary = buildList {
+                                add(selectedRuntime.label)
+                                if (cleanOrchProvider != null) add(cleanOrchProvider)
+                                if (cleanOrchModel != null) {
+                                    add(ModelProviderCatalog.shortModelLabel(cleanOrchModel))
+                                } else if (cleanOrchProvider == null) {
+                                    add("Default")
+                                }
+                            }.joinToString(" · ")
+
+                            CrystalEyeItemContainer(
+                                selected = false,
+                                cornerRadius = 14.dp,
+                                hoverKey = "orchestrator_model_${selectedRuntime.cliName}",
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { modelPickerTarget = ModelPickerTarget(slotIndex = null) },
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = orchSummary,
+                                        color = SpatialPalette.TextPrimary,
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f),
-                                        onClick = { selectedRuntime = rt },
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 3.dp, vertical = 5.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                                        ) {
-                                            Text(
-                                                text = "${rt.label} ${q.remainingPercent}%",
-                                                color = when {
-                                                    isSelected -> SpatialPalette.Accent
-                                                    health == QuotaHealth.CRITICAL || health == QuotaHealth.EXHAUSTED -> healthColor
-                                                    else -> SpatialPalette.TextPrimary
-                                                },
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 9.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(2.dp)
-                                                    .clip(RoundedCornerShape(999.dp))
-                                                    .background(Color(0x1A1C1E21))
-                                            ) {
-                                                if (frac > 0f) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxHeight()
-                                                            .fillMaxWidth(frac)
-                                                            .clip(RoundedCornerShape(999.dp))
-                                                            .background(healthColor)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
+                                    )
+                                    Text(
+                                        text = "Model ▾",
+                                        color = SpatialPalette.Accent,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
                             }
                         }
 
                         HorizontalDivider(color = SpatialPalette.DividerColor)
+
+                        Text(
+                            text = "SUBAGENTS",
+                            color = SpatialPalette.TextMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
 
                         // Draggable / Tappable Role Rows (ghost-on-glass; capsule revealed only on eye gaze)
                         LazyColumn(
@@ -1376,12 +1515,17 @@ fun AgentHubScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             items(AgentRolePreset.entries, key = { it.id }) { role ->
-                                val alreadyInOrbit = currentSlots.any { it?.role == role }
+                                val assignedSlot = currentSlots.firstOrNull { it?.role == role }
+                                val boundAgent = assignedSlot?.boundAgentId?.let { agentsById[it] }
                                 DraggableRoleRow(
                                     role = role,
                                     runtime = selectedRuntime,
-                                    inOrbit = alreadyInOrbit,
+                                    assignedSlot = assignedSlot,
+                                    boundAgent = boundAgent,
                                     onQuickAdd = { addRoleToOrbit(role) },
+                                    onConfigureModel = { slotIdx ->
+                                        modelPickerTarget = ModelPickerTarget(slotIndex = slotIdx)
+                                    },
                                     onDragStart = { startRootOffset ->
                                         draggedRole = role
                                         dragRootOffset = startRootOffset
@@ -1415,10 +1559,70 @@ fun AgentHubScreen(
                             fillWidth = true,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                val filled = TeamOrbitHelper.autoFillFourTeam(currentSlots, selectedRuntime)
+                                var filled = currentSlots
+                                val newlyAdded = mutableListOf<Pair<Int, OrbitSlotAssignment>>()
+                                for (role in AgentRolePreset.DEFAULT_FOUR) {
+                                    if (filled.none { it?.role == role }) {
+                                        val (next, idx) = assignUniqueRoleSlot(filled, role)
+                                        filled = next
+                                        if (idx >= 0) {
+                                            next[idx]?.let { newlyAdded.add(idx to it) }
+                                        }
+                                    }
+                                }
                                 setCurrentSlots(filled)
                                 focusedSlotIndex = 0
-                                statusBanner = "Auto-filled 4-bot team (${selectedRuntime.label}) in 3D orbit!"
+                                val summary = filled.firstOrNull()?.let { TeamOrbitHelper.formatSlotRuntimeSummary(it) }
+                                    ?: selectedRuntime.label
+                                if (!isDemoMode && connectionState.connected && newlyAdded.isNotEmpty()) {
+                                    val targetWorkspace = activeWorkspacePath
+                                    val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
+                                    statusBanner = "Opening ${newlyAdded.size} bot-named pane(s) in $targetWorkspace…"
+                                    coroutineScope.launch {
+                                        var openedCount = 0
+                                        var lastError: String? = null
+                                        for ((slotIdx, slot) in newlyAdded) {
+                                            if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) != spawnEpoch) {
+                                                break
+                                            }
+                                            val botDisplay = slot.botName ?: slot.role.displayName
+                                            val paneSlug = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
+                                            backend.ensureAgentPane(
+                                                workspacePath = targetWorkspace,
+                                                slot = slot,
+                                                paneName = paneSlug,
+                                                botDisplayName = botDisplay,
+                                            ).onSuccess { session ->
+                                                if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) != spawnEpoch) {
+                                                    backend.closeOrbitSubagentPanes(targetWorkspace, listOf(session.id))
+                                                    return@onSuccess
+                                                }
+                                                openedCount++
+                                                val latest = orbitByWorkspace[targetWorkspace]
+                                                if (latest != null && latest.getOrNull(slotIdx)?.role == slot.role) {
+                                                    orbitByWorkspace[targetWorkspace] = latest.mapIndexed { idx, s ->
+                                                        if (idx == slotIdx && s != null) {
+                                                            s.copy(boundAgentId = session.id)
+                                                        } else {
+                                                            s
+                                                        }
+                                                    }
+                                                }
+                                            }.onFailure { err ->
+                                                lastError = err.message ?: "SSH error"
+                                            }
+                                        }
+                                        if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) == spawnEpoch) {
+                                            statusBanner = if (lastError == null) {
+                                                "Opened $openedCount bot-named pane(s) for 4-bot team ($summary)."
+                                            } else {
+                                                "Opened $openedCount/${newlyAdded.size} pane(s) ($lastError)."
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    statusBanner = "Auto-filled 4-bot team ($summary) in 3D orbit!"
+                                }
                             },
                             hoverKey = "auto_fill_team",
                         )
@@ -1505,7 +1709,10 @@ fun AgentHubScreen(
                     onClick = {
                         if (isLaunchingTeam) return@CrystalEyeButton
                         val launchSlots = if (filledSlots.isEmpty()) {
-                            val auto = TeamOrbitHelper.autoFillFourTeam(currentSlots, selectedRuntime)
+                            var auto = currentSlots
+                            for (role in AgentRolePreset.DEFAULT_FOUR) {
+                                auto = assignUniqueRoleSlot(auto, role).first
+                            }
                             setCurrentSlots(auto)
                             auto.filterNotNull()
                         } else {
@@ -1661,6 +1868,56 @@ fun AgentHubScreen(
                 onDismiss = { showWorkspaceDialog = false },
             )
         }
+
+        val activePicker = modelPickerTarget
+        if (activePicker != null) {
+            val editingSlot = activePicker.slotIndex?.let { currentSlots.getOrNull(it) }
+            val pickerRuntime = editingSlot?.runtime ?: selectedRuntime
+            val pickerProvider = if (editingSlot != null) editingSlot.provider else selectedProvider
+            val pickerModel = if (editingSlot != null) editingSlot.model else selectedModel
+            val pickerTitle = if (editingSlot != null) {
+                "${editingSlot.role.displayName} · Runtime & Model"
+            } else {
+                "Orchestrator · Model"
+            }
+            ModelProviderPickerDialog(
+                title = pickerTitle,
+                initialRuntime = pickerRuntime,
+                initialProvider = pickerProvider,
+                initialModel = pickerModel,
+                allowRuntimeSwitch = true,
+                backend = backend,
+                onDismiss = { modelPickerTarget = null },
+                onApply = { chosenRuntime, chosenProvider, chosenModel ->
+                    val slotIdx = activePicker.slotIndex
+                    if (editingSlot != null && slotIdx != null) {
+                        val updated = currentSlots.mapIndexed { idx, s ->
+                            if (idx == slotIdx && s != null) {
+                                s.copy(
+                                    runtime = chosenRuntime,
+                                    provider = chosenProvider,
+                                    model = chosenModel,
+                                )
+                            } else {
+                                s
+                            }
+                        }
+                        setCurrentSlots(updated)
+                        val summary = updated[slotIdx]?.let { TeamOrbitHelper.formatSlotRuntimeSummary(it) }
+                            ?: chosenRuntime.label
+                        statusBanner = "Updated ${editingSlot.role.displayName} → $summary."
+                    } else {
+                        selectedRuntime = chosenRuntime
+                        selectedProviderByRuntime = selectedProviderByRuntime + (chosenRuntime to chosenProvider)
+                        selectedModelByRuntime = selectedModelByRuntime + (chosenRuntime to chosenModel)
+                        val provTxt = chosenProvider ?: "Auto"
+                        val modelTxt = chosenModel?.let { ModelProviderCatalog.shortModelLabel(it) } ?: "Default"
+                        statusBanner = "Orchestrator (${chosenRuntime.label}): $provTxt · $modelTxt."
+                    }
+                    modelPickerTarget = null
+                },
+            )
+        }
     }
 }
 
@@ -1799,8 +2056,13 @@ private fun OrbitSlotRow(
                         .background(accent)
                 )
                 Column(modifier = Modifier.weight(1f)) {
+                    val paneOrBotLabel = boundAgent?.name ?: slot.botName
                     Text(
-                        text = slot.role.displayName,
+                        text = if (paneOrBotLabel != null) {
+                            "$paneOrBotLabel · ${slot.role.displayName}"
+                        } else {
+                            slot.role.displayName
+                        },
                         color = if (isFocused) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                         fontSize = 11.sp,
                         fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
@@ -1808,7 +2070,7 @@ private fun OrbitSlotRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = boundAgent?.status?.label ?: slot.runtime.label,
+                        text = boundAgent?.status?.label ?: TeamOrbitHelper.formatSlotRuntimeSummary(slot),
                         color = SpatialPalette.TextMuted,
                         fontSize = 9.sp,
                         maxLines = 1,
@@ -1828,20 +2090,23 @@ private fun OrbitSlotRow(
 private fun DraggableRoleRow(
     role: AgentRolePreset,
     runtime: AgentRuntimeOption,
-    inOrbit: Boolean,
+    assignedSlot: OrbitSlotAssignment?,
+    boundAgent: AgentSession? = null,
     onQuickAdd: () -> Unit,
+    onConfigureModel: (slotIndex: Int) -> Unit,
     onDragStart: (Offset) -> Unit,
     onDragMove: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
 ) {
+    val inOrbit = assignedSlot != null
     val roleColor = Color(role.accentHex)
     var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
 
     CrystalEyeItemContainer(
         selected = inOrbit,
         showSelectedCapsule = false,
-        enabled = !inOrbit,
+        enabled = true,
         cornerRadius = 16.dp,
         hoverKey = "role_${role.id}_$inOrbit",
         modifier = Modifier
@@ -1862,14 +2127,20 @@ private fun DraggableRoleRow(
                     )
                 }
             },
-        onClick = onQuickAdd,
+        onClick = {
+            if (assignedSlot != null) {
+                onConfigureModel(assignedSlot.slotIndex)
+            } else {
+                onQuickAdd()
+            }
+        },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -1878,8 +2149,13 @@ private fun DraggableRoleRow(
                     .background(roleColor)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                val paneOrBotLabel = boundAgent?.name ?: assignedSlot?.botName
                 Text(
-                    text = role.displayName,
+                    text = if (assignedSlot != null && paneOrBotLabel != null) {
+                        "$paneOrBotLabel · ${role.displayName}"
+                    } else {
+                        role.displayName
+                    },
                     color = if (inOrbit) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = if (inOrbit) FontWeight.SemiBold else FontWeight.Medium,
@@ -1887,19 +2163,36 @@ private fun DraggableRoleRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = role.shortDesc,
+                    text = if (assignedSlot != null) {
+                        TeamOrbitHelper.formatSlotRuntimeSummary(assignedSlot)
+                    } else {
+                        role.shortDesc
+                    },
                     color = SpatialPalette.TextSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
+                    fontFamily = if (assignedSlot != null) FontFamily.Monospace else FontFamily.Default,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = if (inOrbit) "In Orbit" else "+ Add",
-                color = if (inOrbit) SpatialPalette.StatusRunning else SpatialPalette.Accent,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            if (assignedSlot != null) {
+                CrystalEyeButton(
+                    label = "Model",
+                    contentColor = SpatialPalette.Accent,
+                    fontSize = 11.sp,
+                    height = 26.dp,
+                    horizontalPadding = 8.dp,
+                    onClick = { onConfigureModel(assignedSlot.slotIndex) },
+                    hoverKey = "role_model_${role.id}_${assignedSlot.slotIndex}",
+                )
+            } else {
+                Text(
+                    text = "+ Add",
+                    color = SpatialPalette.Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
