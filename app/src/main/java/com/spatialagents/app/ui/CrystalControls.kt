@@ -240,6 +240,86 @@ fun CrystalBarDivider(modifier: Modifier = Modifier) {
 }
 
 /**
+ * Eye-focus-only `EN / 中文` language toggle button matching native PICO OS 6.3 Cloud Crystal rules:
+ * - Zero permanent button box or border at rest.
+ * - Active language rendered in crisp PICO blue (`SpatialPalette.Accent`, `FontWeight.Bold`);
+ *   inactive language and `/` divider rendered in muted ink (`SpatialPalette.TextMuted`).
+ * - Reveals frosted-white Cloud Crystal capsule (`Color(0xEBFFFFFF)`, `RoundedCornerShape(18.dp)`)
+ *   ONLY when eye-focused / hovered via compositor-level `SpatialHoverEffectGroup` + `spatialHoverEffect`.
+ */
+@Composable
+fun CrystalLanguageToggleButton(
+    language: AppLanguage,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 32.dp,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val hoverGroup = remember { SpatialHoverEffectGroup.obtain() }
+    val isEnglish = language == AppLanguage.ENGLISH
+    val isChinese = language == AppLanguage.CHINESE
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .width(IntrinsicSize.Max)
+            .clip(shape)
+            .spatialHoverEffectGroup(hoverGroup.behavior(SpatialHoverEffectGroup.Behavior.Trigger))
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .spatialHoverEffectGroup(hoverGroup.behavior(SpatialHoverEffectGroup.Behavior.TriggerAndResponder))
+                .spatialHoverEffect { ctx ->
+                    animation(tween(durationMillis = 120)) {
+                        alpha(if (ctx.isActive) 1f else 0f)
+                    }
+                }
+                .background(SpatialPalette.HoverCapsuleBg)
+        )
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BasicText(
+                text = "EN",
+                style = TextStyle(
+                    color = if (isEnglish) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    fontSize = 12.sp,
+                    fontWeight = if (isEnglish) FontWeight.Bold else FontWeight.Medium,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            )
+            BasicText(
+                text = "/",
+                style = TextStyle(
+                    color = SpatialPalette.TextMuted,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            )
+            BasicText(
+                text = "中文",
+                style = TextStyle(
+                    color = if (isChinese) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                    fontSize = 12.sp,
+                    fontWeight = if (isChinese) FontWeight.Bold else FontWeight.Medium,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+/**
  * Floating PICO OS 6.3 Cloud Crystal bottom control bar anchored strictly outside the bottom edge
  * of the main board (`BottomFront` + `TopCenter` + `24.dp` downward offset), matching gliff-space
  * and native PICO Settings 1:1.
@@ -259,6 +339,8 @@ fun HubControlAugment(
     onBotStyleClick: () -> Unit,
     onRoomModeClick: () -> Unit,
     contentAlpha: Float = 1f,
+    language: AppLanguage = currentAppLanguage(),
+    onToggleLanguage: () -> Unit = { AppLanguageController.toggle() },
 ) {
     Augment(
         anchor = NormalizedPoint3D.BottomFront,
@@ -279,14 +361,14 @@ fun HubControlAugment(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 CrystalEyeButton(
-                    label = "Demo",
+                    label = tr(language, "Demo", "演示"),
                     active = isDemoMode,
                     leadingDotColor = if (isDemoMode) SpatialPalette.StatusRunning else null,
                     onClick = onSelectDemo,
                     hoverKey = "aug_demo",
                 )
                 CrystalEyeButton(
-                    label = "Live SSH",
+                    label = tr(language, "Live SSH", "实时 SSH"),
                     active = !isDemoMode,
                     leadingDotColor = if (!isDemoMode) {
                         if (connected) SpatialPalette.StatusRunning else SpatialPalette.StatusApproval
@@ -298,13 +380,14 @@ fun HubControlAugment(
                 CrystalBarDivider()
 
                 CrystalEyeButton(
-                    label = hostLabel?.let { "Host: $it" } ?: "+ SSH Host",
+                    label = hostLabel?.let { tr(language, "Host: $it", "主机：$it") }
+                        ?: tr(language, "+ SSH Host", "+ SSH 主机"),
                     active = false,
                     onClick = onHostClick,
                     hoverKey = "aug_host",
                 )
                 CrystalEyeButton(
-                    label = "Bot: $botStyleLabel",
+                    label = tr(language, "Bot: $botStyleLabel", "外观：$botStyleLabel"),
                     active = false,
                     onClick = onBotStyleClick,
                     hoverKey = "aug_bot",
@@ -313,10 +396,17 @@ fun HubControlAugment(
                 CrystalBarDivider()
 
                 CrystalEyeButton(
-                    label = "✦ Room Mode",
+                    label = tr(language, "✦ Room Mode", "✦ 房间模式"),
                     active = false,
                     onClick = onRoomModeClick,
                     hoverKey = "aug_room",
+                )
+
+                CrystalBarDivider()
+
+                CrystalLanguageToggleButton(
+                    language = language,
+                    onToggle = onToggleLanguage,
                 )
             }
         }

@@ -54,6 +54,7 @@ fun WorkspacePickerDialog(
     onSelectWorkspace: (path: String, homePath: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     var currentPath by remember { mutableStateOf<String?>(null) }
     var includeHidden by remember { mutableStateOf(false) }
     var reloadNonce by remember { mutableIntStateOf(0) }
@@ -70,7 +71,7 @@ fun WorkspacePickerDialog(
             listing = fetched
             errorMessage = null
         }.onFailure { err ->
-            errorMessage = err.message ?: "Unable to list folders"
+            errorMessage = err.message ?: tr(lang, "Unable to list folders", "无法列出文件夹")
         }
         loading = false
     }
@@ -119,23 +120,23 @@ fun WorkspacePickerDialog(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = "Add Workspace",
+                        text = tr(lang, "Add Workspace", "添加工作空间"),
                         color = SpatialPalette.TextPrimary,
                         style = PicoTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = if (isDemoMode) {
-                            "Choose a simulated folder (Demo Mode)"
+                            tr(lang, "Choose a simulated folder (Demo Mode)", "选择模拟文件夹（演示模式）")
                         } else {
-                            "Choose a folder from your host"
+                            tr(lang, "Choose a remote folder over SSH", "通过 SSH 选择远程主机文件夹")
                         },
                         color = SpatialPalette.TextSecondary,
                         fontSize = 12.sp,
                     )
                 }
                 CrystalEyeButton(
-                    label = "Close",
+                    label = tr(lang, "Close", "关闭"),
                     contentColor = SpatialPalette.TextSecondary,
                     fontSize = 13.sp,
                     onClick = onDismiss,
@@ -173,7 +174,7 @@ fun WorkspacePickerDialog(
                     val activeListing = listing
                     if (activeListing != null && activeListing.currentPath != activeListing.homePath) {
                         CrystalEyeButton(
-                            label = "Home",
+                            label = tr(lang, "Home", "主目录"),
                             contentColor = SpatialPalette.TextPrimary,
                             fontSize = 11.5.sp,
                             height = 28.dp,
@@ -185,7 +186,7 @@ fun WorkspacePickerDialog(
                     val parent = activeListing?.parentPath
                     if (parent != null) {
                         CrystalEyeButton(
-                            label = "↑ Up",
+                            label = tr(lang, "↑ Up", "↑ 上级"),
                             contentColor = SpatialPalette.TextPrimary,
                             fontSize = 11.5.sp,
                             height = 28.dp,
@@ -195,7 +196,7 @@ fun WorkspacePickerDialog(
                         )
                     }
                     CrystalEyeButton(
-                        label = "Hidden",
+                        label = tr(lang, "Hidden", "隐藏项"),
                         active = includeHidden,
                         fontSize = 11.5.sp,
                         height = 28.dp,
@@ -204,7 +205,7 @@ fun WorkspacePickerDialog(
                         hoverKey = "ws_picker_hidden",
                     )
                     CrystalEyeButton(
-                        label = "Refresh",
+                        label = tr(lang, "Refresh", "刷新"),
                         contentColor = SpatialPalette.TextSecondary,
                         fontSize = 11.5.sp,
                         height = 28.dp,
@@ -235,7 +236,7 @@ fun WorkspacePickerDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "Loading folders…",
+                                text = tr(lang, "Loading folders…", "正在加载文件夹…"),
                                 color = SpatialPalette.TextSecondary,
                                 fontSize = 13.sp,
                             )
@@ -251,13 +252,13 @@ fun WorkspacePickerDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = errorMessage ?: "Unable to list folders",
+                                text = errorMessage ?: tr(lang, "Unable to list folders", "无法列出文件夹"),
                                 color = SpatialPalette.StatusError,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
                             )
                             CrystalEyeButton(
-                                label = "Retry",
+                                label = tr(lang, "Retry", "重试"),
                                 contentColor = SpatialPalette.Accent,
                                 fontSize = 12.5.sp,
                                 onClick = { reloadNonce++ },
@@ -274,7 +275,11 @@ fun WorkspacePickerDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "No subfolders here — tap Use This Folder below.",
+                                text = tr(
+                                    lang,
+                                    "No subfolders here — tap Use This Folder below.",
+                                    "当前目录无子文件夹 — 点击下方“使用此文件夹”。",
+                                ),
                                 color = SpatialPalette.TextSecondary,
                                 fontSize = 12.5.sp,
                             )
@@ -311,7 +316,11 @@ fun WorkspacePickerDialog(
                     modifier = Modifier.weight(1f),
                     placeholder = {
                         Text(
-                            text = "Or type a path (e.g. ~/Projects/my-app)",
+                            text = tr(
+                                lang,
+                                "Or type a path (e.g. ~/Projects/my-app)",
+                                "或手动输入路径（如 ~/Projects/my-app）",
+                            ),
                             color = SpatialPalette.TextMuted,
                             fontSize = 12.sp,
                         )
@@ -320,7 +329,7 @@ fun WorkspacePickerDialog(
                     colors = fieldColors,
                 )
                 CrystalEyeButton(
-                    label = "Use This Folder",
+                    label = tr(lang, "Use This Folder", "使用此文件夹"),
                     contentColor = SpatialPalette.Accent,
                     enabled = TeamOrbitHelper.normalizePath(candidatePath).isNotEmpty(),
                     fontSize = 12.5.sp,
@@ -386,7 +395,7 @@ private fun WorkspaceFolderRow(
                 }
             }
             CrystalEyeButton(
-                label = "Select",
+                label = tr("Select", "选择"),
                 contentColor = SpatialPalette.Accent,
                 fontSize = 11.5.sp,
                 height = 28.dp,

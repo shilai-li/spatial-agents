@@ -58,6 +58,7 @@ fun ModelProviderPickerDialog(
     onDismiss: () -> Unit,
     onApply: (runtime: AgentRuntimeOption, provider: String?, model: String?) -> Unit,
 ) {
+    val lang = currentAppLanguage()
     var runtime by remember(initialRuntime) { mutableStateOf(initialRuntime) }
     var selectedProvider by remember(initialRuntime, initialProvider) {
         mutableStateOf(
@@ -148,10 +149,26 @@ fun ModelProviderPickerDialog(
                         fontWeight = FontWeight.Bold,
                     )
                     val subtitle = when (runtime) {
-                        AgentRuntimeOption.AGY -> "Provider filters models · launches `agy --model <id>`"
-                        AgentRuntimeOption.HERMES -> "Launches `hermes --provider <p> --model <id>`"
-                        AgentRuntimeOption.CLAUDE -> "Launches `claude --model <id>`"
-                        AgentRuntimeOption.CODEX -> "Launches `codex --model <id>`"
+                        AgentRuntimeOption.AGY -> tr(
+                            lang,
+                            "Provider filters models · launches `agy --model <id>`",
+                            "供应商仅用于筛选模型 · 启动命令 `agy --model <id>`",
+                        )
+                        AgentRuntimeOption.HERMES -> tr(
+                            lang,
+                            "Launches `hermes --provider <p> --model <id>`",
+                            "启动命令 `hermes --provider <p> --model <id>`",
+                        )
+                        AgentRuntimeOption.CLAUDE -> tr(
+                            lang,
+                            "Launches `claude --model <id>`",
+                            "启动命令 `claude --model <id>`",
+                        )
+                        AgentRuntimeOption.CODEX -> tr(
+                            lang,
+                            "Launches `codex --model <id>`",
+                            "启动命令 `codex --model <id>`",
+                        )
                     }
                     Text(
                         text = subtitle,
@@ -162,7 +179,7 @@ fun ModelProviderPickerDialog(
                     )
                 }
                 CrystalEyeButton(
-                    label = "Close",
+                    label = tr(lang, "Close", "关闭"),
                     contentColor = SpatialPalette.TextSecondary,
                     fontSize = 13.sp,
                     onClick = onDismiss,
@@ -178,7 +195,7 @@ fun ModelProviderPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "RUNTIME",
+                        text = tr(lang, "RUNTIME", "运行时"),
                         color = SpatialPalette.TextMuted,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -223,14 +240,18 @@ fun ModelProviderPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "PROVIDER",
+                        text = tr(lang, "PROVIDER", "供应商"),
                         color = SpatialPalette.TextMuted,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     if (runtime == AgentRuntimeOption.HERMES || showCustomProvider) {
                         CrystalEyeButton(
-                            label = if (showCustomProvider) "Hide custom" else "Custom provider",
+                            label = if (showCustomProvider) {
+                                tr(lang, "Hide custom", "收起自定义")
+                            } else {
+                                tr(lang, "Custom provider", "自定义供应商")
+                            },
                             active = showCustomProvider,
                             fontSize = 11.sp,
                             height = 24.dp,
@@ -248,7 +269,7 @@ fun ModelProviderPickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CrystalEyeButton(
-                        label = "Auto",
+                        label = tr(lang, "Auto", "自动"),
                         active = selectedProvider == null && customProviderText.isBlank(),
                         fontSize = 12.sp,
                         height = 28.dp,
@@ -291,7 +312,11 @@ fun ModelProviderPickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
-                                text = "Custom provider slug (e.g. openrouter, bedrock)",
+                                text = tr(
+                                    lang,
+                                    "Custom provider slug (e.g. openrouter, bedrock)",
+                                    "自定义供应商标识（如 openrouter、bedrock）",
+                                ),
                                 color = SpatialPalette.TextMuted,
                                 fontSize = 11.5.sp,
                             )
@@ -334,20 +359,24 @@ fun ModelProviderPickerDialog(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
-                                text = "Default (CLI default)",
+                                text = tr(lang, "Default (CLI default)", "默认（CLI 默认模型）"),
                                 color = if (isDefaultSelected) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = if (isDefaultSelected) FontWeight.SemiBold else FontWeight.Medium,
                             )
                             Text(
-                                text = "Use ${runtime.label}'s configured default model",
+                                text = tr(
+                                    lang,
+                                    "Use ${runtime.label}'s configured default model",
+                                    "使用 ${runtime.label} 已配置的默认模型",
+                                ),
                                 color = SpatialPalette.TextSecondary,
                                 fontSize = 11.sp,
                             )
                         }
                         if (isDefaultSelected) {
                             Text(
-                                text = "Selected",
+                                text = tr(lang, "Selected", "已选"),
                                 color = SpatialPalette.Accent,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -364,7 +393,7 @@ fun ModelProviderPickerDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "Loading models…",
+                            text = tr(lang, "Loading models…", "正在加载模型…"),
                             color = SpatialPalette.TextSecondary,
                             fontSize = 12.5.sp,
                         )
@@ -459,7 +488,7 @@ fun ModelProviderPickerDialog(
                     modifier = Modifier.weight(1f),
                     placeholder = {
                         Text(
-                            text = "Or type custom model ID",
+                            text = tr(lang, "Or type custom model ID", "或输入自定义模型 ID"),
                             color = SpatialPalette.TextMuted,
                             fontSize = 12.sp,
                         )
@@ -468,7 +497,7 @@ fun ModelProviderPickerDialog(
                     colors = fieldColors,
                 )
                 CrystalEyeButton(
-                    label = "Apply",
+                    label = tr(lang, "Apply", "应用"),
                     contentColor = SpatialPalette.Accent,
                     fontSize = 13.sp,
                     height = 36.dp,

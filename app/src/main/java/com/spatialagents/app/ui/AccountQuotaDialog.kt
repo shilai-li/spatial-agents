@@ -68,6 +68,7 @@ fun AccountQuotaScreen(
     backend: SwitchableAgentBackend,
     onCloseWindow: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val quotaState by AccountQuotaController.state.collectAsState()
     val connectionState by backend.connectionState.collectAsState()
     val isDemoMode = connectionState.mode == BackendMode.DEMO
@@ -91,19 +92,19 @@ fun AccountQuotaScreen(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
-                    text = "Account Quota",
+                    text = tr(lang, "Account Quota", "账号额度"),
                     color = SpatialPalette.TextPrimary,
                     style = PicoTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Remaining CLI capacity & guardrails",
+                    text = tr(lang, "Remaining CLI capacity & guardrails", "CLI 剩余额度与保护策略"),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 12.sp,
                 )
             }
             CrystalEyeButton(
-                label = "Done",
+                label = tr(lang, "Done", "完成"),
                 contentColor = SpatialPalette.Accent,
                 fontSize = 13.sp,
                 onClick = onCloseWindow,
@@ -157,18 +158,23 @@ fun AccountQuotaScreen(
                                 maxLines = 1,
                             )
                             Text(
-                                text = "${quota.remainingPercent}% left",
+                                text = tr(lang, "${quota.remainingPercent}% left", "剩余 ${quota.remainingPercent}%"),
                                 color = healthColor,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                             )
                         }
+                        val resetText = AppStrings.quotaResetLabel(lang, quota.resetLabel)
                         val statusLine = if (isLowOrEmpty) {
-                            val tag = if (quota.remainingPercent <= 0) "Exhausted" else "Below ${quotaState.reserveFloorPercent}% reserve"
-                            "${quota.resetLabel} · $tag"
+                            val tag = if (quota.remainingPercent <= 0) {
+                                tr(lang, "Exhausted", "已耗尽")
+                            } else {
+                                tr(lang, "Below ${quotaState.reserveFloorPercent}% reserve", "低于 ${quotaState.reserveFloorPercent}% 预留线")
+                            }
+                            "$resetText · $tag"
                         } else {
-                            quota.resetLabel
+                            resetText
                         }
                         Text(
                             text = statusLine,
@@ -235,7 +241,11 @@ fun AccountQuotaScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "⚠ ${lowRuntime.label} paused · ${lowQuota.remainingPercent}%",
+                    text = tr(
+                        lang,
+                        "⚠ ${lowRuntime.label} paused · ${lowQuota.remainingPercent}%",
+                        "⚠ ${lowRuntime.label} 已暂停 · ${lowQuota.remainingPercent}%",
+                    ),
                     color = lowHealthColor,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -244,7 +254,7 @@ fun AccountQuotaScreen(
                     modifier = Modifier.weight(1f),
                 )
                 CrystalEyeButton(
-                    label = "Switch → ${fallback.runtime.label}",
+                    label = tr(lang, "Switch → ${fallback.runtime.label}", "切换 → ${fallback.runtime.label}"),
                     contentColor = SpatialPalette.StatusRunning,
                     fontSize = 11.5.sp,
                     height = 28.dp,
@@ -255,7 +265,11 @@ fun AccountQuotaScreen(
                             toRuntime = fallback.runtime,
                         )
                         NeuralChoreographyController.triggerCelebration(
-                            "Switched ${lowRuntime.label} → ${fallback.runtime.label}"
+                            tr(
+                                lang,
+                                "Switched ${lowRuntime.label} → ${fallback.runtime.label}",
+                                "已切换 ${lowRuntime.label} → ${fallback.runtime.label}",
+                            )
                         )
                     },
                     hoverKey = "quota_recovery_switch_${lowRuntime.cliName}_${fallback.runtime.cliName}",
@@ -276,7 +290,7 @@ fun AccountQuotaScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Reserve",
+                    text = tr(lang, "Reserve", "预留线"),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -305,7 +319,7 @@ fun AccountQuotaScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "When low",
+                    text = tr(lang, "When low", "低额度策略"),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -316,7 +330,7 @@ fun AccountQuotaScreen(
                 ) {
                     for (policy in LowQuotaPolicy.entries) {
                         CrystalEyeButton(
-                            label = policy.label,
+                            label = AppStrings.policyLabel(lang, policy),
                             active = quotaState.policy == policy,
                             fontSize = 11.5.sp,
                             height = 28.dp,
@@ -335,7 +349,7 @@ fun AccountQuotaScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Demo",
+                        text = tr(lang, "Demo", "演示预设"),
                         color = SpatialPalette.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -345,7 +359,7 @@ fun AccountQuotaScreen(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         CrystalEyeButton(
-                            label = "Healthy",
+                            label = tr(lang, "Healthy", "健康"),
                             contentColor = SpatialPalette.StatusRunning,
                             fontSize = 11.5.sp,
                             height = 28.dp,
@@ -397,6 +411,7 @@ fun AccountQuotaDialog(
     onAdjustProvider: (AgentRuntimeOption, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -428,19 +443,23 @@ fun AccountQuotaDialog(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = "Account Quota & Guardrails",
+                        text = tr(lang, "Account Quota & Guardrails", "账号额度与保护策略"),
                         color = SpatialPalette.TextPrimary,
                         style = PicoTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Track remaining CLI capacity across providers and avoid mid-task stalls.",
+                        text = tr(
+                            lang,
+                            "Track remaining CLI capacity across providers and avoid mid-task stalls.",
+                            "实时追踪各 CLI 供应商剩余额度，避免任务中途受限。",
+                        ),
                         color = SpatialPalette.TextSecondary,
                         fontSize = 12.sp,
                     )
                 }
                 CrystalEyeButton(
-                    label = "Done",
+                    label = tr(lang, "Done", "完成"),
                     contentColor = SpatialPalette.Accent,
                     fontSize = 13.sp,
                     onClick = onDismiss,
@@ -477,6 +496,7 @@ private fun AccountQuotaBodyContent(
     onAdjustProvider: (AgentRuntimeOption, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lang = currentAppLanguage()
     val providerPairs = AgentRuntimeOption.entries.chunked(2)
     val reserveOptions = listOf(10, 15, 20)
 
@@ -485,7 +505,7 @@ private fun AccountQuotaBodyContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
                 Text(
-                    text = "PROVIDER ACCOUNTS",
+                    text = tr(lang, "PROVIDER ACCOUNTS", "供应商账号"),
                     color = SpatialPalette.TextMuted,
                     style = PicoTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
@@ -520,7 +540,7 @@ private fun AccountQuotaBodyContent(
 
                 // Guardrails: Reserve Floor + Low-Quota Policy (eye-focus-only controls)
                 Text(
-                    text = "GUARDRAILS",
+                    text = tr(lang, "GUARDRAILS", "保护策略"),
                     color = SpatialPalette.TextMuted,
                     style = PicoTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
@@ -536,7 +556,7 @@ private fun AccountQuotaBodyContent(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = "Reserve Floor",
+                            text = tr(lang, "Reserve Floor", "预留线"),
                             color = SpatialPalette.TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -562,7 +582,7 @@ private fun AccountQuotaBodyContent(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = "Policy",
+                            text = tr(lang, "Policy", "策略"),
                             color = SpatialPalette.TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -570,7 +590,7 @@ private fun AccountQuotaBodyContent(
                         )
                         for (policy in LowQuotaPolicy.entries) {
                             CrystalEyeButton(
-                                label = policy.label,
+                                label = AppStrings.policyLabel(lang, policy),
                                 active = state.policy == policy,
                                 fontSize = 12.sp,
                                 height = 30.dp,
@@ -584,12 +604,21 @@ private fun AccountQuotaBodyContent(
 
                 Text(
                     text = when (state.policy) {
-                        LowQuotaPolicy.PAUSE_AND_ASK ->
-                            "Pause & Ask: highlights low-quota slots at or below ${state.reserveFloorPercent}% and offers 1-tap fallback switching."
-                        LowQuotaPolicy.WARN_ONLY ->
-                            "Warn Only: tints the header & 3D orbit amber/crimson without interrupting active slots."
-                        LowQuotaPolicy.AUTO_FALLBACK ->
-                            "Auto-Fallback: automatically routes slots at or below ${state.reserveFloorPercent}% to the healthiest available runtime."
+                        LowQuotaPolicy.PAUSE_AND_ASK -> tr(
+                            lang,
+                            "Pause & Ask: highlights low-quota slots at or below ${state.reserveFloorPercent}% and offers 1-tap fallback switching.",
+                            "暂停并询问：当额度低于或等于 ${state.reserveFloorPercent}% 时高亮提示并提供一键切换。",
+                        )
+                        LowQuotaPolicy.WARN_ONLY -> tr(
+                            lang,
+                            "Warn Only: tints the header & 3D orbit amber/crimson without interrupting active slots.",
+                            "仅提示：以琥珀/绯红色提示低额度，不中断当前运行槽位。",
+                        )
+                        LowQuotaPolicy.AUTO_FALLBACK -> tr(
+                            lang,
+                            "Auto-Fallback: automatically routes slots at or below ${state.reserveFloorPercent}% to the healthiest available runtime.",
+                            "自动切换：当额度低于或等于 ${state.reserveFloorPercent}% 时自动切换至最健康的可用运行时。",
+                        )
                     },
                     color = SpatialPalette.TextMuted,
                     fontSize = 11.sp,
@@ -605,7 +634,7 @@ private fun AccountQuotaBodyContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "DEMO QUICK-TEST SCENARIOS",
+                            text = tr(lang, "DEMO QUICK-TEST SCENARIOS", "演示快速预设"),
                             color = SpatialPalette.TextMuted,
                             style = PicoTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -615,7 +644,7 @@ private fun AccountQuotaBodyContent(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             CrystalEyeButton(
-                                label = "Healthy",
+                                label = tr(lang, "Healthy", "健康"),
                                 contentColor = SpatialPalette.StatusRunning,
                                 fontSize = 12.sp,
                                 height = 30.dp,
@@ -625,7 +654,7 @@ private fun AccountQuotaBodyContent(
                             )
                             CrystalBarDivider()
                             CrystalEyeButton(
-                                label = "Claude Low 10%",
+                                label = tr(lang, "Claude Low 10%", "Claude 低 10%"),
                                 contentColor = SpatialPalette.StatusApproval,
                                 fontSize = 12.sp,
                                 height = 30.dp,
@@ -657,13 +686,14 @@ private fun ProviderQuotaCard(
     onAdjust: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lang = currentAppLanguage()
     val healthColor = quotaHealthColor(health)
     val clampedFraction = (quota.remainingPercent.coerceIn(0, 100)) / 100f
     val healthTag = when (health) {
         QuotaHealth.HEALTHY -> null
-        QuotaHealth.WARNING -> "Low"
-        QuotaHealth.CRITICAL -> "Critical"
-        QuotaHealth.EXHAUSTED -> "Exhausted"
+        QuotaHealth.WARNING -> tr(lang, "Low", "偏低")
+        QuotaHealth.CRITICAL -> tr(lang, "Critical", "紧缺")
+        QuotaHealth.EXHAUSTED -> tr(lang, "Exhausted", "已耗尽")
     }
 
     Column(
@@ -760,7 +790,7 @@ private fun ProviderQuotaCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "${quota.primaryWindowLabel} · ${quota.resetLabel}",
+                    text = "${AppStrings.quotaWindowLabel(lang, quota.primaryWindowLabel)} · ${AppStrings.quotaResetLabel(lang, quota.resetLabel)}",
                     color = SpatialPalette.TextSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -768,7 +798,7 @@ private fun ProviderQuotaCard(
                 )
                 val secondaryText = buildString {
                     if (quota.secondaryWindowLabel != null && quota.secondaryRemainingPercent != null) {
-                        append("${quota.secondaryWindowLabel} ${quota.secondaryRemainingPercent}%")
+                        append("${AppStrings.quotaWindowLabel(lang, quota.secondaryWindowLabel)} ${quota.secondaryRemainingPercent}%")
                     }
                     if (!quota.creditSummary.isNullOrBlank()) {
                         if (isNotEmpty()) append(" · ")

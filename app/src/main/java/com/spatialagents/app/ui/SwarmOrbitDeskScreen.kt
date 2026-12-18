@@ -69,6 +69,7 @@ fun SwarmOrbitDeskScreen(
     onOpenAgentDetail: (String) -> Unit,
     onDockBack: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val agents by backend.agents.collectAsState()
@@ -204,8 +205,15 @@ fun SwarmOrbitDeskScreen(
                         )
                         Text(
                             text = when {
-                                pendingApprovalAgent != null -> "⚠ ${pendingApprovalAgent.name} needs decision"
-                                lowQuotaInfo != null -> "⚠ ${lowQuotaInfo.runtime.label} ${lowQuotaInfo.remainingPercent}% · ${lowQuotaInfo.resetLabel}"
+                                pendingApprovalAgent != null -> tr(
+                                    lang,
+                                    "⚠ ${pendingApprovalAgent.name} needs decision",
+                                    "⚠ ${pendingApprovalAgent.name} 需要处理",
+                                )
+                                lowQuotaInfo != null -> {
+                                    val resetTxt = AppStrings.quotaResetLabel(lang, lowQuotaInfo.resetLabel)
+                                    "⚠ ${lowQuotaInfo.runtime.label} ${lowQuotaInfo.remainingPercent}% · $resetTxt"
+                                }
                                 liveMessage != null -> liveMessage!!.routeLabel
                                 else -> "${snapshot.workspaceName} · 1+$activeCount"
                             },
@@ -236,7 +244,7 @@ fun SwarmOrbitDeskScreen(
                         if (pendingApprovalAgent != null) {
                             CrystalBarDivider()
                             CrystalEyeButton(
-                                label = "Approve",
+                                label = tr(lang, "Approve", "批准"),
                                 contentColor = SpatialPalette.StatusRunning,
                                 fontSize = 14.sp,
                                 height = 42.dp,
@@ -245,7 +253,11 @@ fun SwarmOrbitDeskScreen(
                                     coroutineScope.launch {
                                         backend.approve(pendingApprovalAgent.id)
                                         NeuralChoreographyController.triggerCelebration(
-                                            "Approved ${pendingApprovalAgent.name} from Desk!"
+                                            tr(
+                                                lang,
+                                                "Approved ${pendingApprovalAgent.name} from Desk!",
+                                                "已从桌面轨道批准 ${pendingApprovalAgent.name}！",
+                                            )
                                         )
                                     }
                                 },
@@ -254,7 +266,11 @@ fun SwarmOrbitDeskScreen(
                         } else if (lowQuotaSlot != null && lowQuotaFallback != null) {
                             CrystalBarDivider()
                             CrystalEyeButton(
-                                label = "Switch → ${lowQuotaFallback.runtime.label}",
+                                label = tr(
+                                    lang,
+                                    "Switch → ${lowQuotaFallback.runtime.label}",
+                                    "切换 → ${lowQuotaFallback.runtime.label}",
+                                ),
                                 contentColor = SpatialPalette.StatusRunning,
                                 fontSize = 14.sp,
                                 height = 42.dp,
@@ -264,8 +280,13 @@ fun SwarmOrbitDeskScreen(
                                         slotIndex = lowQuotaSlotIndex,
                                         newRuntime = lowQuotaFallback.runtime,
                                     )
+                                    val roleLabel = AppStrings.roleName(lang, lowQuotaSlot.role)
                                     NeuralChoreographyController.triggerCelebration(
-                                        "Switched ${lowQuotaSlot.role.displayName} → ${lowQuotaFallback.runtime.label} (${lowQuotaFallback.remainingPercent}%) from Desk!"
+                                        tr(
+                                            lang,
+                                            "Switched $roleLabel → ${lowQuotaFallback.runtime.label} (${lowQuotaFallback.remainingPercent}%) from Desk!",
+                                            "已从桌面轨道将 $roleLabel 切换至 ${lowQuotaFallback.runtime.label}（${lowQuotaFallback.remainingPercent}%）！",
+                                        )
                                     )
                                 },
                                 hoverKey = "desk_quota_switch_${lowQuotaSlotIndex}_${lowQuotaFallback.runtime.cliName}",
@@ -274,7 +295,7 @@ fun SwarmOrbitDeskScreen(
                         if (focusedAgent != null) {
                             CrystalBarDivider()
                             CrystalEyeButton(
-                                label = "Terminal",
+                                label = tr(lang, "Terminal", "终端"),
                                 contentColor = SpatialPalette.Accent,
                                 fontSize = 14.sp,
                                 height = 42.dp,
@@ -285,7 +306,7 @@ fun SwarmOrbitDeskScreen(
                         }
                         CrystalBarDivider()
                         CrystalEyeButton(
-                            label = "Dock Back",
+                            label = tr(lang, "Dock Back", "收回轨道"),
                             contentColor = SpatialPalette.TextSecondary,
                             fontSize = 14.sp,
                             height = 42.dp,

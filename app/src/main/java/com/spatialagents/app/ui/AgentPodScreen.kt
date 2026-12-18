@@ -80,6 +80,7 @@ fun AgentPodScreen(
     agentId: String,
     onClosePod: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val context = LocalContext.current
     val agents by backend.agents.collectAsState()
     val selectedBotStyle by BotStyleController.style.collectAsState()
@@ -232,7 +233,7 @@ fun AgentPodScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = agent?.name ?: agentId.ifBlank { "Agent Pod" },
+                                text = agent?.name ?: agentId.ifBlank { tr(lang, "Agent Pod", "代理舱") },
                                 color = SpatialPalette.TextPrimary,
                                 style = PicoTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
@@ -244,7 +245,7 @@ fun AgentPodScreen(
                         }
 
                         Text(
-                            text = agent?.currentTask ?: "Waiting for status…",
+                            text = agent?.currentTask ?: tr(lang, "Waiting for status…", "等待状态更新…"),
                             color = SpatialPalette.TextSecondary,
                             style = PicoTheme.typography.bodyMedium,
                             maxLines = 1,
@@ -257,9 +258,9 @@ fun AgentPodScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val inspectLabel = when {
-                                gazeState.isOpen -> "Hide Inspector"
-                                gazeState.isGazingInspect -> "Opening…"
-                                else -> "Inspect"
+                                gazeState.isOpen -> tr(lang, "Hide Inspector", "隐藏终端")
+                                gazeState.isGazingInspect -> tr(lang, "Opening…", "正在打开…")
+                                else -> tr(lang, "Inspect", "查看详情")
                             }
                             CrystalEyeButton(
                                 label = inspectLabel,
@@ -279,7 +280,7 @@ fun AgentPodScreen(
                             )
                             CrystalBarDivider()
                             CrystalEyeButton(
-                                label = if (audioMuted) "Muted" else "Audio On",
+                                label = if (audioMuted) tr(lang, "Muted", "已静音") else tr(lang, "Audio On", "音频开"),
                                 active = !audioMuted,
                                 contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
                                 onClick = { audioMuted = !audioMuted },
@@ -289,7 +290,7 @@ fun AgentPodScreen(
                             )
                             CrystalBarDivider()
                             CrystalEyeButton(
-                                label = "Close",
+                                label = tr(lang, "Close", "关闭"),
                                 contentColor = SpatialPalette.TextSecondary,
                                 onClick = onClosePod,
                                 fontSize = 14.sp,
@@ -313,9 +314,13 @@ fun AgentPodScreen(
                     }
 
                     val hintText = when {
-                        gazeState.isPinnedOpen -> "Pinned open"
-                        gazeState.remainingAutoHideSeconds != null -> "Auto-hide ${gazeState.remainingAutoHideSeconds}s"
-                        gazeState.isWatching -> "Gaze active"
+                        gazeState.isPinnedOpen -> tr(lang, "Pinned open", "已固定显示")
+                        gazeState.remainingAutoHideSeconds != null -> tr(
+                            lang,
+                            "Auto-hide ${gazeState.remainingAutoHideSeconds}s",
+                            "${gazeState.remainingAutoHideSeconds}秒后自动隐藏",
+                        )
+                        gazeState.isWatching -> tr(lang, "Gaze active", "眼动聚焦中")
                         else -> null
                     }
 

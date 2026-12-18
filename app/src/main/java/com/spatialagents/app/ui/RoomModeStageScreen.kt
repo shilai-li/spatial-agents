@@ -99,6 +99,7 @@ fun RoomModeStageScreen(
     onOpenAgentDetail: (String) -> Unit,
     onExitRoomMode: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val agents by backend.agents.collectAsState()
@@ -118,7 +119,9 @@ fun RoomModeStageScreen(
     }
 
     var sceneContent by remember { mutableStateOf<SpatialViewContent?>(null) }
-    var statusBanner by remember { mutableStateOf("Initializing MR Room Mode…") }
+    var statusBanner by remember {
+        mutableStateOf(tr(AppLanguageController.language.value, "Initializing MR Room Mode…", "正在初始化 MR 房间模式…"))
+    }
     var detectedSurfaces by remember { mutableStateOf<List<DetectedSurfaceInfo>>(emptyList()) }
     var selectedSurfaceUuid by remember { mutableStateOf<String?>(null) }
     var pinnedRecords by remember { mutableStateOf(anchorStore.loadAll()) }
@@ -216,15 +219,24 @@ fun RoomModeStageScreen(
     LaunchedEffect(Unit) {
         val grantedNow = SpatialPermissionHelper.refresh(context)
         if (!grantedNow) {
-            statusBanner = "SPATIAL_DATA permission required for wall/desk detection. Requesting…"
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "SPATIAL_DATA permission required for wall/desk detection. Requesting…",
+                "需要 SPATIAL_DATA 权限以识别墙面/桌面，正在申请…",
+            )
             SpatialPermissionHelper.requestPermission(context)
         }
     }
 
     // Start PlaneTrackingManager + restore saved WorldAnchors whenever permission & scene are ready.
     LaunchedEffect(hasPermission, sceneContent) {
+        val curLang = AppLanguageController.language.value
         if (!hasPermission) {
-            statusBanner = "Spatial data permission denied — tap 'Grant Permission' or pin in fallback space."
+            statusBanner = tr(
+                curLang,
+                "Spatial data permission denied — tap 'Grant Permission' or pin in fallback space.",
+                "未授予空间数据权限 — 点击“授予权限”或在备用空间锚定。",
+            )
             return@LaunchedEffect
         }
         val content = sceneContent ?: return@LaunchedEffect
@@ -239,12 +251,24 @@ fun RoomModeStageScreen(
                 selectedSurfaceUuid = mapped.first().uuid
             }
             statusBanner = if (mapped.isEmpty()) {
-                "Scanning room for walls, desks, and screens… (fallback pinning available)"
+                tr(
+                    curLang,
+                    "Scanning room for walls, desks, and screens… (fallback pinning available)",
+                    "正在扫描房间墙面、桌面与屏幕…（可使用备用空间锚定）",
+                )
             } else {
-                "Detected ${mapped.size} room surface(s) ready for pinning"
+                tr(
+                    curLang,
+                    "Detected ${mapped.size} room surface(s) ready for pinning",
+                    "已检测到 ${mapped.size} 个房间平面，可供锚定",
+                )
             }
         }.onFailure { err ->
-            statusBanner = "Plane tracking unavailable: ${err.message ?: "fallback mode active"}"
+            statusBanner = tr(
+                curLang,
+                "Plane tracking unavailable: ${err.message ?: "fallback mode active"}",
+                "平面追踪不可用：${err.message ?: "已启用备用模式"}",
+            )
         }
 
         // 2. Restore previously persisted WorldAnchors.
@@ -272,11 +296,19 @@ fun RoomModeStageScreen(
                                 restoredCount++
                             }
                             if (restoredCount > 0) {
-                                statusBanner = "Restored $restoredCount pinned agent(s) from room anchors"
+                                statusBanner = tr(
+                                    curLang,
+                                    "Restored $restoredCount pinned agent(s) from room anchors",
+                                    "已从房间空间锚点恢复 $restoredCount 个代理",
+                                )
                             }
                         }
                         is WorldTrackingResult.Error -> {
-                            statusBanner = "Anchor restore note: ${res.errorMessage}"
+                            statusBanner = tr(
+                                curLang,
+                                "Anchor restore note: ${res.errorMessage}",
+                                "锚点恢复提示：${res.errorMessage}",
+                            )
                         }
                     }
                 }
@@ -356,19 +388,35 @@ fun RoomModeStageScreen(
                             )
                             pinnedRecords = anchorStore.pin(record)
                             spawnOrMovePod(agent.id, agent.status, anchor.transform)
-                            statusBanner = "Pinned ${agent.name} to $surfaceLabel (anchor saved)"
+                            statusBanner = tr(
+                                AppLanguageController.language.value,
+                                "Pinned ${agent.name} to $surfaceLabel (anchor saved)",
+                                "已将 ${agent.name} 锚定至 $surfaceLabel（锚点已保存）",
+                            )
                             return@launch
                         }
                     }
                     is WorldTrackingResult.Error -> {
-                        statusBanner = "WorldAnchor failed (${created.errorMessage}); placed in local room space"
+                        statusBanner = tr(
+                            AppLanguageController.language.value,
+                            "WorldAnchor failed (${created.errorMessage}); placed in local room space",
+                            "空间锚点创建失败（${created.errorMessage}）；已放置在本地空间",
+                        )
                     }
                     null -> {
-                        statusBanner = "WorldTracking unavailable; placed ${agent.name} in local room space"
+                        statusBanner = tr(
+                            AppLanguageController.language.value,
+                            "WorldTracking unavailable; placed ${agent.name} in local room space",
+                            "空间追踪不可用；已将 ${agent.name} 放置在本地空间",
+                        )
                     }
                 }
             } else {
-                statusBanner = "No SPATIAL_DATA permission; placed ${agent.name} in local room space"
+                statusBanner = tr(
+                    AppLanguageController.language.value,
+                    "No SPATIAL_DATA permission; placed ${agent.name} in local room space",
+                    "未授予 SPATIAL_DATA 权限；已将 ${agent.name} 放置在本地空间",
+                )
             }
 
             // Graceful fallback placement in Stage space (works even without permission or scanned planes).
@@ -393,7 +441,11 @@ fun RoomModeStageScreen(
                     runCatching { WorldTrackingManager.removeAnchor(uuid) }
                 }
             }
-            statusBanner = "Unpinned agent $agentId"
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "Unpinned agent $agentId",
+                "已取消锚定代理 $agentId",
+            )
         }
     }
 
@@ -426,7 +478,11 @@ fun RoomModeStageScreen(
                     )
                     pinnedRecords = anchorStore.pin(record)
                     spawnOrMoveDeskOrbit(anchor.transform)
-                    statusBanner = "Pinned 3D Swarm Orbit onto $surfaceLabel (anchor saved)"
+                    statusBanner = tr(
+                        AppLanguageController.language.value,
+                        "Pinned 3D Swarm Orbit onto $surfaceLabel (anchor saved)",
+                        "已将 3D 蜂群轨道锚定至 $surfaceLabel（锚点已保存）",
+                    )
                     return@launch
                 }
             }
@@ -439,7 +495,11 @@ fun RoomModeStageScreen(
                     surfaceLabel = "$surfaceLabel (session)",
                 )
             )
-            statusBanner = "Placed 3D Swarm Orbit on $surfaceLabel"
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "Placed 3D Swarm Orbit on $surfaceLabel",
+                "已将 3D 蜂群轨道放置于 $surfaceLabel",
+            )
         }
     }
 
@@ -453,7 +513,11 @@ fun RoomModeStageScreen(
                     runCatching { WorldTrackingManager.removeAnchor(uuid) }
                 }
             }
-            statusBanner = "Unpinned 3D Swarm Orbit from desk"
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "Unpinned 3D Swarm Orbit from desk",
+                "已取消桌面 3D 蜂群轨道锚定",
+            )
         }
     }
 
@@ -471,7 +535,11 @@ fun RoomModeStageScreen(
             for (id in spawnedPods.keys.toList()) {
                 removePodEntity(id)
             }
-            statusBanner = "Cleared all room pins"
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "Cleared all room pins",
+                "已清除所有房间锚点",
+            )
         }
     }
 
@@ -539,7 +607,11 @@ fun RoomModeStageScreen(
                             val handle = spawnedPods[agent.id]
                             if (handle != null) {
                                 SpatialAudioAlerts.pingEntityForStatus(handle.root, agent.status)
-                                statusBanner = "Pinged ${agent.name} via 3D Spatial Audio"
+                                statusBanner = tr(
+                                    lang,
+                                    "Pinged ${agent.name} via 3D Spatial Audio",
+                                    "已通过 3D 空间音频呼叫 ${agent.name}",
+                                )
                             }
                         },
                         onClearAllPins = ::clearAllPins,
@@ -589,6 +661,7 @@ private fun RoomModeHudPanel(
     onInspectAgent: (String) -> Unit,
     onExitRoomMode: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val pinnedByAgent = remember(pinnedRecords) { pinnedRecords.associateBy { it.agentId } }
 
     Column(
@@ -609,13 +682,17 @@ private fun RoomModeHudPanel(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "MR Room Mode — Wall & Desk Pinning",
+                    text = tr(lang, "Full Space Room Mode (Mixed VST)", "全空间房间模式 (Mixed VST)"),
                     color = SpatialPalette.TextPrimary,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = statusBanner,
+                    text = "$statusBanner · " + tr(
+                        lang,
+                        "${pinnedRecords.size} / 1024 WorldAnchors",
+                        "${pinnedRecords.size} / 1024 空间锚点",
+                    ),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -628,7 +705,11 @@ private fun RoomModeHudPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CrystalEyeButton(
-                    label = if (isDeskOrbitPinned) "Unpin Desk Orbit" else "✦ Pin Orbit to Desk",
+                    label = if (isDeskOrbitPinned) {
+                        tr(lang, "Unpin Desk Orbit", "取消桌面轨道")
+                    } else {
+                        tr(lang, "✦ Pin Orbit to Desk", "✦ 锚定轨道至桌面")
+                    },
                     active = isDeskOrbitPinned,
                     contentColor = if (isDeskOrbitPinned) SpatialPalette.StatusApproval else SpatialPalette.Accent,
                     onClick = if (isDeskOrbitPinned) onUnpinDeskOrbit else onPinOrbitToDesk,
@@ -636,7 +717,11 @@ private fun RoomModeHudPanel(
                 )
                 CrystalBarDivider()
                 CrystalEyeButton(
-                    label = if (audioMuted) "Audio: OFF" else "3D Audio: ON",
+                    label = if (audioMuted) {
+                        tr(lang, "Audio: OFF", "音频：关")
+                    } else {
+                        tr(lang, "3D Audio: ON", "3D 音频：开")
+                    },
                     active = !audioMuted,
                     contentColor = if (audioMuted) SpatialPalette.TextMuted else SpatialPalette.Accent,
                     onClick = onToggleAudioMute,
@@ -645,7 +730,7 @@ private fun RoomModeHudPanel(
                 if (pinnedRecords.isNotEmpty()) {
                     CrystalBarDivider()
                     CrystalEyeButton(
-                        label = "Clear All (${pinnedRecords.size})",
+                        label = tr(lang, "Clear Pins (${pinnedRecords.size})", "清除锚点 (${pinnedRecords.size})"),
                         contentColor = SpatialPalette.StatusError,
                         onClick = onClearAllPins,
                         hoverKey = "mr_clear_all",
@@ -653,9 +738,14 @@ private fun RoomModeHudPanel(
                 }
                 CrystalBarDivider()
                 CrystalEyeButton(
-                    label = "Exit to Shared Space",
+                    label = tr(lang, "Exit Room Mode", "退出房间模式"),
                     onClick = onExitRoomMode,
                     hoverKey = "mr_exit",
+                )
+                CrystalBarDivider()
+                CrystalLanguageToggleButton(
+                    language = lang,
+                    onToggle = { AppLanguageController.toggle() },
                 )
             }
         }
@@ -677,14 +767,18 @@ private fun RoomModeHudPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Grant SPATIAL_DATA to detect real walls/desks and persist WorldAnchors.",
+                    text = tr(
+                        lang,
+                        "Grant SPATIAL_DATA to detect real walls/desks and persist WorldAnchors.",
+                        "请授予 SPATIAL_DATA 权限以识别真实墙面/桌面并持久化空间锚点。",
+                    ),
                     color = SpatialPalette.StatusApproval,
                     fontSize = 12.sp,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 CrystalEyeButton(
-                    label = "Grant Permission",
+                    label = tr(lang, "Grant Permission", "授予权限"),
                     contentColor = SpatialPalette.Accent,
                     onClick = onRequestPermission,
                     hoverKey = "mr_grant_perm",
@@ -699,14 +793,18 @@ private fun RoomModeHudPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Target Surface:",
+                text = tr(lang, "Target Surface:", "目标平面："),
                 color = SpatialPalette.TextSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             if (detectedSurfaces.isEmpty()) {
                 Text(
-                    text = "No WALL/TABLE/SCREEN planes detected yet (will pin in front space)",
+                    text = tr(
+                        lang,
+                        "No WALL/TABLE/SCREEN planes detected yet (will pin in front space)",
+                        "尚未检测到墙面/桌面/屏幕平面（将锚定在前方空间）",
+                    ),
                     color = SpatialPalette.TextMuted,
                     fontSize = 12.sp,
                 )
@@ -719,8 +817,14 @@ private fun RoomModeHudPanel(
                         surface.widthMeters,
                         surface.heightMeters,
                     )
+                    val localizedSurface = when (surface.surfaceKind) {
+                        PinSurfaceKind.WALL -> tr(lang, "Wall", "墙面")
+                        PinSurfaceKind.TABLE -> tr(lang, "Desk", "桌面")
+                        PinSurfaceKind.SCREEN -> tr(lang, "Screen", "屏幕")
+                        PinSurfaceKind.FALLBACK -> tr(lang, "Room Space", "房间空间")
+                    }
                     CrystalEyeButton(
-                        label = "${surface.surfaceKind.displayLabel} ($dims)",
+                        label = "$localizedSurface ($dims)",
                         active = selected,
                         fontSize = 11.sp,
                         height = 30.dp,
@@ -771,7 +875,11 @@ private fun RoomModeHudPanel(
                         }
                         Text(
                             text = if (pin != null) {
-                                "Pinned to ${pin.surfaceLabel} • ${agent.currentTask}"
+                                tr(
+                                    lang,
+                                    "Pinned to ${pin.surfaceLabel} • ${agent.currentTask}",
+                                    "已锚定至 ${pin.surfaceLabel} • ${agent.currentTask}",
+                                )
                             } else {
                                 agent.currentTask
                             },
@@ -788,20 +896,20 @@ private fun RoomModeHudPanel(
                     ) {
                         if (pin != null) {
                             CrystalEyeButton(
-                                label = "Ping 3D",
+                                label = tr(lang, "Ping 3D", "3D 呼叫"),
                                 contentColor = SpatialPalette.Accent,
                                 onClick = { onPingAgent(agent) },
                                 hoverKey = "mr_ping_${agent.id}",
                             )
                             CrystalEyeButton(
-                                label = "Unpin",
+                                label = tr(lang, "Unpin", "取消锚定"),
                                 contentColor = SpatialPalette.StatusError,
                                 onClick = { onUnpinAgent(agent.id) },
                                 hoverKey = "mr_unpin_${agent.id}",
                             )
                         } else {
                             CrystalEyeButton(
-                                label = "Pin to Wall/Desk",
+                                label = tr(lang, "Pin to Wall/Desk", "锚定至墙面/桌面"),
                                 contentColor = SpatialPalette.StatusRunning,
                                 onClick = { onPinAgent(agent) },
                                 hoverKey = "mr_pin_${agent.id}",
@@ -809,7 +917,7 @@ private fun RoomModeHudPanel(
                         }
                         CrystalBarDivider()
                         CrystalEyeButton(
-                            label = "Detail",
+                            label = tr(lang, "Terminal", "终端"),
                             onClick = { onInspectAgent(agent.id) },
                             hoverKey = "mr_detail_${agent.id}",
                         )

@@ -52,6 +52,7 @@ fun BotStylePickerDialog(
     onToggleRippleBase: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val featured = listOf(BotStyleOption.SWARM_BLOBS, BotStyleOption.CUTE_DOT)
     val blobPairs = BotStyleOption.ALL_BLOB_STYLES.chunked(2)
 
@@ -83,19 +84,23 @@ fun BotStylePickerDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "3D Bot & Sculpture Studio",
+                        text = tr(lang, "3D Bot & Sculpture Studio", "3D 机器人外观工坊"),
                         color = SpatialPalette.TextPrimary,
                         style = PicoTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Applies live to the 3D Hub Orbit, Desk Orbit, and MR Room Mode.",
+                        text = tr(
+                            lang,
+                            "Applies live to the 3D Hub Orbit, Desk Orbit, and MR Room Mode.",
+                            "实时应用于主窗口 3D 轨道、桌面轨道与 MR 房间模式。",
+                        ),
                         color = SpatialPalette.TextSecondary,
                         fontSize = 12.sp,
                     )
                 }
                 CrystalEyeButton(
-                    label = "Done",
+                    label = tr(lang, "Done", "完成"),
                     contentColor = SpatialPalette.Accent,
                     fontSize = 13.sp,
                     onClick = onDismiss,
@@ -121,7 +126,7 @@ fun BotStylePickerDialog(
 
             // Abstract Workspace Core Sculpture & Ambient Layers (eye-focus-only capsules)
             Text(
-                text = "ABSTRACT WORKSPACE CORE & LAYERS",
+                text = tr(lang, "ABSTRACT WORKSPACE CORE & LAYERS", "抽象工作空间核心与特效层"),
                 color = SpatialPalette.TextMuted,
                 style = PicoTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
@@ -144,7 +149,7 @@ fun BotStylePickerDialog(
                 }
                 CrystalBarDivider()
                 CrystalEyeButton(
-                    label = "✦ Shards",
+                    label = tr(lang, "✦ Shards", "✦ 思维碎片"),
                     active = showThoughtShards,
                     contentColor = if (showThoughtShards) SpatialPalette.Accent else SpatialPalette.TextMuted,
                     fontSize = 11.sp,
@@ -154,7 +159,7 @@ fun BotStylePickerDialog(
                     hoverKey = "layer_shards",
                 )
                 CrystalEyeButton(
-                    label = "✦ Halos",
+                    label = tr(lang, "✦ Halos", "✦ 角色光环"),
                     active = showRoleHalos,
                     contentColor = if (showRoleHalos) SpatialPalette.Accent else SpatialPalette.TextMuted,
                     fontSize = 11.sp,
@@ -164,7 +169,7 @@ fun BotStylePickerDialog(
                     hoverKey = "layer_halos",
                 )
                 CrystalEyeButton(
-                    label = "✦ Base",
+                    label = tr(lang, "✦ Base", "✦ 涟漪底座"),
                     active = showRippleBase,
                     contentColor = if (showRippleBase) SpatialPalette.Accent else SpatialPalette.TextMuted,
                     fontSize = 11.sp,
@@ -178,7 +183,7 @@ fun BotStylePickerDialog(
             HorizontalDivider(color = SpatialPalette.DividerColor)
 
             Text(
-                text = "25 SQUISHY 3D BOT STYLES",
+                text = tr(lang, "25 SQUISHY 3D BOT STYLES", "25 款 Q 弹 3D 机器人造型"),
                 color = SpatialPalette.TextMuted,
                 style = PicoTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
@@ -218,6 +223,7 @@ private fun BotStyleOptionRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val swatch = Color(option.accentHex)
     CrystalEyeItemContainer(
         selected = selected,
@@ -242,7 +248,7 @@ private fun BotStyleOptionRow(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = option.displayName,
+                    text = AppStrings.botLabel(lang, option),
                     color = if (selected) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -250,7 +256,7 @@ private fun BotStyleOptionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = option.subtitle,
+                    text = AppStrings.botSubtitle(lang, option),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -259,7 +265,7 @@ private fun BotStyleOptionRow(
             }
             if (selected) {
                 Text(
-                    text = "Active",
+                    text = tr(lang, "Active", "已选"),
                     color = SpatialPalette.Accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,

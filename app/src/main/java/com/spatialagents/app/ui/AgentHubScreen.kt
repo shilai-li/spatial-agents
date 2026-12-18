@@ -102,6 +102,7 @@ fun AgentHubScreen(
     onOpenAccountQuota: () -> Unit = {},
     onEnterRoomMode: () -> Unit = {},
 ) {
+    val lang = currentAppLanguage()
     val connectionState by backend.connectionState.collectAsState()
     val agents by backend.agents.collectAsState()
     val savedProfiles by backend.savedProfiles.collectAsState()
@@ -162,9 +163,25 @@ fun AgentHubScreen(
     val selectedProvider = selectedProviderByRuntime[selectedRuntime]
     val selectedModel = selectedModelByRuntime[selectedRuntime]
     var rightTab by remember { mutableStateOf(RightColumnTab.ROLE_ORBIT) }
-    var missionGoal by remember { mutableStateOf("Build & verify feature end-to-end with tests and spatial UX review") }
+    val defaultMissionEn = "Verify multi-window layout & build APK"
+    val defaultMissionZh = "验证多窗口布局并构建 APK"
+    val defaultBannerEn = "Drag roles into the 3D orbit (or tap +) to assemble a 4-bot team."
+    val defaultBannerZh = "拖动角色到 3D 轨道（或点击 + 添加）以组建 4 机器人团队。"
+    var missionGoal by remember {
+        mutableStateOf(tr(AppLanguageController.language.value, defaultMissionEn, defaultMissionZh))
+    }
     var isLaunchingTeam by remember { mutableStateOf(false) }
-    var statusBanner by remember { mutableStateOf("Drag roles into the 3D orbit (or tap +) to assemble a 4-bot team.") }
+    var statusBanner by remember {
+        mutableStateOf(tr(AppLanguageController.language.value, defaultBannerEn, defaultBannerZh))
+    }
+    LaunchedEffect(lang) {
+        if (missionGoal == defaultMissionEn || missionGoal == defaultMissionZh) {
+            missionGoal = tr(lang, defaultMissionEn, defaultMissionZh)
+        }
+        if (statusBanner == defaultBannerEn || statusBanner == defaultBannerZh) {
+            statusBanner = tr(lang, defaultBannerEn, defaultBannerZh)
+        }
+    }
     var focusedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     val orbitByWorkspace = remember { mutableStateMapOf<String, List<OrbitSlotAssignment?>>() }
@@ -331,12 +348,22 @@ fun AgentHubScreen(
                     }
                 }
                 orbitByWorkspace[activeWorkspacePath] = updated
-                statusBanner = "Auto-switched ${slot.role.displayName} from ${slot.runtime.label} → ${best.runtime.label} (${best.remainingPercent}% left)."
+                val curLang = AppLanguageController.language.value
+                val roleLbl = AppStrings.roleName(curLang, slot.role)
+                statusBanner = tr(
+                    curLang,
+                    "Auto-switched $roleLbl from ${slot.runtime.label} → ${best.runtime.label} (${best.remainingPercent}% left).",
+                    "已将 $roleLbl 从 ${slot.runtime.label} 自动切换至 ${best.runtime.label}（剩余 ${best.remainingPercent}%）。",
+                )
                 NeuralChoreographyController.firePulse(
                     fromSlot = -1,
                     toSlot = rawLowQuotaSlotIndex,
-                    routeLabel = "Orchestrator ──⚡──▶ ${slot.role.displayName}",
-                    message = "auto-fallback → ${best.runtime.label} (${best.remainingPercent}%)",
+                    routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $roleLbl", "调度核心 ──⚡──▶ $roleLbl"),
+                    message = tr(
+                        curLang,
+                        "auto-fallback → ${best.runtime.label} (${best.remainingPercent}%)",
+                        "自动切换 → ${best.runtime.label}（${best.remainingPercent}%）",
+                    ),
                     accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                     accentHex = 0xFF16A34AL,
                 )
@@ -400,13 +427,19 @@ fun AgentHubScreen(
             setCurrentSlots(updated)
             focusedSlotIndex = assignedIdx
             val targetSlot = updated[assignedIdx]!!
-            val botDisplay = targetSlot.botName ?: role.displayName
+            val curLang = AppLanguageController.language.value
+            val roleLbl = AppStrings.roleName(curLang, role)
+            val botDisplay = targetSlot.botName ?: roleLbl
             val assignedSummary = TeamOrbitHelper.formatSlotRuntimeSummary(targetSlot)
             NeuralChoreographyController.firePulse(
                 fromSlot = -1,
                 toSlot = assignedIdx,
-                routeLabel = "Orchestrator ──⚡──▶ $botDisplay",
-                message = "spawn & wire ${role.displayName.lowercase()} ($assignedSummary)",
+                routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $botDisplay", "调度核心 ──⚡──▶ $botDisplay"),
+                message = tr(
+                    curLang,
+                    "spawn & wire ${role.displayName.lowercase()} ($assignedSummary)",
+                    "连接 $roleLbl（$assignedSummary）",
+                ),
                 accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                 accentHex = 0xFF16A34AL,
             )
@@ -414,7 +447,11 @@ fun AgentHubScreen(
                 val targetWorkspace = activeWorkspacePath
                 val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
                 val paneSlug = TeamOrbitHelper.sanitizeBotPaneName(botDisplay)
-                statusBanner = "Opening pane '$paneSlug' for $botDisplay (${role.displayName})…"
+                statusBanner = tr(
+                    curLang,
+                    "Opening pane '$paneSlug' for $botDisplay ($roleLbl)…",
+                    "正在为 $botDisplay（$roleLbl）打开终端面板 '$paneSlug'…",
+                )
                 coroutineScope.launch {
                     backend.ensureAgentPane(
                         workspacePath = targetWorkspace,
@@ -446,26 +483,49 @@ fun AgentHubScreen(
                                 selectedWorkspacePath = resolvedWs
                             }
                         }
-                        statusBanner = "Opened pane '${session.name}' for $botDisplay (${role.displayName})."
+                        val nowLang = AppLanguageController.language.value
+                        val nowRoleLbl = AppStrings.roleName(nowLang, role)
+                        statusBanner = tr(
+                            nowLang,
+                            "Opened pane '${session.name}' for $botDisplay ($nowRoleLbl).",
+                            "已为 $botDisplay（$nowRoleLbl）打开终端面板 '${session.name}'。",
+                        )
                     }.onFailure { err ->
                         val currentEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
                         if (currentEpoch == spawnEpoch) {
-                            statusBanner = "Added $botDisplay (pane not opened: ${err.message ?: "SSH error"})."
+                            val nowLang = AppLanguageController.language.value
+                            statusBanner = tr(
+                                nowLang,
+                                "Added $botDisplay (pane not opened: ${err.message ?: "SSH error"}).",
+                                "已添加 $botDisplay（未打开面板：${err.message ?: "SSH 错误"}）。",
+                            )
                         }
                     }
                 }
             } else {
-                statusBanner = "Orchestrator grew neural wire to $botDisplay · ${role.displayName} ($assignedSummary) in Slot ${assignedIdx + 1}."
+                statusBanner = tr(
+                    curLang,
+                    "Orchestrator grew neural wire to $botDisplay · $roleLbl ($assignedSummary) in Slot ${assignedIdx + 1}.",
+                    "调度核心已连接 $botDisplay · $roleLbl（$assignedSummary）至槽位 ${assignedIdx + 1}。",
+                )
             }
         } else {
-            statusBanner = "All 4 specialist slots are wired. Remove a bot or click Clear to solo."
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "All 4 specialist slots are wired. Remove a bot or click Clear to solo.",
+                "4 个子代理槽位已满 — 请先移除机器人或点击清空轨道。",
+            )
         }
     }
 
     fun replaySpatialLaunch() {
         launchElapsedSec = 0f
         launchReplaySeq++
-        statusBanner = "Replaying 1.20 s Spatial Launch choreography."
+        statusBanner = tr(
+            AppLanguageController.language.value,
+            "Replaying 1.20 s Spatial Launch choreography.",
+            "正在重播 1.20 秒空间启动编排动画。",
+        )
     }
 
     fun stopGuidedDemo(restoreBanner: Boolean = false) {
@@ -473,7 +533,11 @@ fun AgentHubScreen(
         demoTourJob = null
         demoTourState = DemoTourState()
         if (restoreBanner) {
-            statusBanner = "Guided tour stopped — you have full control."
+            statusBanner = tr(
+                AppLanguageController.language.value,
+                "Guided tour stopped — you have full control.",
+                "引导演示已停止 — 现在可自由操作。",
+            )
         }
     }
 
@@ -489,7 +553,7 @@ fun AgentHubScreen(
                 var builderAgentId: String? = null
                 for (step in GuidedDemoScript.steps) {
                     demoTourState = DemoTourState(isRunning = true, activeStep = step)
-                    statusBanner = step.caption
+                    statusBanner = AppStrings.guidedDemoCaption(AppLanguageController.language.value, step.phase)
 
                     when (step.phase) {
                         DemoTourPhase.LAUNCH_AND_DELEGATE -> {
@@ -531,13 +595,19 @@ fun AgentHubScreen(
                             }
                             setCurrentSlots(next)
                             focusedSlotIndex = 1
-                            listOf(0 to "Architect", 1 to "Builder", 2 to "QA Tester").forEachIndexed { idx, (slotIdx, roleName) ->
+                            listOf(
+                                0 to AgentRolePreset.ARCHITECT,
+                                1 to AgentRolePreset.BUILDER,
+                                2 to AgentRolePreset.QA,
+                            ).forEachIndexed { idx, (slotIdx, rolePreset) ->
                                 if (idx > 0) delay(280L)
+                                val curLang = AppLanguageController.language.value
+                                val roleLbl = AppStrings.roleName(curLang, rolePreset)
                                 NeuralChoreographyController.firePulse(
                                     fromSlot = -1,
                                     toSlot = slotIdx,
-                                    routeLabel = "Orchestrator ──⚡──▶ $roleName",
-                                    message = "delegating spatial demo task",
+                                    routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $roleLbl", "调度核心 ──⚡──▶ $roleLbl"),
+                                    message = tr(curLang, "delegating spatial demo task", "正在分配空间协同演示任务"),
                                     accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                                     accentHex = 0xFF16A34AL,
                                 )
@@ -589,7 +659,9 @@ fun AgentHubScreen(
                             if (id != null) {
                                 backend.approve(id)
                             }
-                            NeuralChoreographyController.triggerCelebration("Approved Builder!")
+                            NeuralChoreographyController.triggerCelebration(
+                                tr(AppLanguageController.language.value, "Approved Builder!", "已批准开发者！")
+                            )
                         }
 
                         DemoTourPhase.OPEN_DESK_ORBIT -> {
@@ -616,10 +688,15 @@ fun AgentHubScreen(
             // 1. Minimal 1-bot Solo Orchestrator
             setCurrentSlots(List(TeamOrbitHelper.ORBIT_CAPACITY) { null })
             focusedSlotIndex = null
-            statusBanner = "Story 1/4: Minimal 1-bot config — Solo Orchestrator awake at center."
+            val curLang1 = AppLanguageController.language.value
+            statusBanner = tr(
+                curLang1,
+                "Story 1/4: Minimal 1-bot config — Solo Orchestrator awake at center.",
+                "协作 1/4：极简单机器人形态 — 独立调度核心在中心唤醒。",
+            )
             NeuralChoreographyController.publishMessage(
-                routeLabel = "★ Center Orchestrator",
-                body = "analyzing workspace — spawning 2 specialists…",
+                routeLabel = tr(curLang1, "★ Center Orchestrator", "★ 中心调度核心"),
+                body = tr(curLang1, "analyzing workspace — spawning 2 specialists…", "正在分析工作空间 — 准备唤醒 2 个专职代理…"),
                 accentHex = 0xFF2563EBL,
             )
             delay(1800L)
@@ -630,12 +707,19 @@ fun AgentHubScreen(
             next = TeamOrbitHelper.assignRoleToOrbit(next, AgentRolePreset.QA, selectedRuntime).first
             setCurrentSlots(next)
             focusedSlotIndex = 0
-            statusBanner = "Story 2/4: Orchestrator grew neural wires to Builder & QA Tester!"
+            val curLang2 = AppLanguageController.language.value
+            val builderLbl = AppStrings.roleName(curLang2, AgentRolePreset.BUILDER)
+            val qaLbl = AppStrings.roleName(curLang2, AgentRolePreset.QA)
+            statusBanner = tr(
+                curLang2,
+                "Story 2/4: Orchestrator grew neural wires to Builder & QA Tester!",
+                "协作 2/4：调度核心已连线${builderLbl}与${qaLbl}！",
+            )
             NeuralChoreographyController.firePulse(
                 fromSlot = -1,
                 toSlot = 0,
-                routeLabel = "Orchestrator ──⚡──▶ Builder",
-                message = "implement spatial feature & prepare PR",
+                routeLabel = tr(curLang2, "Orchestrator ──⚡──▶ $builderLbl", "调度核心 ──⚡──▶ $builderLbl"),
+                message = tr(curLang2, "implement spatial feature & prepare PR", "实现空间功能并准备 PR"),
                 accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                 accentHex = 0xFF16A34AL,
             )
@@ -643,20 +727,27 @@ fun AgentHubScreen(
             NeuralChoreographyController.firePulse(
                 fromSlot = -1,
                 toSlot = 1,
-                routeLabel = "Orchestrator ──⚡──▶ QA Tester",
-                message = "prepare headset & gradle verification suite",
+                routeLabel = tr(curLang2, "Orchestrator ──⚡──▶ $qaLbl", "调度核心 ──⚡──▶ $qaLbl"),
+                message = tr(curLang2, "prepare headset & gradle verification suite", "准备头显与 Gradle 验证测试集"),
                 accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                 accentHex = 0xFF16A34AL,
             )
             delay(1500L)
 
             // 3. Peer-to-peer synapse wire between Builder and QA
-            statusBanner = "Story 3/4: Builder opened peer synapse wire directly to QA Tester!"
+            val curLang3 = AppLanguageController.language.value
+            val bLbl3 = AppStrings.roleName(curLang3, AgentRolePreset.BUILDER)
+            val qLbl3 = AppStrings.roleName(curLang3, AgentRolePreset.QA)
+            statusBanner = tr(
+                curLang3,
+                "Story 3/4: Builder opened peer synapse wire directly to QA Tester!",
+                "协作 3/4：${bLbl3}与${qLbl3}建立点对点神经协同连线！",
+            )
             NeuralChoreographyController.firePulse(
                 fromSlot = 0,
                 toSlot = 1,
-                routeLabel = "Builder ──⚡──▶ QA Tester",
-                message = "code compiled — run integration checks",
+                routeLabel = "$bLbl3 ──⚡──▶ $qLbl3",
+                message = tr(curLang3, "code compiled — run integration checks", "编译通过 — 开始执行集成校验"),
                 accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
                 accentHex = 0xFF16A34AL,
             )
@@ -677,10 +768,16 @@ fun AgentHubScreen(
                 }
                 setCurrentSlots(rebound)
                 focusedSlotIndex = 0
-                statusBanner = "Story 4/4: Builder stepped forward with amber wire — tap Approve to celebrate!"
+                val curLang4 = AppLanguageController.language.value
+                val bLbl4 = AppStrings.roleName(curLang4, AgentRolePreset.BUILDER)
+                statusBanner = tr(
+                    curLang4,
+                    "Story 4/4: Builder stepped forward with amber wire — tap Approve to celebrate!",
+                    "协作 4/4：${bLbl4}亮起琥珀光环并游近 — 点击下方批准体验庆祝动效！",
+                )
                 NeuralChoreographyController.publishMessage(
-                    routeLabel = "⚠ Builder ──⚡──▶ You",
-                    body = "decision required — tap Approve below!",
+                    routeLabel = tr(curLang4, "⚠ $bLbl4 ──⚡──▶ You", "⚠ $bLbl4 ──⚡──▶ 你"),
+                    body = tr(curLang4, "decision required — tap Approve below!", "需要审批 — 点击下方“批准”按钮！"),
                     accentHex = 0xFFB45309L,
                 )
             }
@@ -740,8 +837,17 @@ fun AgentHubScreen(
                                     else SpatialPalette.StatusApproval
                                 )
                         )
+                        val localizedConnStatus = if (isDemoMode) {
+                            tr(
+                                lang,
+                                "Demo Mode · ${agents.size} live agents",
+                                "演示模式 · ${agents.size} 个在线代理",
+                            )
+                        } else {
+                            connectionState.statusMessage
+                        }
                         Text(
-                            text = connectionState.statusMessage,
+                            text = localizedConnStatus,
                             color = SpatialPalette.TextSecondary,
                             fontSize = 12.sp,
                             maxLines = 1,
@@ -763,7 +869,11 @@ fun AgentHubScreen(
                         maxLines = 1,
                     )
                     Text(
-                        text = if (filledSlots.isEmpty()) "· 1 Solo Orchestrator" else "· 1+${filledSlots.size} Neural Swarm",
+                        text = if (filledSlots.isEmpty()) {
+                            tr(lang, "· 1 Solo Orchestrator", "· 1 独立调度核心")
+                        } else {
+                            tr(lang, "· 1+${filledSlots.size} Neural Swarm", "· 1+${filledSlots.size} 神经蜂群")
+                        },
                         color = SpatialPalette.Accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -771,7 +881,7 @@ fun AgentHubScreen(
                     )
                     CrystalBarDivider()
                     CrystalEyeButton(
-                        label = "Clear Orbit",
+                        label = tr(lang, "Clear Orbit", "清空轨道"),
                         contentColor = SpatialPalette.TextSecondary,
                         onClick = {
                             val targetWorkspace = activeWorkspacePath
@@ -782,18 +892,36 @@ fun AgentHubScreen(
                             setCurrentSlots(List(TeamOrbitHelper.ORBIT_CAPACITY) { null })
                             focusedSlotIndex = null
                             if (!isDemoMode && connectionState.connected) {
-                                statusBanner = "Clearing orbit subagent panes for $workspaceLabel — keeping orchestrator…"
+                                statusBanner = tr(
+                                    lang,
+                                    "Clearing orbit subagent panes for $workspaceLabel — keeping orchestrator…",
+                                    "正在关闭 $workspaceLabel 的子代理面板 — 保留调度核心…",
+                                )
                                 coroutineScope.launch {
                                     backend.closeOrbitSubagentPanes(targetWorkspace, boundIds)
                                         .onSuccess { closed ->
+                                            val curLang = AppLanguageController.language.value
                                             statusBanner = if (closed > 0) {
-                                                "Cleared orbit — closed $closed subagent pane(s), orchestrator kept."
+                                                tr(
+                                                    curLang,
+                                                    "Cleared orbit — closed $closed subagent pane(s), orchestrator kept.",
+                                                    "已清空轨道 — 关闭 $closed 个子代理面板，保留调度核心。",
+                                                )
                                             } else {
-                                                "Cleared orbit — only orchestrator pane remains."
+                                                tr(
+                                                    curLang,
+                                                    "Cleared orbit — only orchestrator pane remains.",
+                                                    "已清空轨道 — 仅保留调度核心面板。",
+                                                )
                                             }
                                         }
                                         .onFailure { err ->
-                                            statusBanner = "Cleared orbit slots (could not close pane: ${err.message ?: "SSH error"})."
+                                            val curLang = AppLanguageController.language.value
+                                            statusBanner = tr(
+                                                curLang,
+                                                "Cleared orbit slots (could not close pane: ${err.message ?: "SSH error"}).",
+                                                "已清空轨道槽位（关闭面板失败：${err.message ?: "SSH 错误"}）。",
+                                            )
                                         }
                                 }
                             } else {
@@ -802,7 +930,11 @@ fun AgentHubScreen(
                                         backend.closeOrbitSubagentPanes(targetWorkspace, boundIds)
                                     }
                                 }
-                                statusBanner = "Cleared orbit for $workspaceLabel — only orchestrator remains."
+                                statusBanner = tr(
+                                    lang,
+                                    "Cleared orbit for $workspaceLabel — only orchestrator remains.",
+                                    "已清空 $workspaceLabel 轨道 — 仅保留调度核心。",
+                                )
                             }
                         },
                         hoverKey = "clear_orbit",
@@ -837,7 +969,7 @@ fun AgentHubScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "WORKSPACES",
+                            text = tr(lang, "WORKSPACES", "工作空间"),
                             color = SpatialPalette.TextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -869,7 +1001,7 @@ fun AgentHubScreen(
                     HorizontalDivider(color = SpatialPalette.DividerColor)
 
                     CrystalEyeButton(
-                        label = "+ Add Workspace",
+                        label = tr(lang, "+ Add Workspace", "+ 添加工作空间"),
                         contentColor = SpatialPalette.Accent,
                         fillWidth = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -914,8 +1046,13 @@ fun AgentHubScreen(
                             modifier = Modifier.weight(1f),
                         )
                         if (isDragHovering && draggedRole != null) {
+                            val draggedLabel = AppStrings.roleName(lang, draggedRole!!)
                             Text(
-                                text = "Drop ${draggedRole?.displayName} into 3D Orbit",
+                                text = tr(
+                                    lang,
+                                    "Drop $draggedLabel into 3D Orbit",
+                                    "松手将${draggedLabel}放入 3D 轨道",
+                                ),
                                 color = SpatialPalette.Accent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -931,7 +1068,11 @@ fun AgentHubScreen(
                             ) {
                                 if (isDemoMode) {
                                     CrystalEyeButton(
-                                        label = if (demoTourState.isRunning) "■ Stop" else "▶ Demo",
+                                        label = if (demoTourState.isRunning) {
+                                            tr(lang, "■ Stop", "■ 停止")
+                                        } else {
+                                            tr(lang, "▶ Demo", "▶ 演示")
+                                        },
                                         active = demoTourState.isRunning,
                                         contentColor = if (demoTourState.isRunning) SpatialPalette.StatusError else SpatialPalette.Accent,
                                         fontSize = 11.sp,
@@ -948,7 +1089,11 @@ fun AgentHubScreen(
                                     )
                                     CrystalBarDivider()
                                     CrystalEyeButton(
-                                        label = if (isRunningStoryDemo) "Running…" else "▶ Story",
+                                        label = if (isRunningStoryDemo) {
+                                            tr(lang, "Running…", "运行中…")
+                                        } else {
+                                            tr(lang, "▶ Story", "▶ 协作")
+                                        },
                                         active = isRunningStoryDemo,
                                         contentColor = SpatialPalette.StatusRunning,
                                         fontSize = 11.sp,
@@ -960,7 +1105,7 @@ fun AgentHubScreen(
                                     CrystalBarDivider()
                                 }
                                 CrystalEyeButton(
-                                    label = "↺ Launch",
+                                    label = tr(lang, "↺ Launch", "↺ 启动动画"),
                                     contentColor = SpatialPalette.TextSecondary,
                                     fontSize = 11.sp,
                                     height = 28.dp,
@@ -980,35 +1125,47 @@ fun AgentHubScreen(
                                         val nextIdx = (concrete.indexOf(activeCore) + 1) % concrete.size
                                         val nextCore = concrete[nextIdx]
                                         CoreSculptureController.selectCore(nextCore)
-                                        statusBanner = "Conductor aura: ${nextCore.displayName}"
+                                        statusBanner = tr(
+                                            lang,
+                                            "Conductor aura: ${nextCore.displayName}",
+                                            "核心雕塑：${nextCore.displayName}",
+                                        )
                                     },
                                     hoverKey = "cycle_core_sculpture",
                                 )
                                 if (orbitFreePose.isDisplaced) {
                                     CrystalBarDivider()
                                     CrystalEyeButton(
-                                        label = "↺ Dock Orbit",
+                                        label = tr(lang, "↺ Dock Orbit", "↺ 归位轨道"),
                                         contentColor = SpatialPalette.Accent,
                                         fontSize = 11.sp,
                                         height = 28.dp,
                                         horizontalPadding = 9.dp,
                                         onClick = {
                                             isReturningOrbit = true
-                                            statusBanner = "Gliding 3D Orbit smoothly back to center hub."
+                                            statusBanner = tr(
+                                                lang,
+                                                "Gliding 3D Orbit smoothly back to center hub.",
+                                                "正在将 3D 轨道平滑收回主窗口中心。",
+                                            )
                                         },
                                         hoverKey = "dock_orbit_home",
                                     )
                                 }
                                 CrystalBarDivider()
                                 CrystalEyeButton(
-                                    label = "✦ Desk Window",
+                                    label = tr(lang, "✦ Desk Window", "✦ 桌面窗口"),
                                     contentColor = SpatialPalette.TextPrimary,
                                     fontSize = 11.sp,
                                     height = 28.dp,
                                     horizontalPadding = 9.dp,
                                     onClick = {
                                         onOpenDeskOrbit()
-                                        statusBanner = "Opened separate 3D Desk Window! Grab its bottom bar to rest it on your desk."
+                                        statusBanner = tr(
+                                            lang,
+                                            "Opened separate 3D Desk Window! Grab its bottom bar to rest it on your desk.",
+                                            "已打开独立 3D 桌面窗口！拖动底栏可将其放置在实体桌面上。",
+                                        )
                                     },
                                     hoverKey = "place_orbit_on_desk",
                                 )
@@ -1045,7 +1202,11 @@ fun AgentHubScreen(
                             },
                             onDetachToDeskWindow = {
                                 onOpenDeskOrbit()
-                                statusBanner = "Detached 3D Orbit into room! Grab its bottom bar to place it anywhere."
+                                statusBanner = tr(
+                                    lang,
+                                    "Detached 3D Orbit into room! Grab its bottom bar to place it anywhere.",
+                                    "已将 3D 轨道分离至桌面空间！拖动底栏可自由放置。",
+                                )
                             },
                             onSceneReady = { sceneReady = true },
                             modifier = Modifier.fillMaxSize(),
@@ -1069,7 +1230,11 @@ fun AgentHubScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "✦ Release to detach 3D Orbit into room",
+                                    text = tr(
+                                        lang,
+                                        "✦ Release to detach 3D Orbit into room",
+                                        "✦ 松手将 3D 轨道分离至桌面空间",
+                                    ),
                                     color = SpatialPalette.Accent,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -1092,7 +1257,7 @@ fun AgentHubScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "✦ ${activeTourStep.caption}",
+                                    text = "✦ ${AppStrings.guidedDemoCaption(lang, activeTourStep.phase)}",
                                     color = SpatialPalette.TextPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -1100,7 +1265,7 @@ fun AgentHubScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 CrystalEyeButton(
-                                    label = "Stop",
+                                    label = tr(lang, "Stop", "停止"),
                                     contentColor = SpatialPalette.StatusError,
                                     fontSize = 10.5.sp,
                                     height = 24.dp,
@@ -1153,7 +1318,7 @@ fun AgentHubScreen(
                         // Minimal bare-glass wake-up whisper during the ~1.05s Spatial Launch intro
                         if (launchFrame.brandCurtainAlpha > 0.01f) {
                             Text(
-                                text = "✦ Waking Neural Constellation…",
+                                text = tr(lang, "✦ Waking Neural Constellation…", "✦ 正在唤醒神经星群…"),
                                 color = SpatialPalette.TextSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -1173,6 +1338,8 @@ fun AgentHubScreen(
                                 val lowHealth = quotaState.healthFor(rt)
                                 val lowColor = quotaHealthColor(lowHealth)
                                 val best = quotaState.bestFallback(rt)
+                                val resetTxt = AppStrings.quotaResetLabel(lang, q.resetLabel)
+                                val lowRoleLbl = AppStrings.roleName(lang, lowSlot.role)
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -1189,7 +1356,11 @@ fun AgentHubScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        text = "⚠ ${rt.label} quota low (${q.remainingPercent}% · ${q.resetLabel})",
+                                        text = tr(
+                                            lang,
+                                            "⚠ ${rt.label} quota low (${q.remainingPercent}% · $resetTxt)",
+                                            "⚠ ${rt.label} 额度不足（${q.remainingPercent}% · $resetTxt）",
+                                        ),
                                         color = lowColor,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -1199,7 +1370,11 @@ fun AgentHubScreen(
                                     if (best != null) {
                                         CrystalBarDivider()
                                         CrystalEyeButton(
-                                            label = "Switch → ${best.runtime.label} (${best.remainingPercent}%)",
+                                            label = tr(
+                                                lang,
+                                                "Switch → ${best.runtime.label} (${best.remainingPercent}%)",
+                                                "切换 → ${best.runtime.label}（${best.remainingPercent}%）",
+                                            ),
                                             contentColor = SpatialPalette.StatusRunning,
                                             fontSize = 11.sp,
                                             height = 28.dp,
@@ -1213,9 +1388,17 @@ fun AgentHubScreen(
                                                     }
                                                 }
                                                 setCurrentSlots(updated)
-                                                statusBanner = "Switched ${lowSlot.role.displayName} → ${best.runtime.label} (${best.remainingPercent}% left)!"
+                                                statusBanner = tr(
+                                                    lang,
+                                                    "Switched $lowRoleLbl → ${best.runtime.label} (${best.remainingPercent}% left)!",
+                                                    "已将 $lowRoleLbl 切换至 ${best.runtime.label}（剩余 ${best.remainingPercent}%）！",
+                                                )
                                                 NeuralChoreographyController.triggerCelebration(
-                                                    "Switched ${lowSlot.role.displayName} → ${best.runtime.label} (${best.remainingPercent}%)!"
+                                                    tr(
+                                                        lang,
+                                                        "Switched $lowRoleLbl → ${best.runtime.label} (${best.remainingPercent}%)!",
+                                                        "已切换 $lowRoleLbl → ${best.runtime.label}（${best.remainingPercent}%）！",
+                                                    )
                                                 )
                                             },
                                             hoverKey = "low_quota_switch_${activeLowQuotaSlotIndex}_${best.runtime.cliName}",
@@ -1223,7 +1406,7 @@ fun AgentHubScreen(
                                     }
                                     CrystalBarDivider()
                                     CrystalEyeButton(
-                                        label = "Quota",
+                                        label = tr(lang, "Quota", "额度"),
                                         contentColor = SpatialPalette.Accent,
                                         fontSize = 11.sp,
                                         height = 28.dp,
@@ -1232,7 +1415,7 @@ fun AgentHubScreen(
                                         hoverKey = "low_quota_open_dialog",
                                     )
                                     CrystalEyeButton(
-                                        label = "Pause",
+                                        label = tr(lang, "Pause", "暂停"),
                                         contentColor = SpatialPalette.TextSecondary,
                                         fontSize = 11.sp,
                                         height = 28.dp,
@@ -1243,7 +1426,11 @@ fun AgentHubScreen(
                                             lowSlot.boundAgentId?.let { boundId ->
                                                 coroutineScope.launch { backend.stop(boundId) }
                                             }
-                                            statusBanner = "Paused ${lowSlot.role.displayName} (${rt.label} at ${q.remainingPercent}%)."
+                                            statusBanner = tr(
+                                                lang,
+                                                "Paused $lowRoleLbl (${rt.label} at ${q.remainingPercent}%).",
+                                                "已暂停 $lowRoleLbl（${rt.label} 剩余 ${q.remainingPercent}%）。",
+                                            )
                                         },
                                         hoverKey = "low_quota_pause_$activeLowQuotaSlotIndex",
                                     )
@@ -1251,7 +1438,11 @@ fun AgentHubScreen(
                             }
                         } else if (launchFrame.bottomAlpha > 0.01f && filledSlots.isEmpty() && !isDragHovering && launchFrame.brandCurtainAlpha <= 0.01f) {
                             Text(
-                                text = "1-Bot Solo Orchestrator active · Pinch & drag the 3D orbit anywhere in space, or drag roles from right",
+                                text = tr(
+                                    lang,
+                                    "1-Bot Solo Orchestrator active · Pinch & drag the 3D orbit anywhere in space, or drag roles from right",
+                                    "独立调度核心已就绪 · 可捏合拖动 3D 轨道，或从右侧拖入专职代理角色",
+                                ),
                                 color = SpatialPalette.TextSecondary,
                                 fontSize = 11.sp,
                                 modifier = Modifier
@@ -1338,20 +1529,24 @@ fun AgentHubScreen(
                             when (focusedAgent.status) {
                                 AgentStatus.NEEDS_APPROVAL -> {
                                     CrystalEyeButton(
-                                        label = "Approve",
+                                        label = tr(lang, "Approve", "批准"),
                                         contentColor = SpatialPalette.StatusRunning,
                                         onClick = {
                                             coroutineScope.launch {
                                                 backend.approve(focusedAgent.id)
                                                 NeuralChoreographyController.triggerCelebration(
-                                                    "Approved ${focusedAgent.name} — emerald neural surge!"
+                                                    tr(
+                                                        lang,
+                                                        "Approved ${focusedAgent.name} — emerald neural surge!",
+                                                        "已批准 ${focusedAgent.name} — 翡翠能量脉冲已触发！",
+                                                    )
                                                 )
                                             }
                                         },
                                         hoverKey = "focus_approve_${focusedAgent.id}",
                                     )
                                     CrystalEyeButton(
-                                        label = "Reject",
+                                        label = tr(lang, "Reject", "拒绝"),
                                         contentColor = SpatialPalette.StatusError,
                                         onClick = { coroutineScope.launch { backend.reject(focusedAgent.id) } },
                                         hoverKey = "focus_reject_${focusedAgent.id}",
@@ -1359,7 +1554,7 @@ fun AgentHubScreen(
                                 }
                                 AgentStatus.ERROR -> {
                                     CrystalEyeButton(
-                                        label = "Retry",
+                                        label = tr(lang, "Retry", "重试"),
                                         contentColor = SpatialPalette.Accent,
                                         onClick = { coroutineScope.launch { backend.retry(focusedAgent.id) } },
                                         hoverKey = "focus_retry_${focusedAgent.id}",
@@ -1369,7 +1564,7 @@ fun AgentHubScreen(
                             }
 
                             CrystalEyeButton(
-                                label = "Terminal",
+                                label = tr(lang, "Terminal", "终端"),
                                 contentColor = SpatialPalette.Accent,
                                 onClick = { onPopOutAgent(focusedAgent.id) },
                                 hoverKey = "focus_term_${focusedAgent.id}",
@@ -1408,7 +1603,7 @@ fun AgentHubScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CrystalEyeButton(
-                            label = "Role Orbit",
+                            label = tr(lang, "Role Orbit", "角色轨道"),
                             active = rightTab == RightColumnTab.ROLE_ORBIT,
                             fillWidth = true,
                             modifier = Modifier.weight(1f),
@@ -1417,7 +1612,7 @@ fun AgentHubScreen(
                         )
                         CrystalBarDivider()
                         CrystalEyeButton(
-                            label = "Panes (${workspaceAgents.size})",
+                            label = tr(lang, "Panes (${workspaceAgents.size})", "终端面板 (${workspaceAgents.size})"),
                             active = rightTab == RightColumnTab.PROJECT_PANES,
                             fillWidth = true,
                             modifier = Modifier.weight(1f),
@@ -1439,13 +1634,13 @@ fun AgentHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "ORCHESTRATOR",
+                                    text = tr(lang, "ORCHESTRATOR", "调度核心"),
                                     color = SpatialPalette.TextMuted,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "Center",
+                                    text = tr(lang, "Center", "中心"),
                                     color = SpatialPalette.TextMuted,
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Medium,
@@ -1461,7 +1656,7 @@ fun AgentHubScreen(
                                 if (cleanOrchModel != null) {
                                     add(ModelProviderCatalog.shortModelLabel(cleanOrchModel))
                                 } else if (cleanOrchProvider == null) {
-                                    add("Default")
+                                    add(tr(lang, "Default", "默认"))
                                 }
                             }.joinToString(" · ")
 
@@ -1490,7 +1685,7 @@ fun AgentHubScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        text = "Model ▾",
+                                        text = tr(lang, "Model ▾", "模型 ▾"),
                                         color = SpatialPalette.Accent,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -1502,7 +1697,7 @@ fun AgentHubScreen(
                         HorizontalDivider(color = SpatialPalette.DividerColor)
 
                         Text(
-                            text = "SUBAGENTS",
+                            text = tr(lang, "SUBAGENTS", "子代理"),
                             color = SpatialPalette.TextMuted,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -1552,7 +1747,7 @@ fun AgentHubScreen(
                         HorizontalDivider(color = SpatialPalette.DividerColor)
 
                         CrystalEyeButton(
-                            label = "✦ Auto-Fill 4-Bot Team",
+                            label = tr(lang, "✦ Auto-Fill 4-Bot Team", "✦ 一键配齐 4 机器人团队"),
                             contentColor = SpatialPalette.Accent,
                             fontSize = 13.sp,
                             height = 38.dp,
@@ -1577,7 +1772,11 @@ fun AgentHubScreen(
                                 if (!isDemoMode && connectionState.connected && newlyAdded.isNotEmpty()) {
                                     val targetWorkspace = activeWorkspacePath
                                     val spawnEpoch = orbitClearEpochByWorkspace[targetWorkspace] ?: 0
-                                    statusBanner = "Opening ${newlyAdded.size} bot-named pane(s) in $targetWorkspace…"
+                                    statusBanner = tr(
+                                        lang,
+                                        "Opening ${newlyAdded.size} bot-named pane(s) in $targetWorkspace…",
+                                        "正在 $targetWorkspace 中打开 ${newlyAdded.size} 个机器人终端面板…",
+                                    )
                                     coroutineScope.launch {
                                         var openedCount = 0
                                         var lastError: String? = null
@@ -1613,15 +1812,28 @@ fun AgentHubScreen(
                                             }
                                         }
                                         if ((orbitClearEpochByWorkspace[targetWorkspace] ?: 0) == spawnEpoch) {
+                                            val curLang = AppLanguageController.language.value
                                             statusBanner = if (lastError == null) {
-                                                "Opened $openedCount bot-named pane(s) for 4-bot team ($summary)."
+                                                tr(
+                                                    curLang,
+                                                    "Opened $openedCount bot-named pane(s) for 4-bot team ($summary).",
+                                                    "已为 4 机器人团队打开 $openedCount 个终端面板（$summary）。",
+                                                )
                                             } else {
-                                                "Opened $openedCount/${newlyAdded.size} pane(s) ($lastError)."
+                                                tr(
+                                                    curLang,
+                                                    "Opened $openedCount/${newlyAdded.size} pane(s) ($lastError).",
+                                                    "已打开 $openedCount/${newlyAdded.size} 个面板（$lastError）。",
+                                                )
                                             }
                                         }
                                     }
                                 } else {
-                                    statusBanner = "Auto-filled 4-bot team ($summary) in 3D orbit!"
+                                    statusBanner = tr(
+                                        lang,
+                                        "Auto-filled 4-bot team ($summary) in 3D orbit!",
+                                        "已在 3D 轨道中一键配齐 4 机器人团队（$summary）！",
+                                    )
                                 }
                             },
                             hoverKey = "auto_fill_team",
@@ -1635,7 +1847,11 @@ fun AgentHubScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "No live panes in this workspace yet.\nDrag roles into orbit & click Run Team Together.",
+                                    text = tr(
+                                        lang,
+                                        "No live panes in this workspace yet.\nDrag roles into orbit & click Run Team Together.",
+                                        "当前工作空间暂无活跃终端面板。\n将角色拖入轨道并点击“团队执行”。",
+                                    ),
                                     color = SpatialPalette.TextSecondary,
                                     fontSize = 12.sp,
                                 )
@@ -1677,7 +1893,7 @@ fun AgentHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Mission",
+                    text = tr(lang, "Mission", "协同任务"),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1689,7 +1905,7 @@ fun AgentHubScreen(
                     modifier = Modifier.weight(1f),
                     placeholder = {
                         Text(
-                            "Shared mission for orbiting team…",
+                            tr(lang, "Type a shared mission for the team…", "输入下发给代理团队的协同任务…"),
                             color = SpatialPalette.TextMuted,
                             fontSize = 12.sp,
                         )
@@ -1701,7 +1917,11 @@ fun AgentHubScreen(
                 CrystalBarDivider()
 
                 CrystalEyeButton(
-                    label = if (isLaunchingTeam) "Launching…" else "▶ Run Team Together",
+                    label = if (isLaunchingTeam) {
+                        tr(lang, "Launching…", "启动中…")
+                    } else {
+                        tr(lang, "▶ Run Team", "▶ 团队执行")
+                    },
                     contentColor = SpatialPalette.StatusRunning,
                     fontSize = 13.sp,
                     height = 36.dp,
@@ -1719,7 +1939,11 @@ fun AgentHubScreen(
                             filledSlots
                         }
                         isLaunchingTeam = true
-                        statusBanner = "Launching ${launchSlots.size}-bot team in $activeWorkspacePath…"
+                        statusBanner = tr(
+                            lang,
+                            "Launching ${launchSlots.size}-bot team in $activeWorkspacePath…",
+                            "正在 $activeWorkspacePath 启动 ${launchSlots.size} 机器人团队…",
+                        )
                         coroutineScope.launch {
                             val result = backend.launchTeam(
                                 workspacePath = activeWorkspacePath,
@@ -1727,6 +1951,7 @@ fun AgentHubScreen(
                                 sharedGoal = missionGoal,
                             )
                             isLaunchingTeam = false
+                            val curLang = AppLanguageController.language.value
                             result.onSuccess { spawned ->
                                 val rebound = currentSlots.mapIndexed { idx, slot ->
                                     val matchingSlot = launchSlots.firstOrNull { it.slotIndex == idx }
@@ -1741,9 +1966,17 @@ fun AgentHubScreen(
                                 }
                                 setCurrentSlots(rebound)
                                 focusedSlotIndex = rebound.indexOfFirst { it != null }.takeIf { it >= 0 }
-                                statusBanner = "Running ${spawned.size}-bot swarm together in ${activeWorkspace?.name ?: activeWorkspacePath}!"
+                                statusBanner = tr(
+                                    curLang,
+                                    "Running ${spawned.size}-bot swarm together in ${activeWorkspace?.name ?: activeWorkspacePath}!",
+                                    "正在 ${activeWorkspace?.name ?: activeWorkspacePath} 中协同运行 ${spawned.size} 个机器人代理！",
+                                )
                             }.onFailure { err ->
-                                statusBanner = "Team launch error: ${err.message}"
+                                statusBanner = tr(
+                                    curLang,
+                                    "Team launch error: ${err.message}",
+                                    "团队启动失败：${err.message}",
+                                )
                             }
                         }
                     },
@@ -1780,7 +2013,7 @@ fun AgentHubScreen(
                         .background(roleColor)
                 )
                 Text(
-                    text = "${role.displayName} (${selectedRuntime.label})",
+                    text = "${AppStrings.roleName(lang, role)} (${selectedRuntime.label})",
                     color = SpatialPalette.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1793,7 +2026,7 @@ fun AgentHubScreen(
             isDemoMode = isDemoMode,
             connected = connectionState.connected,
             hostLabel = activeProfile?.displayLabel(),
-            botStyleLabel = selectedBotStyle.shortLabel,
+            botStyleLabel = AppStrings.botShortLabel(lang, selectedBotStyle),
             onSelectDemo = { if (!isDemoMode) backend.switchToDemo() },
             onSelectLiveSsh = {
                 val profile = activeProfile
@@ -1807,6 +2040,8 @@ fun AgentHubScreen(
             onBotStyleClick = { showBotStyleDialog = true },
             onRoomModeClick = onEnterRoomMode,
             contentAlpha = launchFrame.augmentAlpha,
+            language = lang,
+            onToggleLanguage = { AppLanguageController.toggle() },
         )
 
         if (showBotStyleDialog) {
@@ -1818,11 +2053,20 @@ fun AgentHubScreen(
                 showRippleBase = showRippleBase,
                 onSelect = { style ->
                     BotStyleController.select(style)
-                    statusBanner = "Switched 3D bot style to ${style.displayName}."
+                    val styleName = AppStrings.botLabel(lang, style)
+                    statusBanner = tr(
+                        lang,
+                        "Switched 3D bot style to $styleName.",
+                        "已切换 3D 机器人外观为 $styleName。",
+                    )
                 },
                 onSelectCoreSculpture = { core ->
                     CoreSculptureController.selectCore(core)
-                    statusBanner = "Workspace core sculpture: ${core.displayName}."
+                    statusBanner = tr(
+                        lang,
+                        "Workspace core sculpture: ${core.displayName}.",
+                        "工作空间核心雕塑：${core.displayName}。",
+                    )
                 },
                 onToggleThoughtShards = { CoreSculptureController.toggleThoughtShards() },
                 onToggleRoleHalos = { CoreSculptureController.toggleRoleHalos() },
@@ -1861,7 +2105,11 @@ fun AgentHubScreen(
                         }
                         selectedWorkspacePath = resolved
                         focusedSlotIndex = null
-                        statusBanner = "Switched to workspace $resolved — drag roles into orbit!"
+                        statusBanner = tr(
+                            lang,
+                            "Switched to workspace $resolved — drag roles into orbit!",
+                            "已切换至工作空间 $resolved — 可拖动角色加入 3D 轨道！",
+                        )
                     }
                     showWorkspaceDialog = false
                 },
@@ -1876,9 +2124,10 @@ fun AgentHubScreen(
             val pickerProvider = if (editingSlot != null) editingSlot.provider else selectedProvider
             val pickerModel = if (editingSlot != null) editingSlot.model else selectedModel
             val pickerTitle = if (editingSlot != null) {
-                "${editingSlot.role.displayName} · Runtime & Model"
+                val roleLbl = AppStrings.roleName(lang, editingSlot.role)
+                tr(lang, "$roleLbl · Runtime & Model", "$roleLbl · 运行时与模型")
             } else {
-                "Orchestrator · Model"
+                tr(lang, "Orchestrator · Model", "调度核心 · 模型")
             }
             ModelProviderPickerDialog(
                 title = pickerTitle,
@@ -1905,14 +2154,24 @@ fun AgentHubScreen(
                         setCurrentSlots(updated)
                         val summary = updated[slotIdx]?.let { TeamOrbitHelper.formatSlotRuntimeSummary(it) }
                             ?: chosenRuntime.label
-                        statusBanner = "Updated ${editingSlot.role.displayName} → $summary."
+                        val roleLbl = AppStrings.roleName(lang, editingSlot.role)
+                        statusBanner = tr(
+                            lang,
+                            "Updated $roleLbl → $summary.",
+                            "已更新 $roleLbl → $summary。",
+                        )
                     } else {
                         selectedRuntime = chosenRuntime
                         selectedProviderByRuntime = selectedProviderByRuntime + (chosenRuntime to chosenProvider)
                         selectedModelByRuntime = selectedModelByRuntime + (chosenRuntime to chosenModel)
-                        val provTxt = chosenProvider ?: "Auto"
-                        val modelTxt = chosenModel?.let { ModelProviderCatalog.shortModelLabel(it) } ?: "Default"
-                        statusBanner = "Orchestrator (${chosenRuntime.label}): $provTxt · $modelTxt."
+                        val provTxt = chosenProvider ?: tr(lang, "Auto", "自动")
+                        val modelTxt = chosenModel?.let { ModelProviderCatalog.shortModelLabel(it) }
+                            ?: tr(lang, "Default", "默认")
+                        statusBanner = tr(
+                            lang,
+                            "Orchestrator (${chosenRuntime.label}): $provTxt · $modelTxt.",
+                            "调度核心 (${chosenRuntime.label})：$provTxt · $modelTxt。",
+                        )
                     }
                     modelPickerTarget = null
                 },
@@ -1928,6 +2187,7 @@ private fun WorkspaceItemRow(
     orbitCount: Int,
     onClick: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     // Matches PICO Settings sidebar rows: bare ink on glass at rest, crisp frosted-white capsule when
     // selected or eye-focused!
     CrystalEyeItemContainer(
@@ -1977,7 +2237,7 @@ private fun WorkspaceItemRow(
                 }
                 Text(
                     text = if (group.needsApprovalCount > 0) {
-                        "${group.needsApprovalCount} gate"
+                        tr(lang, "${group.needsApprovalCount} gate", "${group.needsApprovalCount} 项待审批")
                     } else {
                         "${group.agents.size}"
                     },
@@ -1998,7 +2258,7 @@ private fun WorkspaceItemRow(
             )
             if (orbitCount > 0) {
                 Text(
-                    text = "$orbitCount/4 in orbit",
+                    text = tr(lang, "$orbitCount/4 in orbit", "$orbitCount/4 在轨道中"),
                     color = SpatialPalette.Accent,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
@@ -2018,6 +2278,7 @@ private fun OrbitSlotRow(
     onSelect: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val accent = when {
         boundAgent != null -> SpatialPalette.colorFor(boundAgent.status)
         slot != null -> Color(slot.role.accentHex)
@@ -2042,7 +2303,7 @@ private fun OrbitSlotRow(
         ) {
             if (slot == null) {
                 Text(
-                    text = "Slot ${slotIndex + 1} · Open",
+                    text = tr(lang, "Slot ${slotIndex + 1} · Open", "槽位 ${slotIndex + 1} · 空闲"),
                     color = SpatialPalette.TextMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -2057,11 +2318,12 @@ private fun OrbitSlotRow(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     val paneOrBotLabel = boundAgent?.name ?: slot.botName
+                    val roleLbl = AppStrings.roleName(lang, slot.role)
                     Text(
                         text = if (paneOrBotLabel != null) {
-                            "$paneOrBotLabel · ${slot.role.displayName}"
+                            "$paneOrBotLabel · $roleLbl"
                         } else {
-                            slot.role.displayName
+                            roleLbl
                         },
                         color = if (isFocused) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                         fontSize = 11.sp,
@@ -2070,7 +2332,8 @@ private fun OrbitSlotRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = boundAgent?.status?.label ?: TeamOrbitHelper.formatSlotRuntimeSummary(slot),
+                        text = boundAgent?.let { AppStrings.statusLabel(lang, it.status) }
+                            ?: TeamOrbitHelper.formatSlotRuntimeSummary(slot),
                         color = SpatialPalette.TextMuted,
                         fontSize = 9.sp,
                         maxLines = 1,
@@ -2099,6 +2362,7 @@ private fun DraggableRoleRow(
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     val inOrbit = assignedSlot != null
     val roleColor = Color(role.accentHex)
     var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -2150,11 +2414,12 @@ private fun DraggableRoleRow(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 val paneOrBotLabel = boundAgent?.name ?: assignedSlot?.botName
+                val roleLbl = AppStrings.roleName(lang, role)
                 Text(
                     text = if (assignedSlot != null && paneOrBotLabel != null) {
-                        "$paneOrBotLabel · ${role.displayName}"
+                        "$paneOrBotLabel · $roleLbl"
                     } else {
-                        role.displayName
+                        roleLbl
                     },
                     color = if (inOrbit) SpatialPalette.Accent else SpatialPalette.TextPrimary,
                     fontSize = 13.sp,
@@ -2166,7 +2431,7 @@ private fun DraggableRoleRow(
                     text = if (assignedSlot != null) {
                         TeamOrbitHelper.formatSlotRuntimeSummary(assignedSlot)
                     } else {
-                        role.shortDesc
+                        AppStrings.roleDescription(lang, role)
                     },
                     color = SpatialPalette.TextSecondary,
                     fontSize = 10.5.sp,
@@ -2177,7 +2442,7 @@ private fun DraggableRoleRow(
             }
             if (assignedSlot != null) {
                 CrystalEyeButton(
-                    label = "Model",
+                    label = tr(lang, "Model", "模型"),
                     contentColor = SpatialPalette.Accent,
                     fontSize = 11.sp,
                     height = 26.dp,
@@ -2187,7 +2452,7 @@ private fun DraggableRoleRow(
                 )
             } else {
                 Text(
-                    text = "+ Add",
+                    text = tr(lang, "+ Add", "+ 添加"),
                     color = SpatialPalette.Accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -2207,6 +2472,7 @@ private fun CompactPaneCard(
     onStart: () -> Unit,
     onStop: () -> Unit,
 ) {
+    val lang = currentAppLanguage()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2260,7 +2526,7 @@ private fun CompactPaneCard(
             when (agent.status) {
                 AgentStatus.NEEDS_APPROVAL -> {
                     CrystalEyeButton(
-                        label = "Approve",
+                        label = tr(lang, "Approve", "批准"),
                         contentColor = SpatialPalette.StatusRunning,
                         fontSize = 11.sp,
                         height = 28.dp,
@@ -2269,7 +2535,7 @@ private fun CompactPaneCard(
                         hoverKey = "pane_app_${agent.id}",
                     )
                     CrystalEyeButton(
-                        label = "Reject",
+                        label = tr(lang, "Reject", "拒绝"),
                         contentColor = SpatialPalette.StatusError,
                         fontSize = 11.sp,
                         height = 28.dp,
@@ -2280,7 +2546,7 @@ private fun CompactPaneCard(
                 }
                 AgentStatus.ERROR -> {
                     CrystalEyeButton(
-                        label = "Retry",
+                        label = tr(lang, "Retry", "重试"),
                         contentColor = SpatialPalette.Accent,
                         fontSize = 11.sp,
                         height = 28.dp,
@@ -2291,7 +2557,7 @@ private fun CompactPaneCard(
                 }
                 AgentStatus.RUNNING -> {
                     CrystalEyeButton(
-                        label = "Pause",
+                        label = tr(lang, "Pause", "暂停"),
                         contentColor = SpatialPalette.TextSecondary,
                         fontSize = 11.sp,
                         height = 28.dp,
@@ -2302,7 +2568,7 @@ private fun CompactPaneCard(
                 }
                 AgentStatus.IDLE -> {
                     CrystalEyeButton(
-                        label = "Resume",
+                        label = tr(lang, "Resume", "继续"),
                         contentColor = SpatialPalette.Accent,
                         fontSize = 11.sp,
                         height = 28.dp,
@@ -2316,7 +2582,7 @@ private fun CompactPaneCard(
             Spacer(modifier = Modifier.weight(1f))
 
             CrystalEyeButton(
-                label = "Term",
+                label = tr(lang, "Terminal", "终端"),
                 contentColor = SpatialPalette.Accent,
                 fontSize = 11.sp,
                 height = 28.dp,

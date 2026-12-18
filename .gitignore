@@ -23,6 +23,7 @@ app/src/main/jniLibs/
 *.log
 *.blend1
 
-# Local interactive UI/3D design mockups (track canonical app design file)
+# Local interactive UI/3D design mockups (track canonical app design & interactive demo)
 /design/*
 !/design/spatial_agents_design.html
+!/design/presentation.html

@@ -26,7 +26,11 @@ fun StatusBadge(
     status: AgentStatus,
     modifier: Modifier = Modifier,
 ) {
+    val lang = currentAppLanguage()
     val accent = SpatialPalette.colorFor(status)
+    val label = AppStrings.statusLabel(lang, status).let {
+        if (lang == AppLanguage.ENGLISH) it.uppercase() else it
+    }
     Row(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -39,7 +43,7 @@ fun StatusBadge(
                 .background(accent)
         )
         Text(
-            text = status.label.uppercase(),
+            text = label,
             color = accent,
             style = PicoTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,

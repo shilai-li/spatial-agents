@@ -33,6 +33,7 @@ import com.spatialagents.app.ui.AccountQuotaScreen
 import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
 import com.spatialagents.app.ui.AgentPodScreen
+import com.spatialagents.app.ui.AppLanguageController
 import com.spatialagents.app.ui.RoomModeStageScreen
 import com.spatialagents.app.ui.SpatialAgentsTheme
 import com.spatialagents.app.ui.SwarmOrbitDeskScreen
@@ -320,6 +321,7 @@ class SpatialAgentsApplication : Application() {
         super.onCreate()
         // Initialize on-device theme preference, 3D bot style, abstract 3D sculptures, account quotas, HostProfileStore, and DemoAgentBackend.
         UiThemeController.init(this)
+        AppLanguageController.init(this)
         BotStyleController.init(this)
         CoreSculptureController.init(this)
         AccountQuotaController.init(this)

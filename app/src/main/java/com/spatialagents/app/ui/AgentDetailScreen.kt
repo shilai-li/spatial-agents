@@ -79,6 +79,7 @@ fun AgentDetailScreen(
     onPromptFocusChanged: (Boolean) -> Unit = {},
     useWindowGlass: Boolean = true,
 ) {
+    val lang = currentAppLanguage()
     val agents by backend.agents.collectAsState()
     val connectionState by backend.connectionState.collectAsState()
     val agent = remember(agents, agentId) {
@@ -109,7 +110,7 @@ fun AgentDetailScreen(
         mutableStateOf(emulator.snapshot())
     }
     var terminalStatusNote by remember(resolvedId, connectionState.mode) {
-        mutableStateOf("Attaching live SSH terminal…")
+        mutableStateOf(tr(lang, "Attaching live SSH terminal…", "正在连接实时 SSH 终端…"))
     }
 
     // Full stitched scrollback history (`herdr-core read <t> --lines 500 --json`)
@@ -134,7 +135,11 @@ fun AgentDetailScreen(
                             index = 0,
                             spans = listOf(
                                 com.spatialagents.app.terminal.TerminalSpan(
-                                    text = "Unable to read full history: ${err.message}",
+                                    text = tr(
+                                        AppLanguageController.language.value,
+                                        "Unable to read full history: ${err.message}",
+                                        "无法读取完整历史：${err.message}",
+                                    ),
                                     fgArgb = 0xFFEF4444L,
                                 )
                             ),
@@ -149,7 +154,11 @@ fun AgentDetailScreen(
     DisposableEffect(backend, resolvedId, connectionState.mode, connectionState.connected) {
         emulator.reset()
         terminalSnapshot = emulator.snapshot()
-        terminalStatusNote = "Attaching live terminal ($resolvedId)…"
+        terminalStatusNote = tr(
+            AppLanguageController.language.value,
+            "Attaching live terminal ($resolvedId)…",
+            "正在连接实时终端 ($resolvedId)…",
+        )
 
         val handle = backend.attachTerminal(
             agentId = resolvedId,
@@ -159,20 +168,30 @@ fun AgentDetailScreen(
                 emulator.feed(bytes)
                 val snap = emulator.snapshot()
                 coroutineScope.launch(Dispatchers.Main.immediate) {
+                    val curLang = AppLanguageController.language.value
                     terminalSnapshot = snap
                     terminalStatusNote = if (snap.inAltScreen) {
-                        "Live SSH TUI • tap Full History for full prior scrollback"
+                        tr(
+                            curLang,
+                            "Live SSH TUI • tap Full History for full prior scrollback",
+                            "实时 SSH TUI • 点击“完整历史”查看全部回滚记录",
+                        )
                     } else {
-                        "Live SSH PTY (${snap.lines.size} lines)"
+                        tr(
+                            curLang,
+                            "Live SSH PTY (${snap.lines.size} lines)",
+                            "实时 SSH PTY（${snap.lines.size} 行）",
+                        )
                     }
                 }
             },
             onClosed = { err ->
                 coroutineScope.launch(Dispatchers.Main.immediate) {
+                    val curLang = AppLanguageController.language.value
                     terminalStatusNote = if (err != null) {
-                        "Terminal closed: $err"
+                        tr(curLang, "Terminal closed: $err", "终端已关闭：$err")
                     } else {
-                        "Terminal detached"
+                        tr(curLang, "Terminal detached", "终端已断开")
                     }
                 }
             },
@@ -181,7 +200,11 @@ fun AgentDetailScreen(
         if (handle != null) {
             activeTab = InspectorTerminalTab.LIVE_TERMINAL
         } else {
-            terminalStatusNote = "Showing read-only history (live PTY unavailable)"
+            terminalStatusNote = tr(
+                AppLanguageController.language.value,
+                "Showing read-only history (live PTY unavailable)",
+                "正在显示只读历史（实时 PTY 不可用）",
+            )
             loadFullHistory()
             activeTab = InspectorTerminalTab.FULL_HISTORY
         }
@@ -227,7 +250,7 @@ fun AgentDetailScreen(
         NeuralChoreographyController.firePulse(
             fromSlot = -1,
             toSlot = slotIdx,
-            routeLabel = "Orchestrator ──⚡──▶ ${agent.name}",
+            routeLabel = tr(lang, "Orchestrator ──⚡──▶ ${agent.name}", "调度核心 ──⚡──▶ ${agent.name}"),
             message = text.take(44),
             accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
             accentHex = 0xFF16A34AL,
@@ -257,14 +280,18 @@ fun AgentDetailScreen(
                 livePty.sendKey(key)
             }
             if (key == TerminalKey.YES && agent != null && agent.pendingApproval != null) {
-                NeuralChoreographyController.triggerCelebration("Approved ${agent.name} via Terminal!")
+                NeuralChoreographyController.triggerCelebration(
+                    tr(lang, "Approved ${agent.name} via Terminal!", "已通过终端批准 ${agent.name}！")
+                )
             }
         } else if (agent != null) {
             coroutineScope.launch {
                 when (key) {
                     TerminalKey.YES -> {
                         backend.approve(agent.id)
-                        NeuralChoreographyController.triggerCelebration("Approved ${agent.name} via Terminal!")
+                        NeuralChoreographyController.triggerCelebration(
+                            tr(lang, "Approved ${agent.name} via Terminal!", "已通过终端批准 ${agent.name}！")
+                        )
                     }
                     TerminalKey.NO -> backend.reject(agent.id)
                     TerminalKey.CTRL_C -> backend.stop(agent.id)
@@ -291,12 +318,12 @@ fun AgentDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Agent not found ($agentId)",
+                        text = tr(lang, "Agent not found ($agentId)", "未找到代理 ($agentId)"),
                         color = SpatialPalette.TextSecondary,
                         fontSize = 16.sp,
                     )
                     Button(onClick = onCloseWindow, size = ButtonDefaults.Small) {
-                        Text("Close Window")
+                        Text(tr(lang, "Close Window", "关闭窗口"))
                     }
                 }
             }
@@ -351,7 +378,7 @@ fun AgentDetailScreen(
 
                 if (onTogglePinOpen != null && isPinnedOpen != null) {
                     CrystalEyeButton(
-                        label = if (isPinnedOpen) "Pinned" else "Pin",
+                        label = if (isPinnedOpen) tr(lang, "Pinned", "已固定") else tr(lang, "Pin", "固定"),
                         active = isPinnedOpen,
                         onClick = onTogglePinOpen,
                         hoverKey = "detail_pin_$resolvedId",
@@ -359,7 +386,7 @@ fun AgentDetailScreen(
                 }
 
                 CrystalEyeButton(
-                    label = "Close",
+                    label = tr(lang, "Close", "关闭"),
                     contentColor = SpatialPalette.TextSecondary,
                     onClick = onCloseWindow,
                     hoverKey = "detail_close_$resolvedId",
@@ -388,7 +415,11 @@ fun AgentDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = "PENDING APPROVAL • ${approval.riskLevel}: ${approval.summary}",
+                        text = tr(
+                            lang,
+                            "PENDING APPROVAL • ${approval.riskLevel}: ${approval.summary}",
+                            "待审批 • ${approval.riskLevel}：${approval.summary}",
+                        ),
                         color = SpatialPalette.StatusApproval,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -407,18 +438,20 @@ fun AgentDetailScreen(
                 Spacer(modifier = Modifier.width(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     CrystalEyeButton(
-                        label = "Approve",
+                        label = tr(lang, "Approve", "批准"),
                         contentColor = SpatialPalette.StatusRunning,
                         onClick = {
                             coroutineScope.launch {
                                 backend.approve(agent.id)
-                                NeuralChoreographyController.triggerCelebration("Approved ${agent.name}!")
+                                NeuralChoreographyController.triggerCelebration(
+                                    tr(lang, "Approved ${agent.name}!", "已批准 ${agent.name}！")
+                                )
                             }
                         },
                         hoverKey = "detail_approve_${agent.id}",
                     )
                     CrystalEyeButton(
-                        label = "Reject",
+                        label = tr(lang, "Reject", "拒绝"),
                         contentColor = SpatialPalette.StatusError,
                         onClick = { coroutineScope.launch { backend.reject(agent.id) } },
                         hoverKey = "detail_reject_${agent.id}",
@@ -454,7 +487,7 @@ fun AgentDetailScreen(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 CrystalEyeButton(
-                    label = "Retry",
+                    label = tr(lang, "Retry", "重试"),
                     contentColor = SpatialPalette.Accent,
                     onClick = { coroutineScope.launch { backend.retry(agent.id) } },
                     hoverKey = "detail_retry_${agent.id}",
@@ -486,14 +519,18 @@ fun AgentDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CrystalEyeButton(
-                        label = "Live Terminal",
+                        label = tr(lang, "Live Terminal", "实时终端"),
                         active = activeTab == InspectorTerminalTab.LIVE_TERMINAL,
                         onClick = { activeTab = InspectorTerminalTab.LIVE_TERMINAL },
                         hoverKey = "detail_tab_live",
                     )
                     CrystalBarDivider()
                     CrystalEyeButton(
-                        label = if (historyLoading) "Loading History…" else "Full History",
+                        label = if (historyLoading) {
+                            tr(lang, "Loading History…", "正在加载历史…")
+                        } else {
+                            tr(lang, "Full History", "完整历史")
+                        },
                         active = activeTab == InspectorTerminalTab.FULL_HISTORY,
                         onClick = {
                             activeTab = InspectorTerminalTab.FULL_HISTORY
@@ -515,7 +552,7 @@ fun AgentDetailScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     CrystalEyeButton(
-                        label = "↓ Latest",
+                        label = tr(lang, "↓ Latest", "↓ 最新"),
                         contentColor = SpatialPalette.TextSecondary,
                         fontSize = 11.sp,
                         height = 30.dp,
@@ -597,7 +634,11 @@ fun AgentDetailScreen(
                     .onFocusChanged { onPromptFocusChanged(it.isFocused) },
                 placeholder = {
                     Text(
-                        text = "Type into ${agent.name} terminal and press Send…",
+                        text = tr(
+                            lang,
+                            "Type into ${agent.name} terminal and press Send…",
+                            "向 ${agent.name} 终端发送指令…",
+                        ),
                         color = SpatialPalette.TextMuted,
                         fontSize = 15.sp,
                     )
@@ -608,7 +649,7 @@ fun AgentDetailScreen(
                 colors = SpatialPalette.textFieldColors(),
             )
             CrystalEyeButton(
-                label = "Send",
+                label = tr(lang, "Send", "发送"),
                 enabled = promptText.isNotBlank(),
                 contentColor = SpatialPalette.Accent,
                 fontSize = 14.sp,

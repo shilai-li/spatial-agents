@@ -47,6 +47,7 @@ fun HostProfileDialog(
     onDelete: (String) -> Unit,
     onSaveAndConnect: (HostProfile) -> Unit,
 ) {
+    val lang = currentAppLanguage()
     var editingId by remember(initialProfile) {
         mutableStateOf(initialProfile?.id ?: UUID.randomUUID().toString())
     }
@@ -123,19 +124,23 @@ fun HostProfileDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "SSH Host Profile (herdr-core)",
+                        text = tr(lang, "SSH Host Profile (herdr-core)", "SSH 主机配置 (herdr-core)"),
                         color = SpatialPalette.TextPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Stored only on this headset. Uses pure-Rust russh with TOFU host-key pinning.",
+                        text = tr(
+                            lang,
+                            "Stored only on this headset. Uses pure-Rust russh with TOFU host-key pinning.",
+                            "仅保存在本机头显。使用纯 Rust russh 引擎与 TOFU 主机指纹验证。",
+                        ),
                         color = SpatialPalette.TextSecondary,
                         fontSize = 12.sp,
                     )
                 }
                 CrystalEyeButton(
-                    label = "Close",
+                    label = tr(lang, "Close", "关闭"),
                     contentColor = SpatialPalette.TextSecondary,
                     onClick = onDismiss,
                     hoverKey = "host_close",
@@ -158,7 +163,7 @@ fun HostProfileDialog(
                     }
                     CrystalBarDivider()
                     CrystalEyeButton(
-                        label = "+ New",
+                        label = tr(lang, "+ New", "+ 新建"),
                         contentColor = SpatialPalette.Accent,
                         onClick = { loadIntoForm(HostProfile()) },
                         hoverKey = "host_new",
@@ -176,7 +181,7 @@ fun HostProfileDialog(
                     value = name,
                     onValueChange = { name = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Profile Name (optional)", color = SpatialPalette.TextMuted) },
+                    placeholder = { Text(tr(lang, "Profile Name (optional)", "配置名称（可选）"), color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     colors = fieldColors,
                 )
@@ -184,7 +189,7 @@ fun HostProfileDialog(
                     value = username,
                     onValueChange = { username = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("SSH Username", color = SpatialPalette.TextMuted) },
+                    placeholder = { Text(tr(lang, "SSH Username", "SSH 用户名"), color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     colors = fieldColors,
                 )
@@ -198,7 +203,7 @@ fun HostProfileDialog(
                     value = host,
                     onValueChange = { host = it },
                     modifier = Modifier.weight(3f),
-                    placeholder = { Text("Host IP or Tailscale hostname", color = SpatialPalette.TextMuted) },
+                    placeholder = { Text(tr(lang, "Host IP or Tailscale hostname", "主机 IP 或 Tailscale 域名"), color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     colors = fieldColors,
                 )
@@ -206,7 +211,7 @@ fun HostProfileDialog(
                     value = portText,
                     onValueChange = { portText = it.filter { ch -> ch.isDigit() }.take(5) },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Port", color = SpatialPalette.TextMuted) },
+                    placeholder = { Text(tr(lang, "Port", "端口"), color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     colors = fieldColors,
                 )
@@ -218,19 +223,19 @@ fun HostProfileDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Authentication:",
+                    text = tr(lang, "Authentication:", "认证方式："),
                     color = SpatialPalette.TextSecondary,
                     fontSize = 13.sp,
                 )
                 CrystalEyeButton(
-                    label = "Private Key (PEM)",
+                    label = tr(lang, "Private Key (PEM)", "私钥 (PEM)"),
                     active = usePrivateKey,
                     onClick = { usePrivateKey = true },
                     hoverKey = "host_auth_key",
                 )
                 CrystalBarDivider()
                 CrystalEyeButton(
-                    label = "Password",
+                    label = tr(lang, "Password", "密码"),
                     active = !usePrivateKey,
                     onClick = { usePrivateKey = false },
                     hoverKey = "host_auth_pw",
@@ -244,7 +249,11 @@ fun HostProfileDialog(
                     modifier = Modifier.fillMaxWidth().height(110.dp),
                     placeholder = {
                         Text(
-                            "Paste OpenSSH / PEM private key (-----BEGIN OPENSSH PRIVATE KEY-----)",
+                            tr(
+                                lang,
+                                "Paste OpenSSH / PEM private key (-----BEGIN OPENSSH PRIVATE KEY-----)",
+                                "粘贴 OpenSSH / PEM 私钥 (-----BEGIN OPENSSH PRIVATE KEY-----)",
+                            ),
                             color = SpatialPalette.TextMuted,
                         )
                     },
@@ -255,7 +264,7 @@ fun HostProfileDialog(
                     value = passphrase,
                     onValueChange = { passphrase = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Key Passphrase (optional)", color = SpatialPalette.TextMuted) },
+                    placeholder = { Text(tr(lang, "Key Passphrase (optional)", "私钥口令（可选）"), color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     colors = fieldColors,
@@ -265,7 +274,7 @@ fun HostProfileDialog(
                     value = password,
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("SSH Password", color = SpatialPalette.TextMuted) },
+                    placeholder = { Text(tr(lang, "SSH Password", "SSH 密码"), color = SpatialPalette.TextMuted) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     colors = fieldColors,
@@ -283,14 +292,14 @@ fun HostProfileDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Pinned TOFU key: $fingerprint",
+                        text = tr(lang, "Pinned TOFU key: $fingerprint", "已固定 TOFU 指纹：$fingerprint"),
                         color = SpatialPalette.TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.weight(1f),
                     )
                     CrystalEyeButton(
-                        label = "Reset Key",
+                        label = tr(lang, "Reset Key", "重置指纹"),
                         contentColor = SpatialPalette.StatusApproval,
                         fontSize = 11.sp,
                         onClick = { fingerprint = "" },
@@ -308,7 +317,7 @@ fun HostProfileDialog(
             ) {
                 if (savedProfiles.any { it.id == editingId }) {
                     CrystalEyeButton(
-                        label = "Delete",
+                        label = tr(lang, "Delete", "删除"),
                         contentColor = SpatialPalette.StatusError,
                         fontSize = 13.sp,
                         onClick = {
@@ -322,7 +331,7 @@ fun HostProfileDialog(
                 Spacer(modifier = Modifier.weight(1f))
 
                 CrystalEyeButton(
-                    label = "Cancel",
+                    label = tr(lang, "Cancel", "取消"),
                     contentColor = SpatialPalette.TextSecondary,
                     fontSize = 13.sp,
                     onClick = onDismiss,
@@ -330,7 +339,7 @@ fun HostProfileDialog(
                 )
 
                 CrystalEyeButton(
-                    label = "Save & Connect",
+                    label = tr(lang, "Save & Connect", "保存并连接"),
                     enabled = canConnect,
                     contentColor = SpatialPalette.Accent,
                     fontSize = 14.sp,
