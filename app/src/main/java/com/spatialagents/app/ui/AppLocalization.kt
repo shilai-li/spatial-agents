@@ -26,20 +26,21 @@ enum class AppLanguage(
 
     companion object {
         fun fromCode(code: String?): AppLanguage =
-            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: ENGLISH
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: CHINESE
     }
 }
 
 /**
  * Process-wide language state shared across all PICO OS 6.3 WindowContainers (Main Hub,
- * Account Quota, Live Terminal, 3D Pods, Desk Orbit, and MR Room Mode), persisted on-device
- * in SharedPreferences.
+ * Live Terminal, 3D Pods, Desk Orbit, and MR Room Mode), persisted on-device
+ * in SharedPreferences. Defaults to Simplified Chinese for CN Vibe Lab release while
+ * preserving the live `中文 / EN` toggle.
  */
 object AppLanguageController {
     private const val PREFS_NAME = "spatial_agents_prefs"
     private const val KEY_LANGUAGE = "app_language"
 
-    private val _language = MutableStateFlow(AppLanguage.ENGLISH)
+    private val _language = MutableStateFlow(AppLanguage.CHINESE)
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
     @Volatile
@@ -53,7 +54,7 @@ object AppLanguageController {
         appContext = ctx
         val sharedPrefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = sharedPrefs
-        val saved = sharedPrefs.getString(KEY_LANGUAGE, AppLanguage.ENGLISH.code)
+        val saved = sharedPrefs.getString(KEY_LANGUAGE, AppLanguage.CHINESE.code)
         _language.value = AppLanguage.fromCode(saved)
     }
 
@@ -126,33 +127,28 @@ object AppStrings {
     fun guidedDemoCaption(lang: AppLanguage, phase: DemoTourPhase): String = when (phase) {
         DemoTourPhase.LAUNCH_AND_DELEGATE -> tr(
             lang,
-            "1/6 · Spatial launch — Orchestrator wiring specialists",
-            "1/6 · 空间启动 — 调度核心正在连线各专职代理",
+            "1/5 · Spatial launch — Orchestrator wiring specialists",
+            "1/5 · 空间启动 — 调度核心正在连线各专职代理",
         )
         DemoTourPhase.TRIGGER_APPROVAL -> tr(
             lang,
-            "2/6 · Builder needs approval — 3D bot swims closer",
-            "2/6 · 开发者需要审批 — 3D 机器人主动游近提示",
-        )
-        DemoTourPhase.OPEN_QUOTA_LOW -> tr(
-            lang,
-            "3/6 · Account Quota (right, 72 dp) — Claude 0% drains 3D capsule",
-            "3/6 · 账号额度（右侧 72 dp）— Claude 0% 排空 3D 玻璃胶囊",
+            "2/5 · Builder needs approval — 3D bot swims closer",
+            "2/5 · 开发者需要审批 — 3D 机器人主动游近提示",
         )
         DemoTourPhase.OPEN_TERMINAL -> tr(
             lang,
-            "4/6 · Live Terminal chains 72 dp right of Quota",
-            "4/6 · 实时终端在额度窗口右侧 72 dp 顺延展开",
+            "3/5 · Live Terminal Stack opens angled right of Hub",
+            "3/5 · 实时终端任务堆叠在主窗口右侧环绕展开",
         )
         DemoTourPhase.APPROVE_CELEBRATE -> tr(
             lang,
-            "5/6 · Approved — emerald celebration jump & shockwave",
-            "5/6 · 已批准 — 翡翠庆祝跳跃与冲击波扩散",
+            "4/5 · Approved — emerald celebration jump & shockwave",
+            "4/5 · 已批准 — 翡翠庆祝跳跃与冲击波扩散",
         )
         DemoTourPhase.OPEN_DESK_ORBIT -> tr(
             lang,
-            "6/6 · Desk Orbit opens 128 dp below — grab to place on desk",
-            "6/6 · 桌面轨道在下方 128 dp 展开 — 可拖放至实体桌面",
+            "5/5 · Desk Orbit opens 128 dp below — grab to place on desk",
+            "5/5 · 桌面轨道在下方 128 dp 展开 — 可拖放至实体桌面",
         )
         DemoTourPhase.COMPLETE -> tr(
             lang,

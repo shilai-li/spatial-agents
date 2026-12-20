@@ -22,14 +22,14 @@ class AppLocalizationTest {
         any { ch -> Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.HAN }
 
     @Test
-    fun appLanguageFromCodeParsesKnownAndDefaultsToEnglish() {
+    fun appLanguageFromCodeParsesKnownAndDefaultsToChinese() {
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode("en"))
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode("EN"))
         assertEquals(AppLanguage.CHINESE, AppLanguage.fromCode("zh"))
         assertEquals(AppLanguage.CHINESE, AppLanguage.fromCode("ZH"))
-        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode(null))
-        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode(""))
-        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode("fr"))
+        assertEquals(AppLanguage.CHINESE, AppLanguage.fromCode(null))
+        assertEquals(AppLanguage.CHINESE, AppLanguage.fromCode(""))
+        assertEquals(AppLanguage.CHINESE, AppLanguage.fromCode("fr"))
     }
 
     @Test

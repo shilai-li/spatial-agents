@@ -124,7 +124,7 @@ class WorkspaceFolderListingTest {
                     else -> Result.success(
                         SshExecResult(
                             0,
-                            "HOME\t/srv/dev\nPWD\t/srv/dev/Projects\nDIR\tsample-repo\t1\n",
+                            "HOME\t/srv/dev/srv/dev/Projects\nDIR\tsample-repo\t1\n",
                             "",
                         )
                     )

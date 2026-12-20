@@ -48,7 +48,6 @@ enum class DemoShowcaseAction {
     LIVE_COLLAB,
     TRIGGER_APPROVAL,
     TRIGGER_ERROR,
-    LOW_QUOTA,
     CYCLE_MISSION_IDEA,
     RESET_DEMO,
 }
@@ -133,8 +132,8 @@ fun DemoShowcaseAugment(
                     accent = if (demoStatus.isTourRunning) SpatialPalette.StatusError else SpatialPalette.Accent,
                     titleEn = if (demoStatus.isTourRunning) "Stop Guided Tour" else "Guided Showcase Tour",
                     titleZh = if (demoStatus.isTourRunning) "停止全景演示" else "全景引导演示",
-                    descEn = "Auto-walkthrough of orbit, approval, 3D quota & desk mode",
-                    descZh = "自动串联演示蜂群、审批、3D 额度与桌面悬浮模式",
+                    descEn = "Auto-walkthrough of orbit, approval, terminal stack & desk mode",
+                    descZh = "自动串联演示蜂群、审批、终端堆叠与桌面悬浮模式",
                 ),
                 DemoMenuItem(
                     action = DemoShowcaseAction.RUN_STORY,
@@ -173,15 +172,6 @@ fun DemoShowcaseAugment(
                     descZh = "模拟超时故障与错误堆栈，体验一键重试恢复",
                 ),
                 DemoMenuItem(
-                    action = DemoShowcaseAction.LOW_QUOTA,
-                    icon = "◔",
-                    accent = SpatialPalette.Accent,
-                    titleEn = "Low Quota (3D)",
-                    titleZh = "3D 额度告警",
-                    descEn = "Open 3D glass-capsule Quota window (Claude 0%) & fallback",
-                    descZh = "打开 3D 玻璃胶囊额度窗口（Claude 0%）体验切换备用模型",
-                ),
-                DemoMenuItem(
                     action = DemoShowcaseAction.CYCLE_MISSION_IDEA,
                     icon = "✦",
                     accent = SpatialPalette.Accent,
@@ -196,8 +186,8 @@ fun DemoShowcaseAugment(
                     accent = SpatialPalette.TextSecondary,
                     titleEn = "Reset Demo",
                     titleZh = "重置演示",
-                    descEn = "Restore healthy quotas and the initial 4-agent demo swarm",
-                    descZh = "恢复健康额度与初始 4 代理演示状态",
+                    descEn = "Restore the initial 4-agent demo swarm state",
+                    descZh = "恢复初始 4 代理演示状态",
                 ),
             )
 

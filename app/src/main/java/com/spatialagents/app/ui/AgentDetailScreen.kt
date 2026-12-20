@@ -1,24 +1,38 @@
 package com.spatialagents.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -27,7 +41,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,10 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -383,58 +403,85 @@ fun AgentDetailScreen(
             return
         }
 
-        // Compact Top Stack Switcher Strip (shown whenever 2+ terminals are stacked in this window)
-        if (enableTaskStack && deckState.count > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // Physical iOS-style Peeking Card Stack Ledges (replaces flat browser tabs: shows real stacked cards behind!)
+        if (enableTaskStack && deckState.count > 1 && !isStackViewOpen) {
+            val behindIds = remember(deckState.openAgentIds, resolvedId) {
+                deckState.openAgentIds.filter { it != resolvedId }
+            }
+            val visibleBehind = behindIds.take(2).reversed()
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy((-4).dp),
             ) {
-                for (cardId in deckState.openAgentIds) {
-                    val cardAgent = agents.firstOrNull { it.id == cardId }
-                    val isActiveCard = cardId == resolvedId && !isStackViewOpen
-                    val dotColor = if (cardAgent != null) {
-                        SpatialPalette.colorFor(cardAgent.status)
+                visibleBehind.forEachIndexed { idx, backId ->
+                    val backAgent = agents.firstOrNull { it.id == backId }
+                    val depthRank = visibleBehind.size - idx // 2 = farthest back, 1 = directly behind
+                    val sideInset = (depthRank * 22).dp
+                    val ledgeAlpha = if (depthRank == 2) 0.62f else 0.84f
+                    val dotColor = if (backAgent != null) {
+                        SpatialPalette.colorFor(backAgent.status)
                     } else {
                         SpatialPalette.StatusIdle
                     }
+                    val ledgeShape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
                     CrystalEyeItemContainer(
-                        selected = isActiveCard,
-                        showSelectedCapsule = true,
-                        onClick = { TerminalDeckController.select(cardId) },
+                        selected = false,
+                        showSelectedCapsule = false,
+                        onClick = { TerminalDeckController.setStackViewOpen(true) },
                         cornerRadius = 14.dp,
-                        hoverKey = "term_deck_tab_$cardId",
+                        hoverKey = "term_peek_ledge_$backId",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = sideInset)
+                            .graphicsLayer { alpha = ledgeAlpha }
+                            .clip(ledgeShape)
+                            .background(SpatialPalette.CardBg)
+                            .border(1.dp, SpatialPalette.CardBorder, ledgeShape),
                     ) {
                         Row(
-                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(dotColor),
-                            )
-                            Text(
-                                text = cardAgent?.name ?: cardId,
-                                color = if (isActiveCard) SpatialPalette.Accent else SpatialPalette.TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (isActiveCard) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            CrystalEyeCloseButton(
-                                onClick = { handleDismissCard(cardId) },
-                                hoverKey = "term_deck_tab_close_$cardId",
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor),
+                                )
+                                Text(
+                                    text = backAgent?.name ?: backId,
+                                    color = SpatialPalette.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (depthRank == 1) {
+                                Text(
+                                    text = tr(
+                                        lang,
+                                        "⊞ ${behindIds.size} stacked behind · Tap to fan out",
+                                        "⊞ 后方堆叠 ${behindIds.size} 个 · 点击展开卡片堆叠",
+                                    ),
+                                    color = SpatialPalette.Accent,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
             }
-            HorizontalDivider(color = SpatialPalette.CardBorder)
         }
 
         // Header Bar
@@ -535,23 +582,38 @@ fun AgentDetailScreen(
             }
         }
 
-        if (isStackViewOpen) {
-            HorizontalDivider(color = SpatialPalette.CardBorder)
-            TerminalTaskStackView(
-                backend = backend,
-                deckState = deckState,
-                agents = agents,
-                onSelectCard = { cardId -> TerminalDeckController.select(cardId) },
-                onDismissCard = { cardId -> handleDismissCard(cardId) },
-                onBackToActive = { TerminalDeckController.setStackViewOpen(false) },
-                onCloseAll = { handleCloseAll() },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            )
-            return
-        }
-
+        AnimatedContent(
+            targetState = isStackViewOpen,
+            transitionSpec = {
+                if (targetState) {
+                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.92f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow))) togetherWith
+                        (fadeOut(tween(150)) + scaleOut(targetScale = 0.88f, animationSpec = tween(150)))
+                } else {
+                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.90f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow))) togetherWith
+                        (fadeOut(tween(150)) + scaleOut(targetScale = 1.04f, animationSpec = tween(150)))
+                }
+            },
+            label = "ios_terminal_task_stack_transition",
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) { showingStack ->
+            if (showingStack) {
+                TerminalTaskStackView(
+                    backend = backend,
+                    deckState = deckState,
+                    agents = agents,
+                    onSelectCard = { cardId -> TerminalDeckController.select(cardId) },
+                    onDismissCard = { cardId -> handleDismissCard(cardId) },
+                    onBackToActive = { TerminalDeckController.setStackViewOpen(false) },
+                    onCloseAll = { handleCloseAll() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
         // Approval Action Panel
         agent.pendingApproval?.let { approval ->
             Row(
@@ -817,6 +879,56 @@ fun AgentDetailScreen(
                 hoverKey = "detail_send",
             )
         }
+
+        // iOS-style bottom Home / Task Switcher Indicator Pill when multiple terminals are stacked
+        if (enableTaskStack && deckState.count > 1) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CrystalEyeItemContainer(
+                    selected = false,
+                    showSelectedCapsule = false,
+                    onClick = { TerminalDeckController.setStackViewOpen(true) },
+                    cornerRadius = 999.dp,
+                    hoverKey = "ios_home_stack_pill",
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(42.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(SpatialPalette.TextMuted.copy(alpha = 0.55f)),
+                        )
+                        Text(
+                            text = tr(
+                                lang,
+                                "⊞ ${deckState.count} Tasks · Fan Out",
+                                "⊞ ${deckState.count} 个终端 · 展开任务栈",
+                            ),
+                            color = SpatialPalette.Accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(42.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(SpatialPalette.TextMuted.copy(alpha = 0.55f)),
+                        )
+                    }
+                }
+            }
+        }
+                }
+            }
+        }
     }
 }
 
@@ -865,8 +977,13 @@ private fun AnsiTerminalRow(line: TerminalLine) {
 }
 
 /**
- * iOS-style vertical fanned card stack for switching or dismissing multiple open agent terminals
- * inside a single right-side Cloud Crystal window.
+ * True iOS App Switcher–style horizontal overlapping 3D card deck for switching or dismissing
+ * multiple open agent terminals inside a single right-side Cloud Crystal window.
+ *
+ * - Horizontal overlapping portrait terminal window cards with center-weighted 3D perspective
+ *   (`rotationY`, depth scale, `zIndex`).
+ * - Swipe UP on any card to dismiss it (just like iOS multitasking), or tap the card's red `×`.
+ * - Tap any card to smoothly zoom it back to the live interactive terminal.
  */
 @Composable
 private fun TerminalTaskStackView(
@@ -880,187 +997,278 @@ private fun TerminalTaskStackView(
     modifier: Modifier = Modifier,
 ) {
     val lang = currentAppLanguage()
+    val density = LocalDensity.current.density
     val agentById = remember(agents) { agents.associateBy { it.id } }
+    val carouselState = rememberLazyListState()
+
+    val centeredIndex by remember {
+        derivedStateOf {
+            val info = carouselState.layoutInfo
+            val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo.minByOrNull { item ->
+                abs((item.offset + item.size / 2) - viewportCenter)
+            }?.index ?: 0
+        }
+    }
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        LazyColumn(
+        HorizontalDivider(color = SpatialPalette.CardBorder)
+
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            itemsIndexed(
-                items = deckState.openAgentIds,
-                key = { _, id -> id },
-            ) { index, cardId ->
-                val cardAgent = agentById[cardId]
-                val isActive = cardId == deckState.activeAgentId
-                val depthInset = (index.coerceAtMost(4) * 6).dp
-                val depthScale = (1f - index.coerceAtMost(4) * 0.015f)
-                val logs by remember(backend, cardId) { backend.observeLogs(cardId) }.collectAsState()
+            LazyRow(
+                state = carouselState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 44.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy((-36).dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                itemsIndexed(
+                    items = deckState.openAgentIds,
+                    key = { _, id -> id },
+                ) { index, cardId ->
+                    val cardAgent = agentById[cardId]
+                    val isActive = cardId == deckState.activeAgentId
+                    val logs by remember(backend, cardId) { backend.observeLogs(cardId) }.collectAsState()
 
-                val previewLines = remember(logs, cardAgent) {
-                    buildList {
-                        cardAgent?.pendingApproval?.let { approval ->
-                            add("⚠ ${approval.summary}: ${approval.command}")
-                        }
-                        cardAgent?.lastError?.let { err ->
-                            add("✕ $err")
-                        }
-                        val tailLogs = logs
-                            .map { it.message.trim() }
-                            .filter { it.isNotEmpty() }
-                            .takeLast(3)
-                        addAll(tailLogs)
-                        if (isEmpty() && !cardAgent?.currentTask.isNullOrBlank()) {
-                            add("> ${cardAgent?.currentTask}")
-                        }
-                    }.take(3)
-                }
+                    // Compute smooth center-distance offset for true iOS App Switcher 3D fan & overlap
+                    val layoutInfo = carouselState.layoutInfo
+                    val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                    val viewportWidth = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).coerceAtLeast(1)
+                    val viewportCenter = layoutInfo.viewportStartOffset + viewportWidth / 2f
+                    val normalizedOffset = if (itemInfo != null) {
+                        val itemCenter = itemInfo.offset + itemInfo.size / 2f
+                        ((itemCenter - viewportCenter) / (viewportWidth * 0.45f)).coerceIn(-1.5f, 1.5f)
+                    } else {
+                        (index - centeredIndex).toFloat().coerceIn(-1.5f, 1.5f)
+                    }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = depthInset)
-                        .graphicsLayer {
-                            scaleX = depthScale
-                            scaleY = depthScale
-                        },
-                ) {
-                    val cardShape = RoundedCornerShape(18.dp)
+                    val cardScale = (1f - abs(normalizedOffset) * 0.11f).coerceIn(0.82f, 1f)
+                    val cardYaw = (-normalizedOffset * 13f).coerceIn(-18f, 18f)
+                    val cardZIndex = 20f - abs(normalizedOffset) * 5f + if (isActive) 0.5f else 0f
+
+                    // Swipe-up-to-dismiss state (just like flicking an app card away on iOS!)
+                    var rawDragY by remember(cardId) { mutableFloatStateOf(0f) }
+                    val animatedDragY by animateFloatAsState(
+                        targetValue = rawDragY,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "ios_card_drag_y_$cardId",
+                    )
+                    val dismissAlpha = (1f - (-animatedDragY / 260f).coerceIn(0f, 0.85f))
+
+                    val previewLines = remember(logs, cardAgent) {
+                        buildList {
+                            cardAgent?.pendingApproval?.let { approval ->
+                                add("⚠ ${approval.summary}")
+                                add("> ${approval.command}")
+                            }
+                            cardAgent?.lastError?.let { err ->
+                                add("✕ $err")
+                            }
+                            val tailLogs = logs
+                                .map { it.message.trim() }
+                                .filter { it.isNotEmpty() }
+                                .takeLast(12)
+                            addAll(tailLogs)
+                            if (isEmpty() && !cardAgent?.currentTask.isNullOrBlank()) {
+                                add("> ${cardAgent?.currentTask}")
+                            }
+                        }.take(12)
+                    }
+
+                    val cardShape = RoundedCornerShape(22.dp)
                     val borderColor = if (isActive) {
-                        SpatialPalette.Accent.copy(alpha = 0.55f)
+                        SpatialPalette.Accent.copy(alpha = 0.65f)
                     } else {
                         SpatialPalette.CardBorder
                     }
-                    CrystalEyeItemContainer(
-                        selected = isActive,
-                        showSelectedCapsule = false,
-                        onClick = { onSelectCard(cardId) },
-                        cornerRadius = 18.dp,
-                        hoverKey = "term_stack_card_$cardId",
+
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(if (isActive) SpatialPalette.HoverCapsuleBg else SpatialPalette.CardBg)
-                            .border(if (isActive) 1.5.dp else 1.dp, borderColor, cardShape),
+                            .zIndex(cardZIndex)
+                            .width(316.dp)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = cardScale
+                                scaleY = cardScale
+                                rotationY = cardYaw
+                                translationY = animatedDragY
+                                alpha = dismissAlpha
+                                cameraDistance = 14f * density
+                            }
+                            .draggable(
+                                orientation = Orientation.Vertical,
+                                state = rememberDraggableState { delta ->
+                                    rawDragY = (rawDragY + delta).coerceIn(-280f, 24f)
+                                },
+                                onDragStopped = {
+                                    if (rawDragY < -115f) {
+                                        onDismissCard(cardId)
+                                    } else {
+                                        rawDragY = 0f
+                                    }
+                                },
+                            ),
                     ) {
-                        Column(
+                        CrystalEyeItemContainer(
+                            selected = isActive,
+                            showSelectedCapsule = false,
+                            onClick = { onSelectCard(cardId) },
+                            cornerRadius = 22.dp,
+                            hoverKey = "term_ios_card_$cardId",
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .fillMaxSize()
+                                .shadow(
+                                    elevation = if (abs(normalizedOffset) < 0.35f) 16.dp else 8.dp,
+                                    shape = cardShape,
+                                    ambientColor = Color(0x260F172A),
+                                    spotColor = Color(0x2E0F172A),
+                                )
+                                .clip(cardShape)
+                                .background(if (isActive) SpatialPalette.HoverCapsuleBg else SpatialPalette.CardBg)
+                                .border(if (isActive) 1.5.dp else 1.dp, borderColor, cardShape),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = "#${index + 1}",
-                                        color = if (isActive) SpatialPalette.Accent else SpatialPalette.TextMuted,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (cardAgent != null) {
-                                                    SpatialPalette.colorFor(cardAgent.status)
-                                                } else {
-                                                    SpatialPalette.StatusIdle
-                                                }
-                                            ),
-                                    )
-                                    Text(
-                                        text = cardAgent?.name ?: cardId,
-                                        color = if (isActive) SpatialPalette.Accent else SpatialPalette.TextPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (cardAgent != null) {
-                                        StatusBadge(status = cardAgent.status)
-                                    }
-                                    if (isActive) {
-                                        Text(
-                                            text = tr(lang, "Active", "当前"),
-                                            color = SpatialPalette.Accent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
-
-                                CrystalEyeButton(
-                                    label = "×",
-                                    contentColor = SpatialPalette.StatusError,
-                                    fontSize = 15.sp,
-                                    height = 30.dp,
-                                    horizontalPadding = 10.dp,
-                                    onClick = { onDismissCard(cardId) },
-                                    hoverKey = "term_stack_dismiss_$cardId",
-                                )
-                            }
-
-                            if (cardAgent != null) {
-                                Text(
-                                    text = "${cardAgent.workspace} (${cardAgent.branch})  •  ${cardAgent.model}",
-                                    color = SpatialPalette.TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
                             Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(SpatialPalette.TerminalBg)
-                                    .border(1.dp, SpatialPalette.CardBorder, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    .fillMaxSize()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (previewLines.isEmpty()) {
-                                    Text(
-                                        text = tr(lang, "Live PTY ready — tap to focus", "实时终端就绪 — 点击切换至前台"),
-                                        color = SpatialPalette.TextMuted,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                } else {
-                                    for (line in previewLines) {
-                                        val lineColor = when {
-                                            line.startsWith("✕") -> SpatialPalette.StatusError
-                                            line.startsWith("⚠") -> SpatialPalette.StatusApproval
-                                            else -> SpatialPalette.TextSecondary
-                                        }
+                                // Mini-Window Header
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (cardAgent != null) {
+                                                        SpatialPalette.colorFor(cardAgent.status)
+                                                    } else {
+                                                        SpatialPalette.StatusIdle
+                                                    }
+                                                ),
+                                        )
                                         Text(
-                                            text = line,
-                                            color = lineColor,
-                                            fontSize = 11.sp,
-                                            lineHeight = 15.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            text = cardAgent?.name ?: cardId,
+                                            color = if (isActive) SpatialPalette.Accent else SpatialPalette.TextPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+                                    CrystalEyeButton(
+                                        label = "×",
+                                        contentColor = SpatialPalette.StatusError,
+                                        fontSize = 15.sp,
+                                        height = 28.dp,
+                                        horizontalPadding = 9.dp,
+                                        onClick = { onDismissCard(cardId) },
+                                        hoverKey = "term_ios_dismiss_$cardId",
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (cardAgent != null) {
+                                            "${cardAgent.workspace} · ${cardAgent.model}"
+                                        } else {
+                                            cardId
+                                        },
+                                        color = SpatialPalette.TextSecondary,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (cardAgent != null) {
+                                        StatusBadge(status = cardAgent.status)
+                                    }
+                                }
+
+                                // Live Portrait Mini-Terminal Snapshot
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(SpatialPalette.TerminalBg)
+                                        .border(1.dp, SpatialPalette.CardBorder, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (previewLines.isEmpty()) {
+                                        Text(
+                                            text = tr(lang, "Live PTY ready — tap card to focus", "实时终端就绪 — 点击卡片切换前台"),
+                                            color = SpatialPalette.TextMuted,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    } else {
+                                        for (line in previewLines) {
+                                            val lineColor = when {
+                                                line.startsWith("✕") -> SpatialPalette.StatusError
+                                                line.startsWith("⚠") -> SpatialPalette.StatusApproval
+                                                line.startsWith(">") -> SpatialPalette.Accent
+                                                line.contains("✓") -> SpatialPalette.StatusRunning
+                                                else -> SpatialPalette.TextSecondary
+                                            }
+                                            Text(
+                                                text = line,
+                                                color = lineColor,
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 14.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Bottom iOS Swipe-Up Hint
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (isActive) {
+                                            tr(lang, "● Active Terminal", "● 当前前台终端")
+                                        } else {
+                                            tr(lang, "Tap to bring forward", "点击切至前台")
+                                        },
+                                        color = if (isActive) SpatialPalette.Accent else SpatialPalette.TextMuted,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    Text(
+                                        text = tr(lang, "↑ Swipe up to close", "↑ 上滑关闭"),
+                                        color = SpatialPalette.TextMuted,
+                                        fontSize = 10.sp,
+                                    )
                                 }
                             }
                         }
@@ -1071,26 +1279,49 @@ private fun TerminalTaskStackView(
 
         HorizontalDivider(color = SpatialPalette.CardBorder)
 
+        // iOS Task Switcher Footer (Page Dots + Back + Close All)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = tr(
-                    lang,
-                    "${deckState.count} open · Tap a card to focus",
-                    "共 ${deckState.count} 个终端 · 点击任意卡片恢复前台",
-                ),
-                color = SpatialPalette.TextMuted,
-                fontSize = 12.sp,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    deckState.openAgentIds.forEachIndexed { idx, _ ->
+                        val isCenter = idx == centeredIndex
+                        Box(
+                            modifier = Modifier
+                                .width(if (isCenter) 18.dp else 6.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    if (isCenter) SpatialPalette.Accent else SpatialPalette.TextMuted.copy(alpha = 0.45f)
+                                ),
+                        )
+                    }
+                }
+                Text(
+                    text = tr(
+                        lang,
+                        "${deckState.count} stacked · Drag ↔ or swipe ↑",
+                        "共 ${deckState.count} 个堆叠 · 左右滑动切换，上滑关闭",
+                    ),
+                    color = SpatialPalette.TextMuted,
+                    fontSize = 11.5.sp,
+                )
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CrystalEyeButton(
-                    label = tr(lang, "Back to Terminal", "返回当前终端"),
+                    label = tr(lang, "Back", "返回"),
                     contentColor = SpatialPalette.Accent,
                     onClick = onBackToActive,
                     hoverKey = "term_stack_back",

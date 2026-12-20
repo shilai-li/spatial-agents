@@ -1,0 +1,45 @@
+# PICO Vibe Lab release configuration
+app:
+  id: "7720635285654142995"
+  name: "Spatial Agents"
+  slogan: "在 3D 空间编排多 AI 编程代理，环绕终端堆叠与 MR 锚定一屏掌控"
+  description: |
+    【PICO Space Program 参赛作品】Spatial Agents 是一款基于 PICO Spatial SDK 6.3 与 herdr-core 打造的原生空间 AI 编程代理指挥中心，将远程 Linux 主机上的多 CLI 智能体（agy、claude、codex、hermes 等）转化为触手可及的 3D 协同工作台。应用采用 PICO OS 6.3 Cloud Crystal 浅色毛玻璃视觉规范与眼动注视胶囊交互，无需高带宽桌面视频流，仅通过纯 Rust russh 轻量 SSH 控制面即可实时驱动多代理终端与事件流。
+
+    核心能力：
+    - 3D 蜂群协同轨道：内置 25 款定制 3D 机器人外观与核心雕塑，支持拖拽角色槽位、多工作空间同步与真实消息触发的神经连线动画。
+    - 环绕驾驶舱与多终端任务堆叠：左右两侧功能窗与主窗口刚性联动并向用户内倾，多代理终端收束于单个右侧窗口内，支持卡片轮播切换与快捷管理。
+    - 人工审批门控与桌面/MR 空间模式：待审批代理主动沿 +Z 方向前移提示；支持独立 3D 桌面轨道窗口与 Full Space 混合现实（VST 透视 + 空间锚定）模式。
+    - 内置离线演示模式：无需配置远程主机即可一键体验完整多代理协同、审批、故障重试与终端交互。
+  tags:
+    - vibelab_server_vibe_app_tag_productivity
+  category: "application"
+  icon: "assets/icon.jpg"
+  landscape: "assets/landscape.jpg"
+  detail_images:
+    - "assets/detail-1.jpg"
+    - "assets/detail-2.jpg"
+    - "assets/detail-3.jpg"
+    - "assets/detail-4.jpg"
+    - "assets/detail-5.jpg"
+  videos: []
+
+version:
+  name: "v0.0.1"
+  notes: |
+    v0.0.1 首个参赛预览版本发布：
+    - 新增 3D 蜂群轨道主控台，支持 25 款 3D 机器人、多工作空间管理与 herdr-core 轻量 SSH 双向控制。
+    - 新增向用户内倾的环绕驾驶舱布局与左侧演示模式控制台，随主窗口 1:1 空间联动。
+    - 支持桌面悬浮 3D 轨道、Full Space MR 房间锚定、中英双语切换及开箱即用的离线演示模式。
+
+build:
+  repo_url: "https://github.com/shilai-li/spatial-agents"
+  repo_visibility: "public"
+  tech_stack: "android_spatial"
+  ai_tool: "Antigravity"
+  ai_model: "Gemini"
+  features:
+    - hand_tracking
+    - eye_tracking
+    - mixed_reality
+  teammates: []

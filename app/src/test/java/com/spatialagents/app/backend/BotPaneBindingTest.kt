@@ -342,7 +342,7 @@ class BotPaneBindingTest {
                 when {
                     cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                     cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                     cmd.contains("ls --json") -> Result.success(
                         SshExecResult(0, """{"terminals":[{"address":"t-1","name":"blue-cloud","cwd":"~/Projects/spatial-agents","status":{"state":"running"}}]}""", "")
                     )
@@ -378,7 +378,7 @@ class BotPaneBindingTest {
                 when {
                     cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                     cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                     cmd.contains("ls --json") -> Result.success(SshExecResult(0, """{"terminals":[]}""", ""))
                     cmd.contains(" run ") -> Result.success(SshExecResult(0, """{"address":"t2h"}""", ""))
                     cmd.contains("herdr-app") && cmd.contains(" ls") -> Result.success(
@@ -423,7 +423,7 @@ class BotPaneBindingTest {
                 when {
                     cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                     cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                     cmd.contains("ls --json") -> Result.success(SshExecResult(0, """{"terminals":[]}""", ""))
                     cmd.contains(" run ") -> Result.success(SshExecResult(0, """{"address":"t2j"}""", ""))
                     cmd.contains("herdr-app") && cmd.contains(" ls") -> Result.success(
@@ -466,7 +466,7 @@ class BotPaneBindingTest {
                 when {
                     cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                     cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                    cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                     cmd.contains("ls --json") -> Result.success(SshExecResult(0, """{"terminals":[]}""", ""))
                     cmd.contains(" run ") -> Result.success(SshExecResult(0, """{"address":"t2k"}""", ""))
                     cmd.contains("herdr-app") && cmd.contains(" ls") -> Result.success(SshExecResult(1, "", "herdr-app is not running"))
@@ -570,7 +570,7 @@ class BotPaneBindingTest {
             when {
                 cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                 cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                 cmd.contains("ls --json") -> Result.success(SshExecResult(0, lsJson, ""))
                 cmd.contains("herdr-app") && cmd.contains(" ls") -> Result.success(SshExecResult(0, herdrAppLsJson, ""))
                 cmd.contains(" get ") && cmd.contains("t-user") -> Result.success(
@@ -722,7 +722,7 @@ class BotPaneBindingTest {
             when {
                 cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                 cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(127, "", ""))
-                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                 cmd.contains("ls --json") -> Result.success(SshExecResult(0, lsJson, ""))
                 else -> Result.success(SshExecResult(0, "{}", ""))
             }
@@ -803,7 +803,7 @@ class BotPaneBindingTest {
             when {
                 cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                 cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                 cmd.contains("ls --json") -> Result.success(SshExecResult(0, lsJson, ""))
                 cmd.contains("herdr-app") && cmd.contains(" ls") -> Result.success(SshExecResult(0, herdrAppLsJson, ""))
                 cmd.contains("terminal.keep") -> Result.success(SshExecResult(0, """{"pending":true,"terminal":"t34","pane":"p34"}""", ""))
@@ -839,7 +839,7 @@ class BotPaneBindingTest {
             when {
                 cmd.contains("command -v herdr-core") -> Result.success(SshExecResult(0, "/usr/bin/herdr-core\n", ""))
                 cmd.contains("command -v herdr-app") -> Result.success(SshExecResult(0, "/srv/dev/.local/bin/herdr-app\n", ""))
-                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                cmd.contains("pwd -P") -> Result.success(SshExecResult(0, "/srv/dev", ""))
                 cmd.contains("space.new") -> {
                     spaceCreated = true
                     Result.success(SshExecResult(0, """{"pending":true}""", ""))
@@ -917,7 +917,7 @@ class BotPaneBindingTest {
                             cmd.contains("command -v herdr-app") ->
                                 Result.success(SshExecResult(0, "/usr/local/bin/herdr-app\n", ""))
                             cmd.contains("echo \"\$HOME\"") ->
-                                Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                                Result.success(SshExecResult(0, "/srv/dev", ""))
                             cmd.contains("herdr-app") && cmd.contains(" ls") -> {
                                 val tabsJson = buildList {
                                     if (!bashClosed) {
@@ -1008,7 +1008,7 @@ class BotPaneBindingTest {
                             cmd.contains("command -v herdr-app") ->
                                 Result.success(SshExecResult(0, "/usr/local/bin/herdr-app\n", ""))
                             cmd.contains("echo \"\$HOME\"") ->
-                                Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                                Result.success(SshExecResult(0, "/srv/dev", ""))
                             cmd.contains("herdr-app") && cmd.contains(" ls") ->
                                 Result.success(
                                     SshExecResult(
@@ -1082,7 +1082,7 @@ class BotPaneBindingTest {
                             cmd.contains("command -v herdr-app") ->
                                 Result.success(SshExecResult(0, "/usr/local/bin/herdr-app\n", ""))
                             cmd.contains("echo \"\$HOME\"") ->
-                                Result.success(SshExecResult(0, "/srv/dev\n", ""))
+                                Result.success(SshExecResult(0, "/srv/dev", ""))
                             cmd.contains("herdr-app") && cmd.contains(" ls") ->
                                 Result.success(
                                     SshExecResult(

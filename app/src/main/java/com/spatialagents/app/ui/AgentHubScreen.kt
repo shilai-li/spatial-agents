@@ -57,7 +57,6 @@ import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.TextField
-import com.spatialagents.app.backend.AccountQuotaController
 import com.spatialagents.app.backend.AgentRolePreset
 import com.spatialagents.app.backend.AgentRuntimeOption
 import com.spatialagents.app.backend.AgentSession
@@ -66,7 +65,6 @@ import com.spatialagents.app.backend.BackendMode
 import com.spatialagents.app.backend.DemoTourPhase
 import com.spatialagents.app.backend.DemoTourState
 import com.spatialagents.app.backend.GuidedDemoScript
-import com.spatialagents.app.backend.LowQuotaPolicy
 import com.spatialagents.app.backend.ModelProviderCatalog
 import com.spatialagents.app.backend.OrbitSlotAssignment
 import com.spatialagents.app.backend.ProjectWorkspaceGroup
@@ -101,7 +99,6 @@ fun AgentHubScreen(
     backend: SwitchableAgentBackend,
     onPopOutAgent: (String) -> Unit,
     onOpenDeskOrbit: () -> Unit = {},
-    onOpenAccountQuota: () -> Unit = {},
     onEnterRoomMode: () -> Unit = {},
 ) {
     val lang = currentAppLanguage()
@@ -115,7 +112,6 @@ fun AgentHubScreen(
     val showRoleHalos by CoreSculptureController.showRoleHalos.collectAsState()
     val showRippleBase by CoreSculptureController.showRippleBase.collectAsState()
     val liveWireMessage by NeuralChoreographyController.liveMessage.collectAsState()
-    val quotaState by AccountQuotaController.state.collectAsState()
     val deskSwitchRequest by SwarmOrbitStateController.runtimeSwitchRequest.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     var isRunningStoryDemo by remember { mutableStateOf(false) }
@@ -163,7 +159,6 @@ fun AgentHubScreen(
     var tutorialStepIndex by remember { mutableStateOf<Int?>(null) }
     var showDemoShowcasePanel by remember { mutableStateOf(true) }
     val tutorialTargetBounds = remember { mutableStateMapOf<TutorialTargetId, Rect>() }
-    var pausedLowQuotaSlots by remember { mutableStateOf(setOf<String>()) }
     var customWorkspacePaths by remember { mutableStateOf(listOf<String>()) }
     var selectedWorkspacePath by remember { mutableStateOf("") }
     var selectedRuntime by remember { mutableStateOf(AgentRuntimeOption.AGY) }
@@ -353,37 +348,7 @@ fun AgentHubScreen(
         }
     }
 
-    val activeRuntimes = remember(filledSlots) {
-        filledSlots.map { it.runtime }.ifEmpty { AgentRuntimeOption.entries }
-    }
-    val worstQuotaHealth = remember(quotaState, activeRuntimes) {
-        quotaState.worstHealth(activeRuntimes)
-    }
-    val rawLowQuotaSlotIndex = remember(currentSlots, quotaState) {
-        currentSlots.indexOfFirst { slot ->
-            if (slot == null) false
-            else {
-                val h = quotaState.healthFor(slot.runtime)
-                h == QuotaHealth.CRITICAL || h == QuotaHealth.EXHAUSTED
-            }
-        }.takeIf { it >= 0 } ?: -2
-    }
-    val activeLowQuotaSlotIndex = remember(rawLowQuotaSlotIndex, currentSlots, pausedLowQuotaSlots, activeWorkspacePath) {
-        if (rawLowQuotaSlotIndex < 0) {
-            -2
-        } else {
-            val slot = currentSlots.getOrNull(rawLowQuotaSlotIndex)
-            val key = "$activeWorkspacePath:$rawLowQuotaSlotIndex:${slot?.runtime?.cliName}"
-            if (key in pausedLowQuotaSlots) -2 else rawLowQuotaSlotIndex
-        }
-    }
-
-    // Clear manually paused low-quota suppressions whenever quota presets/levels change
-    LaunchedEffect(quotaState.providers) {
-        pausedLowQuotaSlots = emptySet()
-    }
-
-    // Sync runtime switches initiated from the freestanding Desk Orbit lip bar or Account Quota recovery strip
+    // Sync runtime switches initiated from the freestanding Desk Orbit lip bar
     LaunchedEffect(deskSwitchRequest?.seq) {
         val req = deskSwitchRequest ?: return@LaunchedEffect
         val existing = orbitByWorkspace[req.workspacePath] ?: return@LaunchedEffect
@@ -398,44 +363,6 @@ fun AgentHubScreen(
             }
         }
         orbitByWorkspace[req.workspacePath] = updated
-    }
-
-    // Auto-Fallback guardrail: automatically migrate critical/exhausted slots to the healthiest provider
-    LaunchedEffect(rawLowQuotaSlotIndex, quotaState.policy, quotaState.providers, activeWorkspacePath) {
-        if (rawLowQuotaSlotIndex >= 0 && quotaState.policy == LowQuotaPolicy.AUTO_FALLBACK) {
-            val slot = currentSlots.getOrNull(rawLowQuotaSlotIndex) ?: return@LaunchedEffect
-            val currentQuota = quotaState.quotaFor(slot.runtime)
-            val best = quotaState.bestFallback(slot.runtime) ?: return@LaunchedEffect
-            if (best.remainingPercent > currentQuota.remainingPercent) {
-                val updated = currentSlots.mapIndexed { idx, s ->
-                    if (idx == rawLowQuotaSlotIndex && s != null) {
-                        s.copy(runtime = best.runtime, provider = null, model = null)
-                    } else {
-                        s
-                    }
-                }
-                orbitByWorkspace[activeWorkspacePath] = updated
-                val curLang = AppLanguageController.language.value
-                val roleLbl = AppStrings.roleName(curLang, slot.role)
-                statusBanner = tr(
-                    curLang,
-                    "Auto-switched $roleLbl from ${slot.runtime.label} → ${best.runtime.label} (${best.remainingPercent}% left).",
-                    "已将 $roleLbl 从 ${slot.runtime.label} 自动切换至 ${best.runtime.label}（剩余 ${best.remainingPercent}%）。",
-                )
-                NeuralChoreographyController.firePulse(
-                    fromSlot = -1,
-                    toSlot = rawLowQuotaSlotIndex,
-                    routeLabel = tr(curLang, "Orchestrator ──⚡──▶ $roleLbl", "调度核心 ──⚡──▶ $roleLbl"),
-                    message = tr(
-                        curLang,
-                        "auto-fallback → ${best.runtime.label} (${best.remainingPercent}%)",
-                        "自动切换 → ${best.runtime.label}（${best.remainingPercent}%）",
-                    ),
-                    accentRgb = RgbColor(0.10f, 0.94f, 0.52f),
-                    accentHex = 0xFF16A34AL,
-                )
-            }
-        }
     }
 
     // Keep the freestanding Desk Orbit Volumetric sculpture & Room Mode synchronized live
@@ -712,14 +639,7 @@ fun AgentHubScreen(
                             if (builderSlotIdx >= 0) focusedSlotIndex = builderSlotIdx
                         }
 
-                        DemoTourPhase.OPEN_QUOTA_LOW -> {
-                            onOpenAccountQuota()
-                            AccountQuotaController.setPolicy(LowQuotaPolicy.PAUSE_AND_ASK)
-                            AccountQuotaController.applyClaudeExhaustedPreset()
-                        }
-
                         DemoTourPhase.OPEN_TERMINAL -> {
-                            AccountQuotaController.applyHealthyPreset()
                             val id = builderAgentId
                                 ?: backend.agents.value.firstOrNull { it.status == AgentStatus.NEEDS_APPROVAL }?.id
                                 ?: workspaceAgents.firstOrNull()?.id
@@ -909,7 +829,6 @@ fun AgentHubScreen(
                     "构建 PICO 6.3 空间布局并验证 117 项测试",
                 )
                 missionGoal = goal
-                AccountQuotaController.applyHealthyPreset()
                 statusBanner = tr(
                     curLang,
                     "Live Collaboration: Orchestrator dispatching to ${activeSlots.size} specialists…",
@@ -976,16 +895,6 @@ fun AgentHubScreen(
                     "已模拟连接超时故障 — 点击“重试”恢复或打开“终端”查看错误堆栈。",
                 )
             }
-            DemoShowcaseAction.LOW_QUOTA -> {
-                onOpenAccountQuota()
-                AccountQuotaController.setPolicy(LowQuotaPolicy.PAUSE_AND_ASK)
-                AccountQuotaController.applyClaudeExhaustedPreset()
-                statusBanner = tr(
-                    curLang,
-                    "Opened 3D Account Quota window (Claude 0%) — test one-tap fallback to Codex!",
-                    "已打开 3D 账户额度窗口（Claude 0%）— 可一键切换至 Codex 备用模型！",
-                )
-            }
             DemoShowcaseAction.CYCLE_MISSION_IDEA -> {
                 demoMissionPresetIdx = (demoMissionPresetIdx + 1) % demoMissionPresets.size
                 val (enGoal, zhGoal) = demoMissionPresets[demoMissionPresetIdx]
@@ -994,15 +903,14 @@ fun AgentHubScreen(
             }
             DemoShowcaseAction.RESET_DEMO -> {
                 stopGuidedDemo(restoreBanner = false)
-                AccountQuotaController.applyHealthyPreset()
                 orbitByWorkspace.clear()
                 selectedPaneId = null
                 focusedSlotIndex = null
                 backend.resetDemoSwarm()
                 statusBanner = tr(
                     curLang,
-                    "Demo swarm reset — healthy quotas & 4 initial agents restored.",
-                    "已重置演示蜂群 — 已恢复健康额度与 4 个初始代理。",
+                    "Demo swarm reset — 4 initial agents restored.",
+                    "已重置演示蜂群 — 已恢复初始 4 个代理。",
                 )
             }
         }
@@ -1412,60 +1320,21 @@ fun AgentHubScreen(
                                 paneToClose != null ||
                                 modelPickerTarget != null ||
                                 tutorialStepIndex != null,
-                            lowQuotaSlotIndex = if (quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK) {
-                                activeLowQuotaSlotIndex
-                            } else {
-                                -2
-                            },
-                            quotaHealth = worstQuotaHealth,
+                            lowQuotaSlotIndex = -2,
+                            quotaHealth = QuotaHealth.HEALTHY,
                             launchElapsedSec = launchElapsedSec,
                             freePose = orbitFreePose,
                             onFreePoseChange = { next ->
                                 isReturningOrbit = false
                                 orbitFreePose = next
                             },
-                            onDetachToDeskWindow = {
-                                onOpenDeskOrbit()
-                                statusBanner = tr(
-                                    lang,
-                                    "Detached 3D Orbit into room! Grab its bottom bar to place it anywhere.",
-                                    "已将 3D 轨道分离至桌面空间！拖动底栏可自由放置。",
-                                )
-                            },
                             onSceneReady = { sceneReady = true },
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        // Top-center floating overlay priority: 1. Pull-past-edge detach pill, 2. Guided Demo caption, 3. Live neural wire whisper
+                        // Top-center floating overlay priority: 1. Guided Demo caption, 2. Live neural wire whisper
                         val activeTourStep = demoTourState.activeStep
-                        if (orbitFreePose.wantsDetach) {
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 4.dp)
-                                    .crystalSurface(
-                                        cornerRadius = 999.dp,
-                                        fill = SpatialPalette.HoverCapsuleBg,
-                                        borderColor = SpatialPalette.Accent.copy(alpha = 0.65f),
-                                        borderWidth = 1.dp,
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = tr(
-                                        lang,
-                                        "✦ Release to detach 3D Orbit into room",
-                                        "✦ 松手将 3D 轨道分离至桌面空间",
-                                    ),
-                                    color = SpatialPalette.Accent,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                )
-                            }
-                        } else if (activeTourStep != null) {
+                        if (activeTourStep != null) {
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
@@ -1553,114 +1422,7 @@ fun AgentHubScreen(
                             )
                         }
 
-                        // Cloud Crystal Low-Quota Decision Callout (Pause & Ask guardrail)
-                        if (launchFrame.bottomAlpha > 0.01f && quotaState.policy == LowQuotaPolicy.PAUSE_AND_ASK && activeLowQuotaSlotIndex >= 0) {
-                            val lowSlot = currentSlots.getOrNull(activeLowQuotaSlotIndex)
-                            if (lowSlot != null) {
-                                val rt = lowSlot.runtime
-                                val q = quotaState.quotaFor(rt)
-                                val lowHealth = quotaState.healthFor(rt)
-                                val lowColor = quotaHealthColor(lowHealth)
-                                val best = quotaState.bestFallback(rt)
-                                val resetTxt = AppStrings.quotaResetLabel(lang, q.resetLabel)
-                                val lowRoleLbl = AppStrings.roleName(lang, lowSlot.role)
-                                Row(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 6.dp)
-                                        .graphicsLayer { alpha = launchFrame.bottomAlpha }
-                                        .crystalSurface(
-                                            cornerRadius = 22.dp,
-                                            fill = SpatialPalette.HoverCapsuleBg,
-                                            borderColor = lowColor.copy(alpha = 0.50f),
-                                            borderWidth = 1.dp,
-                                        )
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = tr(
-                                            lang,
-                                            "⚠ ${rt.label} quota low (${q.remainingPercent}% · $resetTxt)",
-                                            "⚠ ${rt.label} 额度不足（${q.remainingPercent}% · $resetTxt）",
-                                        ),
-                                        color = lowColor,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (best != null) {
-                                        CrystalBarDivider()
-                                        CrystalEyeButton(
-                                            label = tr(
-                                                lang,
-                                                "Switch → ${best.runtime.label} (${best.remainingPercent}%)",
-                                                "切换 → ${best.runtime.label}（${best.remainingPercent}%）",
-                                            ),
-                                            contentColor = SpatialPalette.StatusRunning,
-                                            fontSize = 11.sp,
-                                            height = 28.dp,
-                                            horizontalPadding = 8.dp,
-                                            onClick = {
-                                                val updated = currentSlots.mapIndexed { idx, s ->
-                                                    if (idx == activeLowQuotaSlotIndex && s != null) {
-                                                        s.copy(runtime = best.runtime, provider = null, model = null)
-                                                    } else {
-                                                        s
-                                                    }
-                                                }
-                                                setCurrentSlots(updated)
-                                                statusBanner = tr(
-                                                    lang,
-                                                    "Switched $lowRoleLbl → ${best.runtime.label} (${best.remainingPercent}% left)!",
-                                                    "已将 $lowRoleLbl 切换至 ${best.runtime.label}（剩余 ${best.remainingPercent}%）！",
-                                                )
-                                                NeuralChoreographyController.triggerCelebration(
-                                                    tr(
-                                                        lang,
-                                                        "Switched $lowRoleLbl → ${best.runtime.label} (${best.remainingPercent}%)!",
-                                                        "已切换 $lowRoleLbl → ${best.runtime.label}（${best.remainingPercent}%）！",
-                                                    )
-                                                )
-                                            },
-                                            hoverKey = "low_quota_switch_${activeLowQuotaSlotIndex}_${best.runtime.cliName}",
-                                        )
-                                    }
-                                    CrystalBarDivider()
-                                    CrystalEyeButton(
-                                        label = tr(lang, "Quota", "额度"),
-                                        contentColor = SpatialPalette.Accent,
-                                        fontSize = 11.sp,
-                                        height = 28.dp,
-                                        horizontalPadding = 8.dp,
-                                        onClick = onOpenAccountQuota,
-                                        hoverKey = "low_quota_open_dialog",
-                                    )
-                                    CrystalEyeButton(
-                                        label = tr(lang, "Pause", "暂停"),
-                                        contentColor = SpatialPalette.TextSecondary,
-                                        fontSize = 11.sp,
-                                        height = 28.dp,
-                                        horizontalPadding = 8.dp,
-                                        onClick = {
-                                            val slotKey = "$activeWorkspacePath:$activeLowQuotaSlotIndex:${rt.cliName}"
-                                            pausedLowQuotaSlots = pausedLowQuotaSlots + slotKey
-                                            lowSlot.boundAgentId?.let { boundId ->
-                                                coroutineScope.launch { backend.stop(boundId) }
-                                            }
-                                            statusBanner = tr(
-                                                lang,
-                                                "Paused $lowRoleLbl (${rt.label} at ${q.remainingPercent}%).",
-                                                "已暂停 $lowRoleLbl（${rt.label} 剩余 ${q.remainingPercent}%）。",
-                                            )
-                                        },
-                                        hoverKey = "low_quota_pause_$activeLowQuotaSlotIndex",
-                                    )
-                                }
-                            }
-                        } else if (launchFrame.bottomAlpha > 0.01f && filledSlots.isEmpty() && !isDragHovering && launchFrame.brandCurtainAlpha <= 0.01f) {
+                        if (launchFrame.bottomAlpha > 0.01f && filledSlots.isEmpty() && !isDragHovering && launchFrame.brandCurtainAlpha <= 0.01f) {
                             Text(
                                 text = tr(
                                     lang,
@@ -2351,8 +2113,8 @@ fun AgentHubScreen(
             )
         }
 
-        // Right-Attached Cloud Crystal Terminal Task Stack & Account Quota Augments
-        // (stick rigidly 1:1 to Hub right edge when Hub moves or rotates in 3D space!)
+        // Right-Attached Cloud Crystal Terminal Task Stack Augment
+        // (sticks rigidly 1:1 to Hub right edge and angles -16° inward toward the user!)
         HubRightDockAugments(
             backend = backend,
             contentAlpha = launchFrame.augmentAlpha,

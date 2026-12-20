@@ -15,8 +15,8 @@ captures/
 *.ap_
 *.dex
 
-# Built JNI libraries (regenerated via scripts/build_rust.sh)
-app/src/main/jniLibs/
+# Keep prebuilt arm64-v8a JNI library tracked for cloud Gradle release builds
+# (regenerated locally via scripts/build_rust.sh)
 
 # OS / misc
 .DS_Store
@@ -27,3 +27,8 @@ app/src/main/jniLibs/
 /design/*
 !/design/spatial_agents_design.html
 !/design/presentation.html
+
+# PICO local runtime state and VibeLab local publishing assets
+/.pico-env.json
+/assets/
+.vibelab/

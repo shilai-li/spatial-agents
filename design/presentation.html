@@ -753,57 +753,30 @@
   .term-line.cmd { color: var(--pico-blue); font-weight: 700; }
   .term-stack-strip {
     display: none;
-    align-items: center;
-    gap: 5px;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(28, 30, 33, 0.08);
-    scrollbar-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-bottom: -2px;
   }
   .term-stack-strip.visible { display: flex; }
-  .term-stack-strip::-webkit-scrollbar { display: none; }
-  .term-stack-pill {
-    display: inline-flex;
+  .term-peek-ledge {
+    display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 4px 3px 8px;
-    border-radius: 13px;
-    background: transparent;
-    color: var(--ink-primary);
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background-color 120ms ease;
-    border: none;
-    font-family: inherit;
-  }
-  .term-stack-pill:hover, .term-stack-pill.active {
-    background: rgba(255, 255, 255, 0.92);
-  }
-  .term-stack-pill.active {
-    color: var(--pico-blue);
-    font-weight: 700;
-  }
-  .term-stack-pill-x {
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    border: none;
-    background: transparent;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 12px 12px 0 0;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    border-bottom: none;
+    font-size: 10.5px;
     color: var(--ink-secondary);
-    font-size: 12px;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     cursor: pointer;
-    padding: 0;
-    transition: background-color 100ms ease, color 100ms ease;
+    transition: background-color 120ms ease, transform 120ms ease;
   }
-  .term-stack-pill-x:hover {
-    background: rgba(220, 38, 38, 0.14);
-    color: var(--pico-red);
+  .term-peek-ledge:hover {
+    background: rgba(255, 255, 255, 0.94);
+    transform: translateY(-1px);
   }
   .term-stack-view {
     display: none;
@@ -816,44 +789,60 @@
   .term-stack-cards {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
     display: flex;
-    flex-direction: column;
-    gap: 9px;
-    padding: 2px 2px 4px;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 10px 16px 12px;
+    perspective: 950px;
+    scrollbar-width: none;
   }
+  .term-stack-cards::-webkit-scrollbar { display: none; }
   .term-stack-card {
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.88);
-    padding: 9px 11px;
+    width: 214px;
+    flex-shrink: 0;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.80);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    padding: 10px 11px;
     display: flex;
     flex-direction: column;
     gap: 6px;
     cursor: pointer;
-    transition: background-color 120ms ease, transform 140ms ease, border-color 120ms ease;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+    transition: background-color 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, box-shadow 180ms ease;
+    box-shadow: -8px 10px 24px rgba(15, 23, 42, 0.12);
+    position: relative;
+  }
+  .term-stack-card + .term-stack-card {
+    margin-left: -34px;
   }
   .term-stack-card:hover {
-    background: rgba(255, 255, 255, 0.95);
-    border-color: rgba(37, 99, 235, 0.42);
+    background: rgba(255, 255, 255, 0.97);
+    border-color: rgba(37, 99, 235, 0.55);
+    transform: translateY(-8px) scale(1.03) rotateY(0deg) !important;
+    z-index: 40 !important;
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.18);
   }
   .term-stack-card.active {
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(37, 99, 235, 0.55);
+    background: rgba(255, 255, 255, 0.94);
+    border-color: rgba(37, 99, 235, 0.62);
   }
   .term-stack-preview {
-    border-radius: 10px;
-    background: rgba(248, 250, 252, 0.82);
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 11px;
+    background: rgba(248, 250, 252, 0.88);
     border: 1px solid rgba(28, 30, 33, 0.08);
-    padding: 6px 8px;
+    padding: 7px 8px;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 9.8px;
+    font-size: 9.5px;
     line-height: 1.45;
     color: var(--ink-secondary);
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
   }
   .term-stack-preview-line {
     white-space: nowrap;
@@ -1318,13 +1307,6 @@
             <span class="demo-menu-txt">
               <span class="demo-menu-t" data-i18n="demoScError">Error &amp; Retry</span>
               <span class="demo-menu-d" data-i18n="demoErrDesc">Simulate timeout error &amp; stack trace to test Retry</span>
-            </span>
-          </button>
-          <button class="demo-menu-row" id="btnDemoScQuota" type="button">
-            <span class="demo-menu-ico" style="color:var(--pico-blue)">◔</span>
-            <span class="demo-menu-txt">
-              <span class="demo-menu-t" data-i18n="demoScQuota">Low Quota (3D)</span>
-              <span class="demo-menu-d" data-i18n="demoQuotaDesc">Open 3D glass-capsule Quota window (Claude 0%)</span>
             </span>
           </button>
           <button class="demo-menu-row" id="btnMissionIdea" type="button">
@@ -1887,7 +1869,6 @@
 <div class="director-wrap">
   <div class="director-menu" id="directorMenu">
     <button class="eye-btn xs amber" id="dirTriggerApproval" data-i18n="dirTriggerApproval" type="button">⚠ Trigger Approval</button>
-    <button class="eye-btn xs red" id="dirDropClaude" data-i18n="dirDropClaude" type="button">⚡ Drop Claude 0%</button>
     <button class="eye-btn xs" id="dirSpacingGuides" data-i18n="dirSpacingGuides" type="button">⊞ Spacing Guides</button>
     <button class="eye-btn xs" id="dirGazeCursor" data-i18n="dirGazeCursor" type="button">◉ Gaze Cursor</button>
     <button class="eye-btn xs blue" id="dirReplayLaunch" data-i18n="dirReplayLaunch" type="button">▶ Replay Launch</button>
@@ -3082,14 +3063,8 @@
     applyWindowTransforms();
   }
   function openQuotaWindow() {
-    if (!winPos.quota.open) {
-      winPos.quota.open = true;
-      rightChainOrder = rightChainOrder.filter((k) => k !== 'quota');
-      rightChainOrder.push('quota');
-      layoutRightChain();
-    }
-    bringToFront('quota');
-    applyWindowTransforms();
+    // Account Quota window removed for now
+    winPos.quota.open = false;
   }
   function closeQuotaWindow() {
     winPos.quota.open = false;
@@ -3686,31 +3661,32 @@
     stackBtn.classList.toggle('active', termStackOpen);
     closeBtn.textContent = count > 1 ? t('closeAllBtn') : t('closeBtn');
 
-    // Top switcher pill strip when 2+ terminals are stacked
-    stripEl.classList.toggle('visible', termStackIds.length > 1);
-    if (termStackIds.length > 1) {
-      stripEl.innerHTML = termStackIds.map((id) => {
+    // Physical iOS-style peeking stacked card ledges behind active terminal (no flat browser tabs!)
+    const showPeeks = termStackIds.length > 1 && !termStackOpen;
+    stripEl.classList.toggle('visible', showPeeks);
+    if (showPeeks) {
+      const behindIds = termStackIds.filter((id) => id !== winPos.term.agentId);
+      const visibleBehind = behindIds.slice(0, 2).reverse();
+      stripEl.innerHTML = visibleBehind.map((id, idx) => {
         const item = findAgentById(id);
         if (!item) return '';
-        const isAct = id === winPos.term.agentId && !termStackOpen;
+        const depthRank = visibleBehind.length - idx;
+        const inset = depthRank * 16;
+        const alpha = depthRank === 2 ? 0.65 : 0.86;
         const dotCol = item.status === 'NEEDS_APPROVAL' ? '#b45309' : item.status === 'ERROR' ? '#dc2626' : item.status === 'RUNNING' ? '#16a34a' : '#64748b';
-        return `<div class="term-stack-pill ${isAct ? 'active' : ''}" data-stack-select="${id}">
-          <span class="dot" style="background:${dotCol};width:6px;height:6px;flex-shrink:0"></span>
-          <span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(agentDisplayName(item))}</span>
-          <button class="term-stack-pill-x" type="button" data-stack-dismiss="${id}" title="${escapeHtml(t('closeBtn'))}">×</button>
+        const hint = depthRank === 1
+          ? `<span style="color:var(--pico-blue);font-weight:700;font-size:10px">${escapeHtml(currentLang === 'zh' ? `⊞ 后方堆叠 ${behindIds.length} 个 · 点击展开` : `⊞ ${behindIds.length} behind · Tap to fan out`)}</span>`
+          : '';
+        return `<div class="term-peek-ledge" data-peek-fanout="1" style="margin:0 ${inset}px;opacity:${alpha}">
+          <span style="display:inline-flex;align-items:center;gap:5px;min-width:0">
+            <span class="dot" style="background:${dotCol};width:6px;height:6px;flex-shrink:0"></span>
+            <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(agentDisplayName(item))}</span>
+          </span>
+          ${hint}
         </div>`;
       }).join('');
-      stripEl.querySelectorAll('[data-stack-select]').forEach((pill) => {
-        pill.addEventListener('click', (e) => {
-          if (e.target.closest('[data-stack-dismiss]')) return;
-          selectTerminalCard(pill.dataset.stackSelect);
-        });
-      });
-      stripEl.querySelectorAll('[data-stack-dismiss]').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          dismissTerminalCard(btn.dataset.stackDismiss);
-        });
+      stripEl.querySelectorAll('[data-peek-fanout]').forEach((el) => {
+        el.addEventListener('click', () => { termStackOpen = true; renderTerminalUI(); });
       });
     }
 
@@ -3723,32 +3699,40 @@
       document.getElementById('termTitle').textContent = t('termStackTitle');
       document.getElementById('termStackFooterText').textContent = t('termStackFooter', { n: termStackIds.length });
       const cardsEl = document.getElementById('termStackCards');
+      const mid = (termStackIds.length - 1) / 2;
       cardsEl.innerHTML = termStackIds.map((id, idx) => {
         const item = findAgentById(id);
         if (!item) return '';
         const isAct = id === winPos.term.agentId;
         const dotCol = item.status === 'NEEDS_APPROVAL' ? '#b45309' : item.status === 'ERROR' ? '#dc2626' : item.status === 'RUNNING' ? '#16a34a' : '#64748b';
-        const inset = Math.min(idx, 4) * 5;
-        const preview = (item.logs || []).slice(-3);
+        const rel = idx - mid;
+        const yaw = Math.max(-14, Math.min(14, -rel * 9));
+        const sc = Math.max(0.88, 1 - Math.abs(rel) * 0.05);
+        const zi = 20 - Math.round(Math.abs(rel) * 3) + (isAct ? 2 : 0);
+        const preview = (item.logs || []).slice(-8);
         const previewHtml = preview.length
           ? preview.map((ln) => {
-              const col = ln.includes('⚠') ? 'var(--pico-amber)' : ln.includes('✕') ? 'var(--pico-red)' : 'var(--ink-secondary)';
+              const col = ln.includes('⚠') ? 'var(--pico-amber)' : ln.includes('✕') ? 'var(--pico-red)' : ln.startsWith('>') ? 'var(--pico-blue)' : ln.includes('✓') ? 'var(--pico-green)' : 'var(--ink-secondary)';
               return `<div class="term-stack-preview-line" style="color:${col}">${escapeHtml(ln)}</div>`;
             }).join('')
           : `<div class="term-stack-preview-line">${escapeHtml(t('termStackEmptyPreview'))}</div>`;
-        return `<div class="term-stack-card ${isAct ? 'active' : ''}" data-card-select="${id}" style="margin-left:${inset}px;margin-right:${inset}px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-            <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1">
-              <span class="mono" style="font-size:10px;font-weight:700;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-muted)'}">#${idx + 1}</span>
+        return `<div class="term-stack-card ${isAct ? 'active' : ''}" data-card-select="${id}" style="transform:rotateY(${yaw}deg) scale(${sc.toFixed(2)});z-index:${zi}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:5px">
+            <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1">
               <span class="dot" style="background:${dotCol};width:7px;height:7px;flex-shrink:0"></span>
-              <strong style="font-size:12px;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-primary)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(agentDisplayName(item))}</strong>
-              <span class="mono" style="font-size:9.5px;color:${dotCol};font-weight:700;flex-shrink:0">${escapeHtml(statusText(item.status))}</span>
-              ${isAct ? `<span style="font-size:9.5px;font-weight:700;color:var(--pico-blue);flex-shrink:0">${escapeHtml(t('termStackActive'))}</span>` : ''}
+              <strong style="font-size:11.5px;color:${isAct ? 'var(--pico-blue)' : 'var(--ink-primary)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(agentDisplayName(item))}</strong>
             </div>
-            <button class="eye-btn xs red" type="button" data-card-dismiss="${id}" style="min-height:22px;padding:0 6px;font-size:13px">×</button>
+            <button class="eye-btn xs red" type="button" data-card-dismiss="${id}" style="min-height:20px;padding:0 6px;font-size:13px">×</button>
           </div>
-          <div style="font-size:10px;color:var(--ink-secondary)">${escapeHtml(item.runtime)} · ${escapeHtml(item.model)}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:9.5px;color:var(--ink-secondary)">
+            <span>${escapeHtml(item.runtime)} · ${escapeHtml(item.model)}</span>
+            <span class="mono" style="color:${dotCol};font-weight:700">${escapeHtml(statusText(item.status))}</span>
+          </div>
           <div class="term-stack-preview">${previewHtml}</div>
+          <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink-muted)">
+            <span style="color:${isAct ? 'var(--pico-blue)' : 'var(--ink-muted)'};font-weight:${isAct ? '700' : '500'}">${isAct ? `● ${escapeHtml(t('termStackActive'))}` : escapeHtml(currentLang === 'zh' ? '点击切至前台' : 'Tap to focus')}</span>
+            <span>#${idx + 1}</span>
+          </div>
         </div>`;
       }).join('');
       cardsEl.querySelectorAll('[data-card-select]').forEach((card) => {
@@ -4363,12 +4347,6 @@
     showTopCaption(t('toastDemoError'), '#dc2626');
     renderAllUI();
   });
-  document.getElementById('btnDemoScQuota').addEventListener('click', () => {
-    quotaState.policy = 'pause_ask';
-    quotaState.providers.claude.pct = 0;
-    openQuotaWindow();
-    renderAllUI();
-  });
   document.getElementById('btnDemoScReset').addEventListener('click', () => {
     stopGuidedDemo();
     quotaState.providers.agy.pct = 88; quotaState.providers.claude.pct = 74; quotaState.providers.codex.pct = 92; quotaState.providers.hermes.pct = 100;
@@ -4729,9 +4707,6 @@
   const directorMenu = document.getElementById('directorMenu');
   document.getElementById('btnToggleDirectorMenu').addEventListener('click', (e) => { e.stopPropagation(); directorMenu.classList.toggle('open'); });
   document.getElementById('dirTriggerApproval').addEventListener('click', () => { triggerLiveApproval(); directorMenu.classList.remove('open'); });
-  document.getElementById('dirDropClaude').addEventListener('click', () => {
-    openQuotaWindow(); quotaState.providers.claude.pct = 0; renderAllUI(); directorMenu.classList.remove('open');
-  });
   document.getElementById('dirSpacingGuides').addEventListener('click', () => {
     spacingGuidesOn = !spacingGuidesOn;
     document.getElementById('dirSpacingGuides').classList.toggle('active', spacingGuidesOn);
@@ -4791,15 +4766,14 @@
   }
   function stopGuidedDemoOnUserAction() { if (directorRunning) stopGuidedDemo(); }
 
-  // 1:1 with GuidedDemoDirector.kt: 6 numbered steps (1/6..6/6) + COMPLETE (no 3D Pod step!)
+  // 1:1 with GuidedDemoDirector.kt: 5 numbered steps (1/5..5/5) + COMPLETE (Account Quota removed)
   const GUIDED_DEMO_STEPS = [
     { ms: 0,     color: '#2563eb', captionKey: 'guided1', run: () => { [0, 1, 2].forEach((i) => setTimeout(() => firePulse(i, '#10f084'), i * 260)); } },
     { ms: 4000,  color: '#b45309', captionKey: 'guided2', run: () => { guidedBuilderId = triggerLiveApproval(); } },
-    { ms: 8200,  color: '#dc2626', captionKey: 'guided3', run: () => { openQuotaWindow(); quotaState.policy = 'PAUSE_AND_ASK'; quotaState.providers.claude.pct = 0; renderAllUI(); } },
-    { ms: 12400, color: '#2563eb', captionKey: 'guided4', run: () => { quotaState.providers.claude.pct = 74; renderAllUI(); openTerminalWindow(guidedBuilderId || 'bldr'); } },
-    { ms: 16200, color: '#16a34a', captionKey: 'guided5', run: () => { approveAgent(guidedBuilderId || 'bldr'); } },
-    { ms: 20000, color: '#2563eb', captionKey: 'guided6', run: () => { openDeskWindow(); } },
-    { ms: 23600, color: '#16a34a', captionKey: 'guidedDone', run: () => {} },
+    { ms: 8200,  color: '#2563eb', captionKey: 'guided4', run: () => { openTerminalWindow(guidedBuilderId || 'bldr'); } },
+    { ms: 12000, color: '#16a34a', captionKey: 'guided5', run: () => { approveAgent(guidedBuilderId || 'bldr'); } },
+    { ms: 15800, color: '#2563eb', captionKey: 'guided6', run: () => { openDeskWindow(); } },
+    { ms: 19400, color: '#16a34a', captionKey: 'guidedDone', run: () => {} },
   ];
   let guidedBuilderId = null;
 

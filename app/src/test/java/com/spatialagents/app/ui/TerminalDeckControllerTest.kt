@@ -107,37 +107,10 @@ class TerminalDeckControllerTest {
     }
 
     @Test
-    fun rightDockChainsTerminalAndQuotaAlongCurvedArc() {
-        val dock = RightDockStore()
-        val gap = RightDockStore.RIGHT_DOCK_GAP_DP
-        val baseZ = RightDockStore.RIGHT_DOCK_BASE_Z_DP
-
-        // Single Terminal sits at 24dp right of Hub angled -16° inward toward the user
-        dock.onTerminalOpened()
-        val t1 = dock.computePlacement(RightDockPanel.TERMINAL, isTerminalOpen = true)
-        assertEquals(gap, t1.offsetXDp)
-        assertEquals(baseZ, t1.offsetZDp)
-        assertEquals(RightDockStore.RIGHT_INNER_YAW_DEG, t1.yawDegrees, 0.001f)
-
-        // Opening Quota second continues along the curved arc (+X cos, +Z sin) and angles further inward (-28°)
-        dock.openQuota()
-        val q2 = dock.computePlacement(RightDockPanel.QUOTA, isTerminalOpen = true)
-        assertTrue(q2.offsetXDp > gap + 680)
-        assertTrue(q2.offsetZDp > baseZ + 180)
-        assertEquals(RightDockStore.RIGHT_OUTER_YAW_DEG, q2.yawDegrees, 0.001f)
-
-        // Closing Terminal slides Quota smoothly back to 24dp / -16° right of Hub
-        dock.onTerminalClosed()
-        val q1 = dock.computePlacement(RightDockPanel.QUOTA, isTerminalOpen = false)
-        assertEquals(gap, q1.offsetXDp)
-        assertEquals(baseZ, q1.offsetZDp)
-        assertEquals(RightDockStore.RIGHT_INNER_YAW_DEG, q1.yawDegrees, 0.001f)
-
-        // Re-opening Terminal places it on the outer arc past Quota
-        dock.onTerminalOpened()
-        val t2 = dock.computePlacement(RightDockPanel.TERMINAL, isTerminalOpen = true)
-        assertTrue(t2.offsetXDp > gap + 480)
-        assertTrue(t2.offsetZDp > baseZ + 120)
-        assertEquals(RightDockStore.RIGHT_OUTER_YAW_DEG, t2.yawDegrees, 0.001f)
+    fun rightDockDefaultPlacementAnglesInwardRightOfHub() {
+        val placement = RightDockPlacement()
+        assertEquals(RightDockPlacement.RIGHT_DOCK_GAP_DP, placement.offsetXDp)
+        assertEquals(RightDockPlacement.RIGHT_DOCK_BASE_Z_DP, placement.offsetZDp)
+        assertEquals(RightDockPlacement.RIGHT_INNER_YAW_DEG, placement.yawDegrees, 0.001f)
     }
 }

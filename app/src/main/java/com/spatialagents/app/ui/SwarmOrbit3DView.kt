@@ -160,22 +160,15 @@ fun SwarmOrbit3DView(
                             latestOnFreePoseChange(next)
                         },
                         onDragEnd = {
-                            if (latestFreePose.wantsDetach) {
-                                val home = OrbitFreePose()
-                                orbitScene?.applyExternalOffset(home)
-                                latestOnFreePoseChange(home)
-                                latestOnDetachToDeskWindow()
-                            } else {
-                                val ended = latestFreePose.copy(
-                                    isDragging = false,
-                                    overX = 0f,
-                                    overY = 0f,
-                                    overZ = 0f,
-                                    pullBeyondMeters = 0f,
-                                )
-                                orbitScene?.applyExternalOffset(ended)
-                                latestOnFreePoseChange(ended)
-                            }
+                            val ended = latestFreePose.copy(
+                                isDragging = false,
+                                overX = 0f,
+                                overY = 0f,
+                                overZ = 0f,
+                                pullBeyondMeters = 0f,
+                            )
+                            orbitScene?.applyExternalOffset(ended)
+                            latestOnFreePoseChange(ended)
                         },
                         onDragCancel = {
                             val cancelled = latestFreePose.copy(

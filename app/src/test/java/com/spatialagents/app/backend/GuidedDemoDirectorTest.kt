@@ -10,14 +10,13 @@ import org.junit.Test
 class GuidedDemoDirectorTest {
 
     @Test
-    fun guidedDemoScriptCoversAllSevenOrderedPhasesWithValidDurationsAndCaptions() {
+    fun guidedDemoScriptCoversAllSixOrderedPhasesWithValidDurationsAndCaptions() {
         val steps = GuidedDemoScript.steps
-        assertEquals(7, steps.size)
+        assertEquals(6, steps.size)
         assertEquals(
             listOf(
                 DemoTourPhase.LAUNCH_AND_DELEGATE,
                 DemoTourPhase.TRIGGER_APPROVAL,
-                DemoTourPhase.OPEN_QUOTA_LOW,
                 DemoTourPhase.OPEN_TERMINAL,
                 DemoTourPhase.APPROVE_CELEBRATE,
                 DemoTourPhase.OPEN_DESK_ORBIT,
@@ -27,7 +26,7 @@ class GuidedDemoDirectorTest {
         )
         steps.forEachIndexed { idx, step ->
             assertEquals(idx + 1, step.index)
-            assertEquals(6, step.total)
+            assertEquals(5, step.total)
             assertTrue("Caption must be non-blank for ${step.phase}", step.caption.isNotBlank())
             assertTrue("holdMs must be positive for ${step.phase}", step.holdMs > 0L)
         }

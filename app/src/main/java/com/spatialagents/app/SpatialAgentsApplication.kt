@@ -23,18 +23,15 @@ import com.pico.spatial.ui.platform.resize.CaptionBarType
 import com.pico.spatial.ui.platform.resize.ContainerResizeRestriction
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import com.pico.spatial.ui.platform.resize.VolumeBasePanelType
-import com.spatialagents.app.backend.AccountQuotaController
 import com.spatialagents.app.backend.AgentBackendRegistry
 import com.spatialagents.app.spatial.BotStyleController
 import com.spatialagents.app.spatial.CoreSculptureController
 import com.spatialagents.app.spatial.PinnedAnchorStore
 import com.spatialagents.app.spatial.SpatialWindowSpacing
-import com.spatialagents.app.ui.AccountQuotaScreen
 import com.spatialagents.app.ui.AgentDetailScreen
 import com.spatialagents.app.ui.AgentHubScreen
 import com.spatialagents.app.ui.AgentPodScreen
 import com.spatialagents.app.ui.AppLanguageController
-import com.spatialagents.app.ui.RightDockController
 import com.spatialagents.app.ui.RoomModeStageScreen
 import com.spatialagents.app.ui.SpatialAgentsTheme
 import com.spatialagents.app.ui.SwarmOrbitDeskScreen
@@ -52,7 +49,6 @@ object SpatialWindows {
     const val AGENT_DETAIL_ID = "agent_detail"
     const val AGENT_POD_ID = "agent_pod"
     const val SWARM_ORBIT_DESK_ID = "swarm_orbit_desk"
-    const val ACCOUNT_QUOTA_ID = "account_quota"
     const val ROOM_MODE_STAGE_ID = "room_mode_stage"
     const val TERMINAL_DECK_TAG = "terminal_deck"
     const val EXTRA_AGENT_ID = "agent_id"
@@ -76,8 +72,7 @@ private fun findMainHubAnchor(containers: List<ContainerProxy>): ContainerProxy?
         ?: containers.firstOrNull {
             it.id != SpatialWindows.AGENT_DETAIL_ID &&
                 it.id != SpatialWindows.AGENT_POD_ID &&
-                it.id != SpatialWindows.SWARM_ORBIT_DESK_ID &&
-                it.id != SpatialWindows.ACCOUNT_QUOTA_ID
+                it.id != SpatialWindows.SWARM_ORBIT_DESK_ID
         }
         ?: containers.firstOrNull { it.state.isFocused }
         ?: containers.firstOrNull()
@@ -95,16 +90,12 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                 backend = backend,
                 onPopOutAgent = { agentId ->
                     TerminalDeckController.open(agentId)
-                    RightDockController.onTerminalOpened()
                 },
                 onOpenDeskOrbit = {
                     navigator.openWindowContainer(
                         id = SpatialWindows.SWARM_ORBIT_DESK_ID,
                         tag = "desk_orbit",
                     )
-                },
-                onOpenAccountQuota = {
-                    RightDockController.openQuota()
                 },
                 onEnterRoomMode = {
                     coroutineScope.launch {
@@ -136,7 +127,7 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                         it.id == req.containerId && (req.tag == null || it.tag == req.tag)
                     } ?: hubAnchor
                 }
-                else -> containers.lastOrNull { it.id == SpatialWindows.ACCOUNT_QUOTA_ID } ?: hubAnchor
+                else -> hubAnchor
             }
             Log.i(
                 "SpatialPlacement",
@@ -160,7 +151,6 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                 clearDeckOnDispose = true,
                 onCloseWindow = {
                     TerminalDeckController.closeAll()
-                    RightDockController.onTerminalClosed()
                     navigator.closeWindowContainer()
                 },
             )
@@ -245,43 +235,8 @@ fun spatialAgentsApp(scope: SpatialAppScope) = with(scope) {
                 backend = backend,
                 onOpenAgentDetail = { agentId ->
                     TerminalDeckController.open(agentId)
-                    RightDockController.onTerminalOpened()
                 },
                 onDockBack = { navigator.closeWindowContainer() },
-            )
-        }
-    }
-
-    // 3c. Dedicated compact Account Quota Planar WindowContainer (520×576 dp, opens on the RIGHT
-    //     side of the main Hub with 72dp gap — or chains cleanly to the right of an open Terminal!).
-    WindowContainer(
-        id = SpatialWindows.ACCOUNT_QUOTA_ID,
-        form = Form.Planar,
-        defaultSize = WindowContainerSize(width = 520.dp, height = 576.dp),
-        resizeType = ContainerResizeType.Automatic,
-        defaultResizeRestriction = ContainerResizeRestriction.NonUniformResizable,
-        enableMaterialBackground = true,
-        defaultCaptionBarType = CaptionBarType.Default,
-        placement = {
-            val anchor = containers.lastOrNull { it.id == SpatialWindows.AGENT_DETAIL_ID }
-                ?: findMainHubAnchor(containers)
-            Log.i(
-                "SpatialPlacement",
-                "AccountQuota(right) anchor=${anchor?.id}(tag=${anchor?.tag}) all=${containers.map { "${it.id}:${it.tag}" }}",
-            )
-            if (anchor != null) {
-                Placement.right(anchor, SpatialWindowSpacing.SIDE_GAP_DP.dp)
-            } else {
-                Placement.none()
-            }
-        },
-    ) {
-        val navigator = LocalSpatialNavigator.current
-        val backend = AgentBackendRegistry.current()
-        SpatialAgentsTheme {
-            AccountQuotaScreen(
-                backend = backend,
-                onCloseWindow = { navigator.closeWindowContainer() },
             )
         }
     }
@@ -323,7 +278,6 @@ class SpatialAgentsApplication : Application() {
         AppLanguageController.init(this)
         BotStyleController.init(this)
         CoreSculptureController.init(this)
-        AccountQuotaController.init(this)
         AgentBackendRegistry.init(this)
         launch(::spatialAgentsApp)
     }
