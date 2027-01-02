@@ -12,8 +12,8 @@ android {
         applicationId = "com.spatialagents.app"
         minSdk = 35
         targetSdk = 35
-        versionCode = 2
-        versionName = "v0.0.1"
+        versionCode = 3
+        versionName = "V0.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

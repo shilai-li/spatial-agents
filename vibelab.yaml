@@ -1,0 +1,42 @@
+app:
+  id: "7720635285654142995"
+  name: Spatial Agents
+  slogan: 在 3D 空间自动编排多 AI 编程代理，沉浸式代码审查与终端指挥中心
+  description: |-
+    Spatial Agents 是一款基于 PICO Spatial SDK 6.3 与 herdr-core 打造的原生空间 AI 编程代理指挥中心，将远程 Linux 主机上的多 CLI 智能体（agy、claude、codex、hermes 等）转化为触手可及的 3D 协同工作台。应用遵循 PICO OS 6.3 Cloud Crystal 浅色毛玻璃视觉规范与眼动注视胶囊交互，无需高带宽桌面视频流，仅通过纯 Rust russh 轻量 SSH 控制面即可实时掌控多代理协同、代码变更与终端输出。
+
+    核心能力：
+    - 3D 调度核心自动连线图谱：第 1 步挑选 1~4 位专职代理（调研、架构、开发、测试、审查），第 2 步输入或语音口述目标，调度核心自动规划并行扇出、流水线与失败自愈回环，并实时生长 3D 光纤连线与光珠脉冲。
+    - 阶梯景深卡片与 25 款 3D 机器人：卡片按状态分级悬浮（+14dp 至 +40dp 审批门控），配合地面投影、微倾环绕视角与晶体背板；3D 机器人立于卡片顶缘之上，零文字遮挡。
+    - 环绕双翼与空间音效：左侧曲面翼专管多工作空间，右侧曲面翼集成 Git 变更差异、时间线与实时 ANSI 终端；支持弹出 3D 额度胶囊窗口与定向空间音效提醒。
+    - 开箱即用离线演示与中英双语：内置完整离线多代理模拟流，无需配置远程主机即可体验全部空间交互。
+  tags:
+    - vibelab_server_vibe_app_tag_productivity
+  category: application
+  icon: uri:tos-cn-i-1f2op84boi/46493468-b773-4737-b150-f91f516878f7.jpg
+  landscape: assets/landscape.jpg
+  detail_images:
+    - assets/detail-1.jpg
+    - assets/detail-2.jpg
+    - assets/detail-3.jpg
+    - assets/detail-4.jpg
+    - assets/detail-5.jpg
+  videos: []
+version:
+  name: V0.2.0
+  notes: |-
+    V0.2.0 重大交互与架构升级：
+    - 全新 3D 调度核心自动连线代理图谱：支持先选代理再给目标的二步编排，自动构建并行菱形审计扇出、流水线与失败自动重试回环。
+    - 卡片立体景深增强：新增地面软阴影、微倾环绕视角（rotate3D）、3D 晶体背板与顶置 3D 机器人停靠位，彻底消除文字遮挡与弹窗穿模。
+    - 精简左侧曲面翼为纯工作空间面板，右侧曲面翼升级为 Git Diff / 时间线 / 实时终端三合一审查台，并移除旧版悬浮桌面图腾，专注 3D 代理图谱与中英实时切换。
+build:
+  repo_url: https://github.com/shilai-li/spatial-agents
+  repo_visibility: public
+  tech_stack: android_spatial
+  ai_tool: Antigravity CLI
+  ai_model: Gemini-4-Neon
+  features:
+    - hand_tracking
+    - eye_tracking
+    - mixed_reality
+  teammates: []
