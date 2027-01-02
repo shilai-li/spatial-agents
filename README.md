@@ -146,3 +146,9 @@ Launch **Spatial Agents** on PICO Space Pro in Demo Mode:
 
 You can preview the Cloud Crystal UI architecture, 3D Auto-Link Agent Graph, and 3D card depth effects directly in a desktop browser:
 - `design/spatial_agents_graph_view_showcase.html` — Interactive 3D Auto-Link Agent Graph & 3D Card Effects showcase
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).
