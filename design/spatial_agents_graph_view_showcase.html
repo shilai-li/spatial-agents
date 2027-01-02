@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spatial Agents — 3D Card Effects & Orchestrator Auto-Link Graph (PICO OS 6.3)</title>
+<style>
+  :root {
+    /* ── SEMANTIC DESIGN TOKENS (WCAG AA 4.5:1+ over PICO OS 6.3 Cloud Crystal Day Glass) ── */
+    --ink-primary:   #14171A;
+    --ink-secondary: #3E4652;
+    --ink-muted:     #586270;
+
+    --accent-blue:   #2563EB;
+    --accent-blue-bg: rgba(37, 99, 235, 0.11);
+    --accent-pink:   #C81E68;
+    --accent-pink-bg: rgba(200, 30, 104, 0.11);
+    --accent-green:  #15803D;
+    --accent-green-bg: rgba(21, 128, 61, 0.12);
+    --accent-amber:  #B45309;
+    --accent-amber-bg: rgba(180, 83, 9, 0.13);
+    --accent-red:    #B91C1C;
+    --accent-red-bg: rgba(185, 28, 28, 0.12);
+    --accent-violet: #6D28D9;
+    --accent-violet-bg: rgba(109, 40, 217, 0.11);
+
+    --glass-window:  rgba(249, 251, 255, 0.68);
+    --glass-card:    rgba(255, 255, 255, 0.86);
+    --glass-subtle:  rgba(255, 255, 255, 0.54);
+    --glass-hover:   rgba(255, 255, 255, 0.96);
+    --border-spec:   rgba(255, 255, 255, 0.90);
+    --border-hair:   rgba(20, 23, 26, 0.10);
+
+    --shadow-window: 0 32px 84px rgba(15, 23, 42, 0.15), 0 2px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+
+    --radius-win:  32px;
+    --radius-lg:   22px;
+    --radius-md:   16px;
+    --radius-pill: 999px;
+
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-fast: 120ms;
+    --dur-med:  280ms;
+    --dur-slow: 540ms;
+
+    --stage-rx: 13deg;
+    --stage-ry: -11deg;
+    --stage-scale: 0.96;
+
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--ink-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+    transition: background var(--dur-slow) var(--ease-standard);
+  }
+
+  /* ── PICO SPACE PRO DAYLIGHT PASSTHROUGH ENVIRONMENTS ── */
+  body[data-env="desk"] {
+    background:
+      radial-gradient(ellipse at 18% 12%, rgba(255, 252, 242, 0.94), transparent 52%),
+      radial-gradient(ellipse at 86% 20%, rgba(186, 224, 255, 0.72), transparent 48%),
+      radial-gradient(ellipse at 50% 94%, rgba(226, 212, 194, 0.84), transparent 58%),
+      linear-gradient(150deg, #dde6f0 0%, #eaeef4 48%, #d6cfc5 100%);
+  }
+  body[data-env="terrace"] {
+    background:
+      radial-gradient(ellipse at 74% 14%, rgba(255, 246, 218, 0.88), transparent 42%),
+      radial-gradient(ellipse at 20% 24%, rgba(142, 206, 255, 0.66), transparent 52%),
+      linear-gradient(180deg, #a2d2f6 0%, #d5eaf9 46%, #e7dfd4 74%, #cfc4b3 100%);
+  }
+  body[data-env="studio"] {
+    background:
+      radial-gradient(ellipse at 24% 16%, rgba(226, 234, 255, 0.88), transparent 48%),
+      radial-gradient(ellipse at 82% 80%, rgba(214, 244, 236, 0.74), transparent 50%),
+      linear-gradient(145deg, #e0e7f3 0%, #eef2f8 52%, #dce3ec 100%);
+  }
+
+  :focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+  .icon {
+    width: 16px; height: 16px; flex-shrink: 0;
+    stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; fill: none;
+  }
+  .icon-sm { width: 14px; height: 14px; }
+  .icon-lg { width: 18px; height: 18px; }
+
+  /* ── TOP SHOWCASE TOOLBAR (3D CARD MODE + CAMERA ANGLE INSPECTOR) ── */
+  .director-bar {
+    position: sticky;
+    top: var(--sp-3);
+    z-index: 200;
+    margin: var(--sp-3) auto 0;
+    width: min(1480px, calc(100vw - 24px));
+    padding: 7px 14px;
+    border-radius: 26px;
+    background: rgba(252, 253, 255, 0.86);
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    border: 1px solid var(--border-spec);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .director-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+  }
+  .bar-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .bar-div { width: 1px; height: 18px; background: var(--border-hair); margin: 0 4px; }
+
+  /* ── PICO OS 6.3 EYE-FOCUS-ONLY CLOUD CRYSTAL BUTTONS ── */
+  .eye-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  }
+  .eye-btn:hover { background: var(--glass-hover); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07); }
+  .eye-btn:active { background: rgba(255, 255, 255, 0.78); }
+  .eye-btn.sm { min-height: 30px; padding: 0 9px; font-size: 12px; }
+  .eye-btn.xs { min-height: 26px; padding: 0 8px; font-size: 11.5px; }
+  .eye-btn.icon-only { width: 32px; padding: 0; }
+  .eye-btn.active { color: var(--accent-blue); font-weight: 600; }
+  .eye-btn.selected {
+    background: var(--glass-hover);
+    color: var(--accent-blue);
+    border-color: rgba(37, 99, 235, 0.24);
+    font-weight: 600;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+  }
+  .eye-btn.orch-cta {
+    background: var(--glass-hover);
+    color: var(--accent-pink);
+    border-color: rgba(200, 30, 104, 0.28);
+    font-weight: 600;
+    min-height: 38px;
+    padding: 0 15px;
+  }
+  .eye-btn.orch-cta:hover {
+    border-color: rgba(200, 30, 104, 0.52);
+    box-shadow: 0 6px 18px rgba(200, 30, 104, 0.16);
+  }
+  .eye-btn.blue   { color: var(--accent-blue); font-weight: 600; }
+  .eye-btn.green  { color: var(--accent-green); font-weight: 600; }
+  .eye-btn.amber  { color: var(--accent-amber); font-weight: 600; }
+  .eye-btn.red    { color: var(--accent-red); font-weight: 600; }
+  .eye-btn.violet { color: var(--accent-violet); font-weight: 600; }
+  .eye-btn.pink   { color: var(--accent-pink); font-weight: 600; }
+  .eye-btn.muted  { color: var(--ink-secondary); }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot.green  { background: var(--accent-green); }
+  .dot.blue   { background: var(--accent-blue); }
+  .dot.amber  { background: var(--accent-amber); }
+  .dot.red    { background: var(--accent-red); }
+  .dot.violet { background: var(--accent-violet); }
+  .dot.pink   { background: var(--accent-pink); }
+  .dot.slate  { background: #64748B; }
+
+  .pill-badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .pill-badge.blue   { background: var(--accent-blue-bg);   color: var(--accent-blue); }
+  .pill-badge.pink   { background: var(--accent-pink-bg);   color: var(--accent-pink); }
+  .pill-badge.green  { background: var(--accent-green-bg);  color: var(--accent-green); }
+  .pill-badge.amber  { background: var(--accent-amber-bg);  color: var(--accent-amber); }
+  .pill-badge.violet { background: var(--accent-violet-bg); color: var(--accent-violet); }
+  .pill-badge.slate  { background: rgba(20, 23, 26, 0.07);  color: var(--ink-secondary); }
+
+  .angle-slider-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+  .angle-slider {
+    width: 96px;
+    accent-color: var(--accent-blue);
+    cursor: pointer;
+  }
+
+  /* ── SPATIAL COCKPIT SHELL ── */
+  .spatial-viewport {
+    flex: 1;
+    width: min(1480px, calc(100vw - 24px));
+    margin: var(--sp-3) auto var(--sp-6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-4);
+    perspective: 1850px;
+  }
+
+  .cockpit-3d {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 176px 1fr 352px;
+    gap: 18px;
+    align-items: stretch;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--stage-rx)) rotateY(var(--stage-ry)) scale(var(--stage-scale));
+    transition: transform 0.45s var(--ease-standard), grid-template-columns 0.32s var(--ease-standard);
+  }
+  .cockpit-3d.no-tilt-transition { transition: grid-template-columns 0.32s var(--ease-standard); }
+  .cockpit-3d.wing-closed { grid-template-columns: 176px 1fr 0px; }
+  .cockpit-3d.wing-closed .right-wing {
+    opacity: 0; pointer-events: none; overflow: hidden; padding: 0; border-width: 0;
+  }
+
+  /* ── LEFT CURVED CLOUD CRYSTAL AUGMENT (+14°): WORKSPACES ONLY ── */
+  .left-augment {
+    background: var(--glass-window);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    border: 1px solid var(--border-spec);
+    border-radius: var(--radius-win);
+    box-shadow: var(--shadow-window);
+    padding: var(--sp-4) var(--sp-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    transform-origin: right center;
+    transform: rotateY(12deg) translateZ(8px);
+    transform-style: preserve-3d;
+  }
+  .section-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--sp-1);
+    font-variant-numeric: tabular-nums;
+  }
+  .ws-list { flex: 1; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .ws-item {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    width: 100%;
+    min-height: 50px;
+    padding: var(--sp-2) 10px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink-primary);
+    font-family: inherit;
+    transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .ws-item:hover, .ws-item[aria-current="true"] { background: var(--glass-hover); border-color: var(--border-spec); }
+  .ws-item[aria-current="true"] .ws-name { color: var(--accent-blue); font-weight: 600; }
+  .ws-monogram {
+    width: 32px; height: 32px; border-radius: 11px;
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 12px; flex-shrink: 0;
+  }
+  .ws-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-meta { font-size: 11.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── CENTER HERO WINDOW ── */
+  .graph-window {
+    background: var(--glass-window);
+    backdrop-filter: blur(38px) saturate(180%);
+    -webkit-backdrop-filter: blur(38px) saturate(180%);
+    border: 1px solid var(--border-spec);
+    border-radius: var(--radius-win);
+    box-shadow: var(--shadow-window);
+    padding: var(--sp-4) var(--sp-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    min-height: 736px;
+    position: relative;
+    transform-style: preserve-3d;
+  }
+
+  .window-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+  }
+  .window-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink-primary); }
+
+  /* ── STEP 1: CHOOSE AGENTS STRIP ── */
+  .roster-strip {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-lg);
+    background: var(--glass-subtle);
+    border: 1px solid var(--border-spec);
+    flex-wrap: wrap;
+    transform: translateZ(8px);
+  }
+  .roster-meta {
+    display: flex; flex-direction: column; gap: 2px;
+    padding-right: var(--sp-3);
+    border-right: 1px solid var(--border-hair);
+    min-width: 118px;
+  }
+  .roster-items { display: flex; align-items: center; gap: var(--sp-2); flex: 1; flex-wrap: wrap; }
+  .agent-chip {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.56);
+    color: var(--ink-primary);
+    font-family: inherit;
+    min-height: 44px;
+    padding: 4px 11px 4px 6px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: grab;
+    text-align: left;
+    transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  }
+  .agent-chip:active { cursor: grabbing; }
+  .agent-chip:hover { background: var(--glass-hover); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
+  .agent-chip[aria-pressed="true"] {
+    background: var(--glass-hover);
+    border-color: rgba(37, 99, 235, 0.44);
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.10);
+  }
+  .agent-chip img {
+    width: 32px; height: 32px; object-fit: contain;
+    filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.16));
+    pointer-events: none;
+  }
+  .agent-chip-name { font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+  .agent-chip-role { font-size: 11px; color: var(--ink-muted); font-family: var(--font-mono); }
+
+  /* ── OPEN 3D SPATIAL GRAPH CANVAS ── */
+  .graph-stage {
+    flex: 1;
+    min-height: 500px;
+    position: relative;
+    border-radius: 24px;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(20, 23, 26, 0.10) 1.1px, transparent 0) 0 0 / 28px 28px,
+      radial-gradient(ellipse at 50% 44%, rgba(255, 255, 255, 0.52), rgba(238, 245, 255, 0.18) 72%);
+    border: 1px solid rgba(255, 255, 255, 0.80);
+    overflow: visible;
+    transform-style: preserve-3d;
+    transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+  }
+  .graph-stage.canvas-drop-hover {
+    border: 2px dashed var(--accent-blue);
+    background:
+      radial-gradient(circle at 1px 1px, rgba(37, 99, 235, 0.15) 1.3px, transparent 0) 0 0 / 28px 28px,
+      radial-gradient(ellipse at 50% 42%, rgba(235, 244, 255, 0.74), rgba(226, 238, 255, 0.28) 72%);
+  }
+
+  .orch-status-banner {
+    position: absolute;
+    top: var(--sp-3);
+    left: 50%;
+    transform: translateX(-50%) translateZ(20px);
+    z-index: 45;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--border-spec);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 32px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .orch-status-banner.thinking {
+    border-color: rgba(200, 30, 104, 0.45);
+    box-shadow: 0 0 0 4px rgba(200, 30, 104, 0.11), 0 10px 26px rgba(200, 30, 104, 0.14);
+  }
+
+  .graph-camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: center center;
+    transform-style: preserve-3d;
+    transition: transform var(--dur-med) var(--ease-standard);
+  }
+
+  /* ── 3D OPTICAL-FIBER BEZIER EDGES STRICTLY BEHIND CARDS (+4px vs +16..+54px cards!) ── */
+  .edge-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    transform: translateZ(4px);
+  }
+  .edge-base {
+    fill: none;
+    stroke: rgba(37, 99, 235, 0.36);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+  .edge-base.orch   { stroke: rgba(200, 30, 104, 0.44); stroke-width: 2.6; }
+  .edge-base.done   { stroke: rgba(21, 128, 61, 0.48); }
+  .edge-base.review { stroke: rgba(180, 83, 9, 0.56); stroke-width: 2.8; }
+  .edge-base.loop   { stroke: rgba(109, 40, 217, 0.44); stroke-dasharray: 5 5; stroke-width: 2.2; }
+
+  .edge-flow {
+    fill: none;
+    stroke: var(--accent-blue);
+    stroke-width: 3.2;
+    stroke-linecap: round;
+    stroke-dasharray: 12 182;
+    animation: flowDash 2s linear infinite;
+    filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.48));
+  }
+  .edge-flow.pink   { stroke: #DB2777; filter: drop-shadow(0 0 5px rgba(219, 39, 119, 0.52)); }
+  .edge-flow.green  { stroke: #16A34A; filter: drop-shadow(0 0 5px rgba(22, 163, 74, 0.48)); }
+  .edge-flow.amber  { stroke: #D97706; filter: drop-shadow(0 0 6px rgba(217, 119, 6, 0.62)); animation-duration: 1.45s; }
+  .edge-flow.violet { stroke: #7C3AED; filter: drop-shadow(0 0 5px rgba(124, 58, 237, 0.50)); animation-duration: 2.3s; }
+
+  .edge-label-pill {
+    position: absolute;
+    transform: translate(-50%, -50%) translateZ(7px);
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--border-spec);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .edge-label-pill.pink   { color: var(--accent-pink);   border-color: rgba(200, 30, 104, 0.30); }
+  .edge-label-pill.amber  { color: var(--accent-amber);  border-color: rgba(180, 83, 9, 0.38); }
+  .edge-label-pill.green  { color: var(--accent-green);  border-color: rgba(21, 128, 61, 0.34); }
+  .edge-label-pill.violet { color: var(--accent-violet); border-color: rgba(109, 40, 217, 0.34); }
+
+  @keyframes flowDash { from { stroke-dashoffset: 194; } to { stroke-dashoffset: 0; } }
+
+  /* ============================================================================
+     TRUE 3D PHYSICAL CARD ARCHITECTURE (3 SWITCHABLE PICO SDK MODES!)
+     - .g-node is pure preserve-3d wrapper positioned at (x, y, --card-z)
+     - .card-ground-shadow sits flat on the z=0 canvas directly beneath the card
+     - .card-3d-body holds stacked 3D extruded glass thickness layers + Front/Back
+     - .node-3d-bot sits strictly ABOVE the top-center roof (ZERO text occlusion!)
+     ============================================================================ */
+  .g-node {
+    --card-z: 18px;
+    --card-yaw: 0deg;
+    --card-accent: #2563EB;
+    --slab-edge: rgba(206, 220, 242, 0.92);
+    --slab-side: rgba(184, 202, 228, 0.88);
+    --slab-glow: rgba(37, 99, 235, 0.16);
+
+    position: absolute;
+    width: 214px;
+    cursor: grab;
+    transform-style: preserve-3d;
+    transform: translateZ(var(--card-z)) rotateY(var(--card-yaw));
+    transition:
+      left var(--dur-slow) var(--ease-standard),
+      top var(--dur-slow) var(--ease-standard),
+      transform 0.36s var(--ease-standard);
+  }
+  .g-node:active { cursor: grabbing; }
+  .g-node.dragging { transition: none; z-index: 70; }
+
+  /* Stereo Z Elevations (strictly above +4px wire plane!) */
+  .g-node[data-state="done"]    { --card-z: 14px; --card-accent: #15803D; --slab-edge: rgba(188, 228, 205, 0.92); --slab-side: rgba(154, 208, 178, 0.88); --slab-glow: rgba(21, 128, 61, 0.16); }
+  .g-node[data-state="standby"] { --card-z: 18px; --card-accent: #64748B; --slab-edge: rgba(218, 225, 236, 0.88); --slab-side: rgba(196, 206, 220, 0.84); --slab-glow: rgba(15, 23, 42, 0.10); }
+  .g-node[data-state="running"] { --card-z: 30px; --card-accent: #2563EB; --slab-edge: rgba(192, 214, 250, 0.95); --slab-side: rgba(158, 192, 246, 0.90); --slab-glow: rgba(37, 99, 235, 0.22); }
+  .g-node.is-orch               { --card-z: 34px; --card-accent: #C81E68; --slab-edge: rgba(244, 198, 220, 0.95); --slab-side: rgba(232, 168, 198, 0.90); --slab-glow: rgba(200, 30, 104, 0.22); width: 222px; }
+  .g-node[data-state="review"]  { --card-z: 52px; --card-accent: #B45309; --slab-edge: rgba(250, 216, 158, 0.96); --slab-side: rgba(240, 186, 108, 0.92); --slab-glow: rgba(180, 83, 9, 0.28); z-index: 30; }
+
+  /* Subtle hover pop-out along +Z */
+  .g-node:hover {
+    transform: translateZ(calc(var(--card-z) + 12px)) rotateY(var(--card-yaw)) rotateX(2.5deg);
+    z-index: 50;
+  }
+
+  /* Projected Ground Shadow physically anchored to the z=0 glass canvas behind the card */
+  .card-ground-shadow {
+    position: absolute;
+    inset: 6px 4px -4px 4px;
+    border-radius: var(--radius-lg);
+    background: radial-gradient(ellipse at 50% 50%, rgba(15, 23, 42, 0.22), rgba(15, 23, 42, 0.08) 65%, transparent 82%);
+    filter: blur(11px);
+    transform: translateZ(calc(var(--card-z) * -1 + 1px)) translateY(6px);
+    pointer-events: none;
+    transition: opacity var(--dur-med) ease, filter var(--dur-med) ease, transform 0.36s var(--ease-standard);
+  }
+  .g-node[data-state="review"] .card-ground-shadow {
+    background: radial-gradient(ellipse at 50% 50%, rgba(180, 83, 9, 0.28), rgba(15, 23, 42, 0.12) 65%, transparent 85%);
+    filter: blur(16px);
+  }
+  .g-node:hover .card-ground-shadow {
+    transform: translateZ(calc((var(--card-z) + 12px) * -1 + 1px)) translateY(10px) scale(0.98);
+    filter: blur(15px);
+  }
+
+  /* 3D Rotating Card Chassis (flips 180° in Dock mode!) */
+  .card-3d-body {
+    position: relative;
+    width: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.62s var(--ease-standard);
+  }
+  .g-node.flipped .card-3d-body {
+    transform: rotateY(180deg);
+  }
+
+  /* ── EXTRUDED 3D THICKNESS SLICES (VISIBLE IN SLAB & DOCK MODES) ── */
+  .slab-slice {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-med) ease;
+  }
+  body[data-card3d="slab"] .slab-slice,
+  body[data-card3d="dock"] .slab-slice { opacity: 1; }
+
+  .slab-s1 {
+    transform: translateZ(-2.5px);
+    background: linear-gradient(155deg, rgba(255,255,255,0.92), var(--slab-edge));
+    border: 1px solid rgba(255, 255, 255, 0.88);
+  }
+  .slab-s2 {
+    transform: translateZ(-5.5px);
+    background: linear-gradient(155deg, var(--slab-edge), var(--slab-side));
+    border: 1px solid rgba(255, 255, 255, 0.62);
+  }
+  .slab-s3 {
+    transform: translateZ(-8.5px);
+    background: linear-gradient(155deg, var(--slab-side), rgba(148, 163, 184, 0.72));
+    border: 1px solid rgba(20, 23, 26, 0.14);
+  }
+  .slab-s4 {
+    transform: translateZ(-11.5px);
+    background: rgba(148, 163, 184, 0.52);
+    border: 1px solid rgba(20, 23, 26, 0.18);
+    box-shadow: 0 2px 10px var(--slab-glow);
+  }
+
+  /* Extra chamfer thickness & bevel rim in Sculpted Bot-Dock mode (Option 3 Blender Preview) */
+  body[data-card3d="dock"] .slab-s1 { transform: translateZ(-3.5px); background: linear-gradient(145deg, #ffffff, #e2eaf6); }
+  body[data-card3d="dock"] .slab-s2 { transform: translateZ(-7.5px); background: linear-gradient(145deg, #dbe5f4, #b8c7dc); border-color: rgba(255,255,255,0.75); }
+  body[data-card3d="dock"] .slab-s3 { transform: translateZ(-11.5px); background: linear-gradient(145deg, #b8c7dc, #8ea2bd); }
+  body[data-card3d="dock"] .slab-s4 { transform: translateZ(-15px); background: #7d92ae; border-color: rgba(15,23,42,0.28); }
+
+  /* Physical Left-Bevel Status LED Light-Bar (Sculpted Bot-Dock Mode) */
+  .dock-led-bar {
+    position: absolute;
+    left: 2px;
+    top: 18px;
+    bottom: 18px;
+    width: 4px;
+    border-radius: 999px;
+    background: var(--card-accent);
+    box-shadow: 0 0 12px var(--card-accent);
+    transform: translateZ(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-med) ease;
+  }
+  body[data-card3d="dock"] .dock-led-bar { opacity: 0.92; }
+
+  /* Sculpted Top Bot-Dock Pedestal Ring on the Card's Upper Rim (Option 3 Blender Preview) */
+  .bot-dock-cradle {
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    width: 62px;
+    height: 20px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(208, 220, 238, 0.92));
+    border: 1.5px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 4px 10px rgba(15, 23, 42, 0.16),
+      inset 0 2px 6px rgba(15, 23, 42, 0.14),
+      0 0 0 2px var(--slab-glow);
+    transform: translateX(-50%) translateZ(2px) rotateX(62deg);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-med) ease, transform var(--dur-med) ease;
+  }
+  .bot-dock-cradle::after {
+    content: "";
+    position: absolute;
+    inset: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--card-accent);
+    box-shadow: 0 0 10px var(--card-accent);
+    opacity: 0.72;
+  }
+  body[data-card3d="dock"] .bot-dock-cradle { opacity: 1; }
+
+  /* ── CARD FRONT FACE (CRISP COMPOSE UI — FULL WIDTH, ZERO TEXT OCCLUSION!) ── */
+  .card-face-front {
+    position: relative;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 251, 255, 0.80) 100%);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid var(--border-spec);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), 0 8px 20px rgba(15, 23, 42, 0.08);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translateZ(0.5px);
+    overflow: hidden;
+    transition: border-color var(--dur-fast) ease, box-shadow var(--dur-med) ease, background var(--dur-med) ease;
+  }
+  /* Diagonal Glossy Crystal Specular Sheen */
+  .card-face-front::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(125deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.16) 28%, transparent 52%, rgba(255,255,255,0.22) 100%);
+    pointer-events: none;
+    opacity: 0.65;
+    transition: opacity var(--dur-med) ease;
+  }
+  .g-node:hover .card-face-front::before { opacity: 1; }
+
+  body[data-card3d="dock"] .card-face-front {
+    padding-left: 17px;
+    border-width: 1.4px;
+    border-color: rgba(255, 255, 255, 0.96);
+  }
+
+  .g-node.is-orch .card-face-front {
+    background: linear-gradient(160deg, rgba(255, 251, 253, 0.96) 0%, rgba(254, 242, 248, 0.88) 100%);
+    border: 1.5px solid rgba(200, 30, 104, 0.42);
+  }
+  .g-node.is-orch.thinking .card-face-front {
+    border-color: var(--accent-pink);
+    box-shadow: 0 0 0 4px rgba(200, 30, 104, 0.14), inset 0 1px 0 #fff;
+  }
+  .g-node[data-state="standby"] .card-face-front {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.84), rgba(246, 249, 255, 0.72));
+    border-color: rgba(20, 23, 26, 0.18);
+  }
+  .g-node[data-state="running"] .card-face-front {
+    border-color: rgba(37, 99, 235, 0.42);
+  }
+  .g-node[data-state="review"] .card-face-front {
+    background: linear-gradient(160deg, rgba(255, 253, 245, 0.98) 0%, rgba(254, 246, 224, 0.92) 100%);
+    border: 1.5px solid rgba(180, 83, 9, 0.56);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15), inset 0 1.5px 0 #fff;
+  }
+  .g-node.selected .card-face-front {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.20), inset 0 1.5px 0 #fff;
+  }
+  .g-node.wire-target .card-face-front {
+    border-color: var(--accent-violet);
+    box-shadow: 0 0 0 4px rgba(109, 40, 217, 0.18);
+  }
+
+  /* ── CARD BACK FACE (LIVE DIFF / TERMINAL ON REVERSE OF 3D TILE — FLIPS 180°!) ── */
+  .card-face-back {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(160deg, rgba(244, 248, 255, 0.96), rgba(232, 239, 250, 0.94));
+    border: 1.4px solid rgba(37, 99, 235, 0.34);
+    box-shadow: inset 0 1px 0 #fff;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transform: rotateY(180deg) translateZ(15.5px);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  body[data-card3d="float"] .card-face-back { transform: rotateY(180deg) translateZ(1px); }
+  body[data-card3d="slab"]  .card-face-back { transform: rotateY(180deg) translateZ(12px); }
+  body[data-card3d="dock"]  .card-face-back { transform: rotateY(180deg) translateZ(15.5px); }
+
+  .back-term {
+    flex: 1;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid var(--border-hair);
+    padding: 6px 8px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    overflow: hidden;
+  }
+
+  /* ── 3D BOT PERCHED STRICTLY ABOVE CARD TOP-CENTER ROOF (ZERO TEXT OVERLAP!) ── */
+  .node-3d-bot {
+    position: absolute;
+    top: -62px;
+    left: 50%;
+    width: 64px;
+    height: 62px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transform: translateX(-50%) translateZ(8px);
+    transform-style: preserve-3d;
+    cursor: pointer;
+    z-index: 30;
+    border: none;
+    background: transparent;
+    transition: transform var(--dur-med) var(--ease-standard);
+  }
+  .node-3d-bot img {
+    width: 56px; height: 56px;
+    object-fit: contain;
+    filter: drop-shadow(0 10px 12px rgba(15, 23, 42, 0.22));
+    animation: botFloat 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .node-3d-bot.approaching { transform: translateX(-50%) translateZ(14px) scale(1.10); }
+  .node-3d-bot.approaching img {
+    animation: botAttention 1.8s ease-in-out infinite;
+    filter: drop-shadow(0 14px 16px rgba(180, 83, 9, 0.30));
+  }
+  .node-3d-bot:hover { transform: translateX(-50%) translateZ(20px) scale(1.14); }
+
+  .bot-beacon {
+    position: absolute;
+    top: -12px;
+    width: 11px; height: 11px;
+    background: linear-gradient(135deg, #FDE047, #D97706);
+    transform: rotate(45deg);
+    border-radius: 3px;
+    box-shadow: 0 0 14px rgba(217, 119, 6, 0.85);
+    animation: beaconSpin 1.8s linear infinite;
+  }
+  .bot-halo {
+    position: absolute;
+    bottom: 2px;
+    width: 38px; height: 9px;
+    border-radius: 50%;
+    border: 2px solid rgba(37, 99, 235, 0.42);
+    background: radial-gradient(circle, rgba(37, 99, 235, 0.14), transparent 72%);
+  }
+
+  @keyframes botFloat     { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+  @keyframes botAttention { 0%, 100% { transform: translateY(0px) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2.5deg); } }
+  @keyframes beaconSpin   { 0% { transform: rotate(45deg) scale(0.94); } 50% { transform: rotate(225deg) scale(1.14); } 100% { transform: rotate(405deg) scale(0.94); } }
+
+  .flying-bot {
+    position: fixed;
+    width: 60px; height: 60px;
+    object-fit: contain;
+    pointer-events: none;
+    z-index: 999;
+    filter: drop-shadow(0 20px 22px rgba(15, 23, 42, 0.28));
+    transition: left 0.54s var(--ease-standard), top 0.54s var(--ease-standard), transform 0.54s ease;
+  }
+
+  .port {
+    position: absolute;
+    top: 50%;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid rgba(37, 99, 235, 0.56);
+    transform: translateY(-50%) translateZ(2px);
+    cursor: crosshair;
+    opacity: 0.72;
+    z-index: 15;
+    transition: opacity var(--dur-fast) ease, background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  }
+  .g-node:hover .port, .port.wiring-source { opacity: 1; }
+  .port:hover { background: var(--accent-blue); border-color: var(--accent-blue); }
+  .port.in  { left: -6px; }
+  .port.out { right: -6px; }
+  .port.wiring-source { background: var(--accent-violet); border-color: var(--accent-violet); }
+
+  .node-top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .node-role {
+    font-size: 11.5px; font-weight: 600; color: var(--ink-secondary);
+    display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .node-icon-actions { display: inline-flex; align-items: center; gap: 2px; }
+  .node-micro-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink-muted);
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: grid; place-items: center;
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .node-micro-btn:hover { background: var(--accent-blue-bg); color: var(--accent-blue); }
+  .node-micro-btn.danger:hover { background: var(--accent-red-bg); color: var(--accent-red); }
+
+  .node-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink-primary); }
+  .node-task  { font-size: 12px; line-height: 1.4; color: var(--ink-secondary); min-height: 32px; }
+  .node-prog  { height: 4px; border-radius: var(--radius-pill); background: rgba(20, 23, 26, 0.08); overflow: hidden; }
+  .node-prog > div { height: 100%; border-radius: var(--radius-pill); background: var(--accent-blue); transition: width 0.4s ease; }
+  .node-prog.amber > div { background: var(--accent-amber); }
+  .node-prog.green > div { background: var(--accent-green); }
+  .node-prog.pink  > div { background: var(--accent-pink); }
+
+  .node-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+  .node-mono { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+  .empty-canvas-hint {
+    position: absolute;
+    left: 56%; top: 52%;
+    transform: translate(-50%, -50%);
+    padding: var(--sp-5) var(--sp-6);
+    border-radius: var(--radius-lg);
+    border: 1.5px dashed rgba(37, 99, 235, 0.34);
+    background: rgba(255, 255, 255, 0.68);
+    text-align: center;
+    display: flex; flex-direction: column; gap: 6px;
+    max-width: 340px; pointer-events: none;
+  }
+
+  .stage-hud-bl, .stage-hud-br {
+    position: absolute;
+    bottom: var(--sp-3);
+    z-index: 40;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.90);
+    border: 1px solid var(--border-spec);
+    display: flex; align-items: center;
+    transform: translateZ(16px);
+  }
+  .stage-hud-bl { left: var(--sp-3); padding: 3px 6px; gap: 2px; }
+  .stage-hud-br { right: var(--sp-3); padding: 6px 12px; gap: 12px; font-size: 12px; color: var(--ink-secondary); }
+  .stage-hud-br span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+  /* ── STEP 2: GOAL FORM ── */
+  .mission-wrap { display: flex; flex-direction: column; gap: var(--sp-2); transform: translateZ(6px); }
+  .mission-presets { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; padding: 0 2px; }
+  .command-form {
+    display: flex; align-items: center; gap: var(--sp-2);
+    padding: 6px 8px 6px 12px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border-spec);
+  }
+  .goal-label { font-size: 12px; font-weight: 700; color: var(--ink-secondary); white-space: nowrap; }
+  .crystal-input {
+    flex: 1; min-width: 160px; min-height: 36px;
+    border: none; outline: none; background: transparent;
+    color: var(--ink-primary); font-family: inherit; font-size: 13.5px;
+  }
+  .crystal-input::placeholder { color: var(--ink-muted); }
+
+  /* ── RIGHT CURVED WING (-16°): 3D CARD SPEC & NODE INSPECTOR ── */
+  .right-wing {
+    background: var(--glass-window);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    border: 1px solid var(--border-spec);
+    border-radius: var(--radius-win);
+    box-shadow: var(--shadow-window);
+    padding: var(--sp-4);
+    display: flex; flex-direction: column; gap: var(--sp-3);
+    transform-origin: left center;
+    transform: rotateY(-13deg) translateZ(10px);
+    transition: opacity var(--dur-med) ease, transform 0.34s var(--ease-standard);
+  }
+  .code-surface {
+    flex: 1; overflow-y: auto;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border-spec);
+    padding: var(--sp-3);
+    font-family: var(--font-mono);
+    font-size: 12px; line-height: 1.55;
+    display: flex; flex-direction: column; gap: var(--sp-2);
+  }
+  .diff-card {
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--border-hair);
+    padding: 10px 11px;
+  }
+  .diff-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 600; margin-bottom: 6px; color: var(--ink-primary); font-size: 11.5px;
+  }
+  .d-line { padding: 2px 6px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+  .d-line.add  { background: var(--accent-green-bg); color: var(--accent-green); }
+  .d-line.hunk { color: var(--accent-pink); font-weight: 600; }
+  .d-line.blue { color: var(--accent-blue); font-weight: 600; }
+  .d-line.ctx  { color: var(--ink-secondary); }
+
+  /* ── FLOATING BOTTOM CONTROL AUGMENT ── */
+  .bottom-augment {
+    padding: 6px 12px;
+    border-radius: var(--radius-win);
+    background: rgba(250, 252, 255, 0.80);
+    backdrop-filter: blur(34px) saturate(180%);
+    -webkit-backdrop-filter: blur(34px) saturate(180%);
+    border: 1px solid var(--border-spec);
+    box-shadow: 0 18px 46px rgba(15, 23, 42, 0.13);
+    display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  }
+
+  .toast {
+    position: fixed; bottom: 22px; right: 22px; z-index: 300;
+    padding: 11px 18px; border-radius: var(--radius-pill);
+    background: rgba(20, 23, 26, 0.92); color: #fff;
+    font-size: 13px; font-weight: 500;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+    opacity: 0; transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+  @media (max-width: 1180px) {
+    .cockpit-3d { grid-template-columns: 1fr; }
+    .left-augment, .right-wing { transform: none; }
+  }
+</style>
+</head>
+<body data-env="desk" data-card3d="slab">
+
+  <!-- ── TOP SHOWCASE DIRECTOR BAR: 3D CARD EFFECT SWITCHER + LIVE ANGLE INSPECTOR ── -->
+  <header class="director-bar" role="banner">
+    <div class="director-row">
+      <div class="bar-group">
+        <svg class="icon icon-lg" style="color:var(--accent-pink);margin-left:2px;" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
+        <strong style="font-size:14px;padding-right:4px;" data-en="3D Card Effects Preview" data-zh="3D 卡片效果对比预览">3D Card Effects Preview</strong>
+        <span class="bar-div" aria-hidden="true"></span>
+        <span style="font-size:11.5px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.06em;padding:0 4px;" data-en="Card Style" data-zh="卡片样式">Card Style</span>
+        <button class="eye-btn sm" data-card-mode="float" onclick="setCard3DMode('float')">
+          <span data-en="1 · SpatialUI Float" data-zh="1 · 原生景深浮卡">1 · SpatialUI Float</span>
+        </button>
+        <button class="eye-btn sm selected" data-card-mode="slab" onclick="setCard3DMode('slab')">
+          <span data-en="2 · 3D Acrylic Slab" data-zh="2 · 3D 亚克力厚砖">2 · 3D Acrylic Slab</span>
+        </button>
+        <button class="eye-btn sm" data-card-mode="dock" onclick="setCard3DMode('dock')">
+          <span data-en="3 · Sculpted Bot-Dock (Blender)" data-zh="3 · 雕琢底座+翻转 (Blender)">3 · Sculpted Bot-Dock (Blender)</span>
+        </button>
+      </div>
+
+      <div class="bar-group">
+        <button class="eye-btn sm pink" onclick="flipAllCards()">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+          <span data-en="Flip Cards 180°" data-zh="翻转卡片 180°">Flip Cards 180°</span>
+        </button>
+        <span class="bar-div" aria-hidden="true"></span>
+        <button class="eye-btn sm" data-angle-btn="flat" onclick="setCameraPreset('flat')"><span data-en="Flat 0°" data-zh="正视 0°">Flat 0°</span></button>
+        <button class="eye-btn sm selected" data-angle-btn="stereo" onclick="setCameraPreset('stereo')"><span data-en="Stereo 18°" data-zh="立体 18°">Stereo 18°</span></button>
+        <button class="eye-btn sm" data-angle-btn="side" onclick="setCameraPreset('side')"><span data-en="Side 32°" data-zh="侧看厚度 32°">Side 32°</span></button>
+        <label class="angle-slider-wrap" for="yawSlider">
+          <span data-en="Orbit" data-zh="旋转">Orbit</span>
+          <input class="angle-slider" id="yawSlider" type="range" min="-34" max="34" value="-11" oninput="onOrbitSlider(this.value)" />
+          <span id="yawReadout" style="font-family:var(--font-mono);width:34px;">-11°</span>
+        </label>
+        <span class="bar-div" aria-hidden="true"></span>
+        <button class="eye-btn sm active" data-env-btn="desk"><span data-en="Desk" data-zh="桌面">Desk</span></button>
+        <button class="eye-btn sm" data-env-btn="terrace"><span data-en="Terrace" data-zh="露台">Terrace</span></button>
+        <button class="eye-btn sm" data-env-btn="studio"><span data-en="Studio" data-zh="画室">Studio</span></button>
+        <button class="eye-btn sm blue" onclick="toggleLang()" aria-label="Switch language">中文 / EN</button>
+      </div>
+    </div>
+
+    <div class="director-row" style="border-top:1px solid var(--border-hair);padding-top:5px;">
+      <div class="bar-group">
+        <span class="pill-badge blue" id="modeImplBadge">No Blender Needed · Procedural MeshResource.createBox + AttachmentPanel</span>
+        <span style="font-size:12px;color:var(--ink-secondary);" id="modeImplDesc">Real 10mm rounded frosted-acrylic thickness, projected z=0 ground shadows, roof-perched 3D bots (zero text occlusion), and port-to-port wires behind cards.</span>
+      </div>
+      <div class="bar-group">
+        <button class="eye-btn xs pink" onclick="orchestratorAutoLink()">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span data-en="Replay Auto-Link" data-zh="重播自动连线">Replay Auto-Link</span>
+        </button>
+        <button class="eye-btn xs" id="btnWingToggle" aria-expanded="true" onclick="toggleWing()">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+          <span data-en="Inspector" data-zh="检视翼">Inspector</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="spatial-viewport">
+    <div class="cockpit-3d" id="cockpit3d">
+
+      <!-- ── LEFT CURVED WING (+14°): WORKSPACES ONLY ── -->
+      <aside class="left-augment" aria-label="Workspaces">
+        <div class="section-eyebrow">
+          <span data-en="Workspaces" data-zh="工作空间">Workspaces</span>
+          <span>3</span>
+        </div>
+
+        <nav class="ws-list" aria-label="Project workspaces">
+          <button class="ws-item" id="ws-spatial" aria-current="true" onclick="selectWorkspace('spatial')">
+            <div class="ws-monogram" style="background:var(--accent-blue-bg);color:var(--accent-blue);">SA</div>
+            <div style="min-width:0;flex:1;">
+              <div class="ws-name">spatial-agents</div>
+              <div class="ws-meta" id="wsSubSpatial">3 agents</div>
+            </div>
+          </button>
+
+          <button class="ws-item" id="ws-herdr" aria-current="false" onclick="selectWorkspace('herdr')">
+            <div class="ws-monogram" style="background:var(--accent-green-bg);color:var(--accent-green);">HC</div>
+            <div style="min-width:0;flex:1;">
+              <div class="ws-name">herdr-core</div>
+              <div class="ws-meta">rust · ssh</div>
+            </div>
+          </button>
+
+          <button class="ws-item" id="ws-gliff" aria-current="false" onclick="selectWorkspace('gliff')">
+            <div class="ws-monogram" style="background:var(--accent-violet-bg);color:var(--accent-violet);">GS</div>
+            <div style="min-width:0;flex:1;">
+              <div class="ws-name">gliff-space</div>
+              <div class="ws-meta">spatial ui</div>
+            </div>
+          </button>
+        </nav>
+
+        <div style="height:1px;background:var(--border-hair);"></div>
+
+        <button class="eye-btn blue" style="width:100%;" onclick="toast(tr('Browse remote Linux folders to add a workspace', '浏览远程 Linux 目录以添加工作空间'))">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span data-en="Workspace" data-zh="添加空间">Workspace</span>
+        </button>
+      </aside>
+
+      <!-- ── CENTER HERO WINDOW ── -->
+      <section class="graph-window" aria-label="Agent Orchestration Graph">
+        <div class="window-header">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h1 class="window-title" id="wsHeaderTitle">spatial-agents</h1>
+            <span class="pill-badge blue" id="graphStatsBadge">1 Orchestrator · 3 Agents · 4 Links</span>
+          </div>
+          <div class="bar-group">
+            <button class="eye-btn sm muted" onclick="unlinkAllEdges()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M5.17 11.75l-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              <span data-en="Unlink" data-zh="断开连线">Unlink</span>
+            </button>
+            <button class="eye-btn sm muted" onclick="clearAgentsToSolo()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span data-en="Solo" data-zh="清空团队">Solo</span>
+            </button>
+            <button class="eye-btn sm blue" onclick="addStarterTeam()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+              <span data-en="4-Agent Team" data-zh="一键 4 代理">4-Agent Team</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 1: CHOOSE AGENTS TRAY -->
+        <div class="roster-strip" aria-label="Choose your agents">
+          <div class="roster-meta">
+            <span class="section-eyebrow" style="padding:0;" data-en="Step 1 · Agents" data-zh="第 1 步 · 选代理">Step 1 · Agents</span>
+            <span style="font-size:12px;color:var(--accent-blue);font-weight:600;" data-en="Click or drag" data-zh="点击或拖入">Click or drag</span>
+          </div>
+          <div class="roster-items" id="rosterAgents"></div>
+        </div>
+
+        <!-- OPEN 3D SPATIAL CANVAS -->
+        <div class="graph-stage" id="graphStage"
+             ondragover="onCanvasDragOver(event)"
+             ondragleave="onCanvasDragLeave(event)"
+             ondrop="onCanvasDrop(event)">
+
+          <div class="orch-status-banner" id="orchBrainPill" role="status" aria-live="polite" aria-atomic="true">
+            <span class="dot pink" aria-hidden="true"></span>
+            <span id="orchBrainText">Orchestrator ready — choose your agents, then give a goal to auto-link them.</span>
+          </div>
+
+          <div class="graph-camera" id="graphCamera">
+            <svg class="edge-svg" id="edgeSvg" aria-hidden="true"></svg>
+            <div id="edgeLabelsLayer" aria-hidden="true"></div>
+            <div id="nodesLayer"></div>
+          </div>
+
+          <div class="empty-canvas-hint" id="emptyCanvasHint" style="display:none;">
+            <strong style="font-size:14px;color:var(--accent-blue);" data-en="Add Agents to the Canvas" data-zh="将代理添加到画布">Add Agents to the Canvas</strong>
+            <span style="font-size:12.5px;color:var(--ink-secondary);" data-en="Click or drag 1–5 specialists above. Then give any goal and the Orchestrator will link them automatically." data-zh="点击或拖入 1~5 位专职代理，再下达目标，调度核心将自动决定连线方式。">Click or drag 1–5 specialists above. Then give any goal and the Orchestrator will link them automatically.</span>
+          </div>
+
+          <!-- Zoom & Fit HUD -->
+          <div class="stage-hud-bl" role="group" aria-label="Canvas zoom controls">
+            <button class="eye-btn sm icon-only" aria-label="Zoom out" onclick="adjustZoom(-0.10)">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <span id="zoomLabel" style="font-family:var(--font-mono);font-size:12px;padding:0 6px;color:var(--ink-secondary);font-variant-numeric:tabular-nums;">100%</span>
+            <button class="eye-btn sm icon-only" aria-label="Zoom in" onclick="adjustZoom(0.10)">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <span class="bar-div" aria-hidden="true"></span>
+            <button class="eye-btn sm blue" onclick="fitView()"><span data-en="Fit" data-zh="适配">Fit</span></button>
+          </div>
+
+          <!-- Spatial Depth & Loop Legend -->
+          <div class="stage-hud-br" aria-label="Spatial depth legend">
+            <span><span class="dot pink"></span><span data-en="Root +24dp" data-zh="调度 +24dp">Root +24dp</span></span>
+            <span><span class="dot blue"></span><span data-en="Active +22dp" data-zh="执行 +22dp">Active +22dp</span></span>
+            <span><span class="dot amber"></span><span data-en="Gate +36dp" data-zh="门控 +36dp">Gate +36dp</span></span>
+            <span><span class="dot violet"></span><span data-en="Behind-Card Fiber +4dp" data-zh="背后光纤 +4dp">Behind-Card Fiber +4dp</span></span>
+          </div>
+        </div>
+
+        <!-- STEP 2: GOAL FORM -->
+        <div class="mission-wrap">
+          <div class="mission-presets">
+            <span class="section-eyebrow" style="padding-right:4px;" data-en="Scenarios" data-zh="示例目标">Scenarios</span>
+            <button class="eye-btn sm blue" onclick="runPresetGoal('feature')">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span data-en="Build OAuth2 & Tests" data-zh="开发 OAuth2 与测试">Build OAuth2 & Tests</span>
+            </button>
+            <button class="eye-btn sm red" onclick="runPresetGoal('debug')">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span data-en="Fix SSH Timeout" data-zh="修复 SSH 超时">Fix SSH Timeout</span>
+            </button>
+            <button class="eye-btn sm violet" onclick="runPresetGoal('research')">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span data-en="Research Spatial RFC" data-zh="调研空间架构 RFC">Research Spatial RFC</span>
+            </button>
+            <button class="eye-btn sm amber" onclick="runPresetGoal('audit')">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span data-en="Parallel Security Audit" data-zh="并行安全审计">Parallel Security Audit</span>
+            </button>
+          </div>
+
+          <form class="command-form" onsubmit="event.preventDefault();orchestratorAutoLink();">
+            <button type="button" class="eye-btn blue" id="btnVoice" onclick="simulateVoiceGoal()" aria-label="Dictate goal with voice">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <span data-en="Voice" data-zh="语音">Voice</span>
+            </button>
+            <span class="bar-div" aria-hidden="true"></span>
+            <label for="missionInput" class="goal-label" data-en="Step 2 · Goal" data-zh="第 2 步 · 目标">Step 2 · Goal</label>
+            <input class="crystal-input" id="missionInput" type="text" autocomplete="off" value="Build OAuth2 login & pass all unit tests" placeholder="Describe what your chosen agents should accomplish…" />
+            <button type="submit" class="eye-btn orch-cta">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+              <span data-en="Link & Run" data-zh="自动连线并运行">Link & Run</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ── RIGHT CURVED WING (-16°): 3D CARD SPEC & NODE INSPECTOR ── -->
+      <aside class="right-wing" id="rightWing" aria-label="Agent and 3D card spec inspector">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <img id="inspBotImg" src="bot_previews/bot_01_pink_orb.png" alt="Selected 3D agent avatar" style="width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(15,23,42,0.16));" />
+            <div style="min-width:0;">
+              <div style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="inspTitle">Orchestrator</div>
+              <div style="font-size:12px;color:var(--ink-secondary);" id="inspSub">agy · Topology Brain</div>
+            </div>
+          </div>
+          <span class="pill-badge pink" id="inspBadge">Planner</span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:4px;" role="tablist" aria-label="Inspector views">
+          <button class="eye-btn sm selected" role="tab" aria-selected="true" data-itab="spec3d" onclick="setInspectorTab('spec3d')"><span data-en="3D Card Spec" data-zh="3D 卡片方案">3D Card Spec</span></button>
+          <button class="eye-btn sm" role="tab" aria-selected="false" data-itab="plan" onclick="setInspectorTab('plan')"><span data-en="Link Plan" data-zh="连线决策">Link Plan</span></button>
+          <button class="eye-btn sm" role="tab" aria-selected="false" data-itab="pty" onclick="setInspectorTab('pty')"><span data-en="Terminal" data-zh="终端">Terminal</span></button>
+        </div>
+
+        <div class="code-surface" id="inspBody"></div>
+
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;" id="inspActions"></div>
+      </aside>
+    </div>
+
+    <!-- ── FLOATING BOTTOM CONTROL AUGMENT ── -->
+    <nav class="bottom-augment" aria-label="Connection and headset controls">
+      <button class="eye-btn active"><span class="dot green"></span><span data-en="Demo" data-zh="演示">Demo</span></button>
+      <button class="eye-btn" onclick="toast(tr('Live SSH connected via russh (18ms)', '实时 SSH 已连接 (18ms)'))"><span data-en="Live SSH" data-zh="实时 SSH">Live SSH</span></button>
+      <span class="bar-div" aria-hidden="true"></span>
+      <button class="eye-btn" onclick="toast(tr('Host: dev-linux (Tailscale)', '主机：dev-linux (Tailscale)'))"><span data-en="Host: dev-linux" data-zh="主机：dev-linux">Host: dev-linux</span></button>
+      <button class="eye-btn" onclick="toast(tr('Bot Studio: 25 squishy 3D avatars', '外观工坊：25 款 Q 弹 3D 机器人'))"><span data-en="Bot: Mix 25" data-zh="外观：多态集群">Bot: Mix 25</span></button>
+      <button class="eye-btn active" onclick="toast(tr('Directional 3D Spatial Audio ON', '3D 空间音效已开启'))">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <span data-en="3D Sound" data-zh="空间音效">3D Sound</span>
+      </button>
+      <span class="bar-div" aria-hidden="true"></span>
+      <button class="eye-btn blue" onclick="toggleLang()">中文 / EN</button>
+    </nav>
+  </main>
+
+  <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
+
+<script>
+  let lang = 'en';
+  let card3DMode = 'slab'; // 'float' | 'slab' | 'dock'
+  let inspectorTab = 'spec3d';
+  let wingOpen = true;
+  let zoom = 1.0;
+  let selectedNodeId = 'n_orch';
+  let wiringFromId = null;
+  let draggingRosterId = null;
+  let isOrchestratorThinking = false;
+  let flippedNodeIds = new Set();
+  let lastReasoningEn = 'Auto-linked 3 agent(s): Hermes -> Claude -> Codex (+ retry loop)';
+  let lastReasoningZh = '已为 3 位代理自动连线：Hermes -> Claude -> Codex（含自愈回环）';
+  let linkTimers = [];
+  let toastTimer = null;
+
+  const CARD_3D_SPECS = {
+    float: {
+      badgeEn: 'Option 1 · No Blender · Pure SpatialUI Modifiers (90 FPS)',
+      badgeZh: '方案 1 · 无需 Blender · 原生 SpatialUI 景深与倾角 (90 FPS)',
+      descEn: 'Stepped Z-lift (+10..+36dp), projected soft ground shadow on z=0 glass, subtle cockpit Y-tilt, and eye-focus pop-out — sharpest text with zero extra meshes.',
+      descZh: '分层 Z 景深 (+10..+36dp)、底部画布投影、微幅环绕倾角与眼动注视前浮 — 文字最锐利、零额外网格开销。',
+      sdkEn: [
+        'hunk:// Pure Jetpack Compose + PICO SpatialUI',
+        'add:+ Modifier.offset(z = state.zElevationDp.dp)',
+        'add:+ Modifier.rotate3D { Rotation3D(yaw, Axis.Y) }',
+        'add:+ Canvas ground shadow at z = 0.dp behind card',
+        'add:+ Modifier.spatialHoverEffect (+8dp Z pop)',
+        'ctx:Pros: Zero Blender work, dynamic card sizing, 90 FPS.',
+      ],
+      sdkZh: [
+        'hunk:// 纯 Jetpack Compose + PICO SpatialUI',
+        'add:+ Modifier.offset(z = state.zElevationDp.dp)',
+        'add:+ Modifier.rotate3D { Rotation3D(yaw, Axis.Y) }',
+        'add:+ 画布 z = 0.dp 层投射柔和景深阴影',
+        'add:+ Modifier.spatialHoverEffect 眼动悬停前浮',
+        'ctx:优点：无需 Blender、卡片尺寸自适应、稳跑 90 FPS。',
+      ],
+    },
+    slab: {
+      badgeEn: 'Option 2 (Recommended) · No Blender · Procedural 3D Acrylic Slab',
+      badgeZh: '方案 2（推荐）· 无需 Blender · 代码生成 3D 亚克力实体厚砖',
+      descEn: 'Real 10mm physical rounded crystal thickness via MeshResource.createBox + PhysicallyBasedMaterial, with crisp Compose UI mounted via AttachmentPanel.',
+      descZh: '使用 MeshResource.createBox + PBR 晶透材质生成真实 10mm 圆角厚度实体卡片，正面挂载 AttachmentPanel 保持文字超清。',
+      sdkEn: [
+        'hunk:// Procedural 3D Crystal Slab + Mounted Compose UI',
+        'add:+ MeshResource.createBox(Vector3(w, h, 0.010f), r=0.014f)',
+        'add:+ PhysicallyBasedMaterial(roughness=0.12, metallic=0.05)',
+        'add:+ SpatialView(attachments = { AttachmentPanel(id) })',
+        'add:+ 3D bot + crystal slab + 2D UI rotate as 1 rigid object',
+        'ctx:Pros: Real side thickness from any angle, zero Blender export!',
+      ],
+      sdkZh: [
+        'hunk:// 代码生成 3D 晶透实体板 + 正面挂载 Compose UI',
+        'add:+ MeshResource.createBox(Vector3(w, h, 0.010f), r=0.014f)',
+        'add:+ PhysicallyBasedMaterial（低粗糙度高光亚克力边）',
+        'add:+ SpatialView(attachments = { AttachmentPanel(id) })',
+        'add:+ 实体卡片、顶部 3D 机器人与 2D 文字同步旋转移动',
+        'ctx:优点：任意视角可见真实 3D 厚度，无需手动导出 Blender！',
+      ],
+    },
+    dock: {
+      badgeEn: 'Option 3 · Custom Blender .glb Sculpted Tile + 180° Flip',
+      badgeZh: '方案 3 · Blender 雕琢 .glb 底座卡片 + 180° 背面翻转',
+      descEn: 'Chamfered hardware-like crystal chassis (.glb < 2k tris) with a sculpted roof bot-dock cradle, glowing left-bevel status LED bar, and interactive 180° flip to live logs.',
+      descZh: 'Blender 建模型倒角晶透底座（.glb < 2k 面），顶部带发光机器人卡槽、左侧实体状态灯条，支持 180° 翻转查看背面终端。',
+      sdkEn: [
+        'hunk:// Blender GLB Chassis + Dual-Face AttachmentPanel',
+        'add:+ Entity.load("asset://models/crystal_card_dock.glb")',
+        'add:+ Top sculpted cradle socket where 3D bot physically docks',
+        'add:+ Left chamfered emissive status LED light-bar',
+        'add:+ Flip 180 deg Y -> Back AttachmentPanel (Diff / PTY)',
+        'ctx:Best for hero showcase fidelity — text still 100% Compose!',
+      ],
+      sdkZh: [
+        'hunk:// Blender .glb 雕塑底座 + 双面 AttachmentPanel',
+        'add:+ Entity.load("asset://models/crystal_card_dock.glb")',
+        'add:+ 顶部倒角凹槽底座，3D 机器人物理停靠其上',
+        'add:+ 左侧实体状态光条 + 点击卡片右上角 180° 翻转看终端',
+        'ctx:适合极致展演质感 — 文字仍 100% 由 Compose 渲染防模糊！',
+      ],
+    },
+  };
+
+  const AGENT_POOL = {
+    hermes:    { id: 'hermes',    nameEn: 'Hermes',    nameZh: 'Hermes',    roleEn: 'Explorer',  roleZh: '探索调研', capability: 'explore', runtime: 'hermes', color: '#6D28D9', img: 'bot_03_violet_star.png' },
+    claude:    { id: 'claude',    nameEn: 'Claude',    nameZh: 'Claude',    roleEn: 'Builder',   roleZh: '核心编码', capability: 'build',   runtime: 'claude', color: '#EA580C', img: 'bot_04_orange_tri.png'  },
+    codex:     { id: 'codex',     nameEn: 'Codex',     nameZh: 'Codex',     roleEn: 'Verifier',  roleZh: '测试验证', capability: 'verify',  runtime: 'codex',  color: '#2563EB', img: 'bot_02_blue_cloud.png'  },
+    guardian:  { id: 'guardian',  nameEn: 'Guardian',  nameZh: 'Guardian',  roleEn: 'Reviewer',  roleZh: '安全审查', capability: 'review',  runtime: 'agy',    color: '#15803D', img: 'bot_06_mint_heart.png'  },
+    architect: { id: 'architect', nameEn: 'Architect', nameZh: 'Architect', roleEn: 'Designer',  roleZh: '架构设计', capability: 'design',  runtime: 'claude', color: '#0284C7', img: 'bot_03_violet_star.png' },
+  };
+
+  let nodes = [
+    {
+      id: 'n_orch',
+      agentKey: 'orchestrator',
+      isOrch: true,
+      x: 28, y: 196,
+      nameEn: 'Orchestrator', nameZh: '调度核心',
+      roleEn: 'Topology Brain', roleZh: '拓扑大脑',
+      runtime: 'agy', color: '#C81E68', img: 'bot_01_pink_orb.png',
+      state: 'running', prog: 100,
+      taskEn: 'Linked 3 agents — monitoring live execution',
+      taskZh: '已连线 3 位代理 — 实时监控执行',
+      pty: ['$ agy orchestrator --auto-link', '● 3 agents wired (+ retry loop)', '● Waiting on Codex gate approval'],
+    },
+  ];
+  let edges = [];
+
+  function tr(en, zh) { return lang === 'zh' ? zh : en; }
+  function toast(msg) {
+    const el = document.getElementById('toastEl');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+  function clearTimers() { linkTimers.forEach(t => clearTimeout(t)); linkTimers = []; }
+  function isAgentOnCanvas(agentKey) { return nodes.some(n => n.agentKey === agentKey); }
+
+  /* ── 3D CARD MODE & CAMERA ANGLE CONTROLS ── */
+  function setCard3DMode(mode) {
+    card3DMode = mode;
+    document.body.dataset.card3d = mode;
+    document.querySelectorAll('[data-card-mode]').forEach(btn => {
+      btn.classList.toggle('selected', btn.dataset.cardMode === mode);
+    });
+    updateModeBanner();
+    renderInspector();
+    toast(tr(CARD_3D_SPECS[mode].badgeEn, CARD_3D_SPECS[mode].badgeZh));
+  }
+
+  function updateModeBanner() {
+    const spec = CARD_3D_SPECS[card3DMode];
+    document.getElementById('modeImplBadge').textContent = tr(spec.badgeEn, spec.badgeZh);
+    document.getElementById('modeImplDesc').textContent = tr(spec.descEn, spec.descZh);
+  }
+
+  function setCameraPreset(preset) {
+    const root = document.documentElement.style;
+    document.getElementById('cockpit3d').classList.remove('no-tilt-transition');
+    document.querySelectorAll('[data-angle-btn]').forEach(b => b.classList.toggle('selected', b.dataset.angleBtn === preset));
+    let rx = '0deg', ry = 0, sc = '1';
+    if (preset === 'stereo') { rx = '13deg'; ry = -11; sc = '0.96'; }
+    else if (preset === 'side') { rx = '16deg'; ry = -30; sc = '0.93'; }
+    root.setProperty('--stage-rx', rx);
+    root.setProperty('--stage-ry', ry + 'deg');
+    root.setProperty('--stage-scale', sc);
+    document.getElementById('yawSlider').value = ry;
+    document.getElementById('yawReadout').textContent = ry + '°';
+  }
+
+  function onOrbitSlider(val) {
+    const num = Number(val);
+    document.getElementById('cockpit3d').classList.add('no-tilt-transition');
+    document.querySelectorAll('[data-angle-btn]').forEach(b => b.classList.remove('selected'));
+    const rx = Math.min(18, Math.round(Math.abs(num) * 0.45 + 6));
+    document.documentElement.style.setProperty('--stage-rx', (num === 0 ? 0 : rx) + 'deg');
+    document.documentElement.style.setProperty('--stage-ry', num + 'deg');
+    document.documentElement.style.setProperty('--stage-scale', num === 0 ? '1' : '0.95');
+    document.getElementById('yawReadout').textContent = num + '°';
+  }
+
+  function toggleCardFlip(nodeId) {
+    if (flippedNodeIds.has(nodeId)) flippedNodeIds.delete(nodeId);
+    else flippedNodeIds.add(nodeId);
+    document.getElementById('node-' + nodeId)?.classList.toggle('flipped', flippedNodeIds.has(nodeId));
+  }
+
+  function flipAllCards() {
+    const anyUnflipped = nodes.some(n => !flippedNodeIds.has(n.id));
+    flippedNodeIds.clear();
+    if (anyUnflipped) nodes.forEach(n => flippedNodeIds.add(n.id));
+    nodes.forEach(n => document.getElementById('node-' + n.id)?.classList.toggle('flipped', flippedNodeIds.has(n.id)));
+    toast(anyUnflipped
+      ? tr('Flipped 3D cards to back face (live terminal / diff)', '已翻转 3D 卡片至背面（实时终端 / 变更）')
+      : tr('Flipped 3D cards back to front summary', '已翻回 3D 卡片正面摘要'));
+  }
+
+  /* ── STEP 1: CHOOSE AGENTS ── */
+  function renderRoster() {
+    const wrap = document.getElementById('rosterAgents');
+    wrap.innerHTML = Object.values(AGENT_POOL).map(ag => {
+      const placed = isAgentOnCanvas(ag.id);
+      const badgeSvg = placed
+        ? '<svg class="icon icon-sm" style="color:var(--accent-green);" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '<svg class="icon icon-sm" style="color:var(--accent-blue);" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+      return `
+        <button type="button" class="agent-chip" id="roster-${ag.id}"
+                aria-pressed="${placed}"
+                draggable="${!placed}"
+                ondragstart="onRosterDragStart(event, '${ag.id}')"
+                ondragend="onRosterDragEnd()"
+                onclick="toggleAgentOnCanvas('${ag.id}')">
+          <img src="bot_previews/${ag.img}" alt="" aria-hidden="true" />
+          <div style="display:flex;flex-direction:column;line-height:1.2;">
+            <span class="agent-chip-name">${tr(ag.nameEn, ag.nameZh)} ${badgeSvg}</span>
+            <span class="agent-chip-role">${tr(ag.roleEn, ag.roleZh)} · ${ag.runtime}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function toggleAgentOnCanvas(agentKey) {
+    if (isAgentOnCanvas(agentKey)) { removeAgentFromCanvas(agentKey); return; }
+    addAgentToCanvas(agentKey, null, null, false);
+  }
+
+  function addAgentToCanvas(agentKey, dropX = null, dropY = null, silent = false) {
+    const ag = AGENT_POOL[agentKey];
+    if (!ag || isAgentOnCanvas(agentKey)) return;
+    const count = nodes.filter(n => !n.isOrch).length;
+    const defaults = [[296, 108], [296, 304], [568, 108], [568, 304], [730, 196]];
+    const [dx, dy] = defaults[count % defaults.length];
+    const node = {
+      id: 'n_' + agentKey,
+      agentKey,
+      isOrch: false,
+      capability: ag.capability,
+      x: dropX != null ? Math.max(248, Math.min(760, Math.round(dropX - 105))) : dx,
+      y: dropY != null ? Math.max(92, Math.min(370, Math.round(dropY - 60))) : dy,
+      nameEn: ag.nameEn, nameZh: ag.nameZh,
+      roleEn: ag.roleEn, roleZh: ag.roleZh,
+      runtime: ag.runtime, color: ag.color, img: ag.img,
+      state: 'standby', prog: 0,
+      taskEn: 'Selected on canvas — ready for Orchestrator linking',
+      taskZh: '已加入画布 — 等待调度核心自动连线',
+      pty: [`$ ${ag.runtime} --worktree ${agentKey}`, `● Role: ${ag.roleEn}`, '● Standing by on 3D crystal card…'],
+    };
+    nodes.push(node);
+    edges = [];
+    selectedNodeId = node.id;
+    renderAll();
+
+    const srcRect = document.getElementById('roster-' + agentKey)?.getBoundingClientRect();
+    const dstRect = document.getElementById('node-' + node.id)?.getBoundingClientRect();
+    if (!silent && srcRect && dstRect) animateBotLeapFromRect(ag.img, srcRect, dstRect, false);
+    if (!silent) toast(tr(`Added ${ag.nameEn} — click "Link & Run" when ready`, `已添加 ${ag.nameZh} — 点击「自动连线并运行」开始编排`));
+  }
+
+  function removeAgentFromCanvas(agentKey) {
+    const id = 'n_' + agentKey;
+    flippedNodeIds.delete(id);
+    nodes = nodes.filter(n => n.id !== id);
+    edges = edges.filter(e => e.from !== id && e.to !== id);
+    if (selectedNodeId === id) selectedNodeId = 'n_orch';
+    renderAll();
+  }
+
+  function clearAgentsToSolo() {
+    clearTimers();
+    flippedNodeIds.clear();
+    nodes = nodes.filter(n => n.isOrch);
+    edges = [];
+    selectedNodeId = 'n_orch';
+    renderAll();
+  }
+
+  function unlinkAllEdges() {
+    clearTimers();
+    edges = [];
+    nodes.forEach(n => {
+      if (!n.isOrch) {
+        n.state = 'standby'; n.prog = 0;
+        n.taskEn = 'Unlinked — ready for Orchestrator to re-plan';
+        n.taskZh = '已断开连线 — 等待调度核心重新规划';
+      }
+    });
+    renderAll();
+  }
+
+  function addStarterTeam() {
+    clearTimers();
+    ['hermes', 'claude', 'codex', 'guardian'].forEach(k => addAgentToCanvas(k, null, null, true));
+    orchestratorAutoLink(true);
+  }
+
+  function onRosterDragStart(ev, key) { draggingRosterId = key; ev.dataTransfer.setData('text/plain', 'roster:' + key); }
+  function onRosterDragEnd() { draggingRosterId = null; document.getElementById('graphStage')?.classList.remove('canvas-drop-hover'); }
+  function onCanvasDragOver(ev) { if (!draggingRosterId) return; ev.preventDefault(); document.getElementById('graphStage')?.classList.add('canvas-drop-hover'); }
+  function onCanvasDragLeave() { document.getElementById('graphStage')?.classList.remove('canvas-drop-hover'); }
+  function onCanvasDrop(ev) {
+    ev.preventDefault();
+    document.getElementById('graphStage')?.classList.remove('canvas-drop-hover');
+    const raw = ev.dataTransfer.getData('text/plain') || '';
+    const key = raw.startsWith('roster:') ? raw.slice(7) : draggingRosterId;
+    draggingRosterId = null;
+    if (!key) return;
+    const rect = document.getElementById('graphStage').getBoundingClientRect();
+    addAgentToCanvas(key, (ev.clientX - rect.left) / zoom, (ev.clientY - rect.top) / zoom);
+  }
+
+  /* ── STEP 2: ORCHESTRATOR DECIDES TOPOLOGY & LINKS CHOSEN AGENTS ── */
+  function detectIntent(text) {
+    const g = (text || '').toLowerCase();
+    if (g.includes('crash') || g.includes('fix') || g.includes('timeout') || g.includes('debug') || g.includes('修复') || g.includes('排查')) return 'debug';
+    if (g.includes('research') || g.includes('rfc') || g.includes('compare') || g.includes('调研')) return 'research';
+    if (g.includes('audit') || g.includes('security') || g.includes('review') || g.includes('审计')) return 'audit';
+    return 'feature';
+  }
+
+  function runPresetGoal(kind) {
+    const goals = {
+      feature:  tr('Build OAuth2 login & pass all unit tests', '实现 OAuth2 登录并通过全部单测'),
+      debug:    tr('Diagnose & fix SSH keepalive timeout crash', '排查并修复 SSH 保活超时崩溃'),
+      research: tr('Research 2026 spatial UX patterns & write RFC', '调研 2026 空间交互趋势并输出 RFC'),
+      audit:    tr('Parallel PR security & 90 FPS Cloud Crystal audit', '并行审计 PR 安全与 90 FPS 云晶体验'),
+    };
+    document.getElementById('missionInput').value = goals[kind];
+    orchestratorAutoLink(false);
+  }
+
+  function orchestratorAutoLink(instant = false) {
+    clearTimers();
+    const chosen = nodes.filter(n => !n.isOrch);
+    if (chosen.length === 0) {
+      toast(tr('Select at least 1 agent in Step 1 first', '请先在第 1 步挑选至少 1 位代理'));
+      return;
+    }
+
+    const goal = document.getElementById('missionInput').value.trim() || tr('Build OAuth2 login & pass all unit tests', '实现 OAuth2 登录并通过全部单测');
+    const intent = detectIntent(goal);
+    const orch = nodes.find(n => n.isOrch);
+
+    if (!instant) {
+      isOrchestratorThinking = true;
+      edges = [];
+      orch.taskEn = `Evaluating ${chosen.length} chosen agents…`;
+      orch.taskZh = `正在为 ${chosen.length} 位代理规划最优连线…`;
+      renderAll();
+    }
+
+    const byCap = {
+      explore: chosen.find(n => n.capability === 'explore'),
+      design:  chosen.find(n => n.capability === 'design'),
+      build:   chosen.find(n => n.capability === 'build'),
+      verify:  chosen.find(n => n.capability === 'verify'),
+      review:  chosen.find(n => n.capability === 'review'),
+    };
+
+    const plannedEdges = [];
+    orch.x = 24; orch.y = 198;
+
+    if ((intent === 'audit' || intent === 'research') && chosen.length >= 2) {
+      const isAudit = intent === 'audit';
+      const gateNode = isAudit ? (byCap.review || chosen[chosen.length - 1]) : (byCap.design || byCap.review || chosen[chosen.length - 1]);
+      const fanNodes = chosen.filter(n => n.id !== gateNode.id);
+      fanNodes.forEach((n, idx) => {
+        n.x = 326;
+        n.y = fanNodes.length === 1 ? 198 : (112 + idx * Math.min(186, Math.floor(240 / Math.max(1, fanNodes.length - 1))));
+        n.state = 'running'; n.prog = 78;
+        n.taskEn = isAudit ? `Parallel audit: ${n.roleEn}` : 'Parallel research & benchmarks';
+        n.taskZh = isAudit ? `并行审计：${n.roleZh}` : '并行调研与实证收集';
+        n.pty = [`$ ${n.runtime} run --parallel`, `+ analyzing ${goal.slice(0, 26)}`, '● streaming findings to gate…'];
+        plannedEdges.push({ id: 'pe_o_' + n.id, from: 'n_orch', to: n.id, labelEn: isAudit ? 'parallel' : 'research', labelZh: isAudit ? '并行审计' : '并行调研', kind: 'orch' });
+        plannedEdges.push({ id: 'pe_g_' + n.id, from: n.id, to: gateNode.id, labelEn: isAudit ? 'findings' : 'evidence', labelZh: isAudit ? '审计结论' : '实证汇入', kind: 'review' });
+      });
+      gateNode.x = 636; gateNode.y = 198;
+      gateNode.state = 'review'; gateNode.prog = 95;
+      gateNode.taskEn = isAudit ? 'Aggregated findings — tap Approve' : 'RFC draft synthesized — tap Approve';
+      gateNode.taskZh = isAudit ? '已汇总审计结论 — 点击批准' : 'RFC 草案已综合 — 点击批准';
+      gateNode.pty = ['$ gate verify --all', '+ 0 critical issues', '● Awaiting operator approval'];
+      lastReasoningEn = `${isAudit ? 'Parallel Audit' : 'Parallel Research'} (${fanNodes.map(x => x.nameEn).join(' + ')}) -> ${gateNode.nameEn} Gate`;
+      lastReasoningZh = `${isAudit ? '并行审计' : '并行调研'}（${fanNodes.map(x => x.nameZh).join(' + ')}）→ ${gateNode.nameZh} 人工门控`;
+    } else {
+      const layers = [
+        [byCap.explore, byCap.design].filter(Boolean),
+        [byCap.build].filter(Boolean),
+        [byCap.verify].filter(Boolean),
+        [byCap.review].filter(Boolean),
+      ].filter(l => l.length > 0);
+
+      const startX = 276;
+      const stepX = layers.length <= 2 ? 276 : (layers.length === 3 ? 228 : 178);
+
+      layers.forEach((layer, lIdx) => {
+        const cx = Math.min(726, startX + lIdx * stepX);
+        layer.forEach((n, iIdx) => {
+          n.x = cx;
+          n.y = layer.length === 1 ? 198 : (112 + iIdx * 190);
+          const isLast = lIdx === layers.length - 1;
+          n.state = isLast ? 'review' : (lIdx === 0 && layers.length > 1 ? 'done' : 'running');
+          n.prog = n.state === 'done' ? 100 : (n.state === 'review' ? 95 : 76);
+          if (n.capability === 'explore') {
+            n.taskEn = intent === 'debug' ? 'Reproduce crash & capture trace' : 'Map repo files, APIs & context';
+            n.taskZh = intent === 'debug' ? '复现崩溃并提取错误堆栈' : '检索代码库、接口与上下文';
+            n.pty = ['$ hermes scan --deps', '+ AuthController.kt (142 lines)', '✓ Context packet handed off'];
+          } else if (n.capability === 'design') {
+            n.taskEn = 'Define interfaces & clean boundaries';
+            n.taskZh = '定义接口契约与模块边界';
+            n.pty = ['$ claude design --rfc', '+ 3 clean module seams', '✓ Contract published'];
+          } else if (n.capability === 'build') {
+            n.taskEn = intent === 'debug' ? 'Apply minimal root-cause fix' : 'Implement patch in isolated worktree';
+            n.taskZh = intent === 'debug' ? '在独立工作树提交最小根因修复' : '在独立工作树编写核心实现补丁';
+            n.pty = ['$ claude patch --isolated', '+ OAuth2Client.kt (+94 -8)', '● Running incremental build…'];
+          } else if (n.capability === 'verify') {
+            n.taskEn = '146/146 tests green — tap Approve';
+            n.taskZh = '146/146 单测通过 — 点击批准';
+            n.pty = ['$ ./gradlew testDebugUnitTest', '+ 146 passed, 0 failed', '● Ready for Human Gate sign-off'];
+          } else if (n.capability === 'review') {
+            n.taskEn = 'Diff & safety gate — tap Approve';
+            n.taskZh = '变更与安全审批 — 点击批准放行';
+            n.pty = ['$ agy review --security', '+ Zero secrets / clean diff', '● Ready for final approval'];
+          }
+        });
+      });
+
+      layers[0].forEach(n => {
+        plannedEdges.push({
+          id: 'p_o_' + n.id, from: 'n_orch', to: n.id,
+          labelEn: intent === 'debug' ? 'triage' : 'dispatch',
+          labelZh: intent === 'debug' ? '故障派发' : '任务派发',
+          kind: 'orch',
+        });
+      });
+
+      for (let k = 0; k < layers.length - 1; k++) {
+        layers[k].forEach(src => {
+          layers[k + 1].forEach(dst => {
+            const lbl = dst.capability === 'build' ? ['context', '上下文']
+              : dst.capability === 'verify' ? ['patch', '补丁校验']
+              : dst.capability === 'review' ? ['verified', '校验通过']
+              : ['handoff', '协同传递'];
+            plannedEdges.push({
+              id: `p_${src.id}_${dst.id}`, from: src.id, to: dst.id,
+              labelEn: lbl[0], labelZh: lbl[1],
+              kind: dst.state === 'review' ? 'review' : 'normal',
+            });
+          });
+        });
+      }
+
+      if (byCap.build && byCap.verify) {
+        plannedEdges.push({
+          id: 'p_loop_verify_build',
+          from: byCap.verify.id,
+          to: byCap.build.id,
+          labelEn: 'fail -> retry',
+          labelZh: '失败自动回环',
+          isLoop: true,
+        });
+      }
+
+      const chainEn = layers.map(l => l.map(x => x.nameEn).join(' + ')).join(' -> ');
+      const chainZh = layers.map(l => l.map(x => x.nameZh).join(' + ')).join(' -> ');
+      lastReasoningEn = `Auto-linked ${chosen.length} agent(s): ${chainEn}${byCap.build && byCap.verify ? ' (+ retry loop)' : ''}`;
+      lastReasoningZh = `已为 ${chosen.length} 位代理自动连线：${chainZh}${byCap.build && byCap.verify ? '（含自愈回环）' : ''}`;
+    }
+
+    if (instant) {
+      isOrchestratorThinking = false;
+      edges = plannedEdges;
+      orch.taskEn = `Linked ${chosen.length} agents — monitoring live execution`;
+      orch.taskZh = `已连线 ${chosen.length} 位代理 — 实时监控执行`;
+      renderAll();
+      return;
+    }
+
+    linkTimers.push(setTimeout(() => {
+      isOrchestratorThinking = false;
+      orch.taskEn = `Linked ${chosen.length} agents — monitoring live execution`;
+      orch.taskZh = `已连线 ${chosen.length} 位代理 — 实时监控执行`;
+      renderNodes();
+      renderInspector();
+      updateStatusHeader();
+
+      plannedEdges.forEach((edge, idx) => {
+        linkTimers.push(setTimeout(() => {
+          edges.push(edge);
+          renderEdges();
+          updateStatusHeader();
+        }, idx * 190));
+      });
+    }, 380));
+  }
+
+  function approveNode(id) {
+    const n = nodes.find(x => x.id === id);
+    if (!n) return;
+    n.state = 'done'; n.prog = 100;
+    n.taskEn = 'Approved & delivered cleanly';
+    n.taskZh = '已批准并完成交付';
+    n.pty.push('✓ Approved by operator — delivered');
+    const orch = nodes.find(x => x.isOrch);
+    if (orch) {
+      animateBotLeap(n.img, n.id, orch.id, true);
+      orch.taskEn = 'Mission delivered — team standing by';
+      orch.taskZh = '任务交付完成 — 团队待命中';
+    }
+    renderAll();
+    toast(tr('Approved & shipped — 3D bot celebrated back to Orchestrator', '已批准交付 — 3D 机器人完成庆祝汇报'));
+  }
+
+  function simulateVoiceGoal() {
+    document.getElementById('missionInput').value = tr('Diagnose & fix SSH keepalive timeout crash', '排查并修复 SSH 保活超时崩溃');
+    toast(tr('Voice captured — Orchestrator re-linking…', '已识别语音目标 — 调度核心重新连线中…'));
+    setTimeout(() => orchestratorAutoLink(false), 380);
+  }
+
+  /* ── RENDER 3D NODES & BEHIND-CARD EDGES ── */
+  function renderNodes() {
+    const layer = document.getElementById('nodesLayer');
+    document.getElementById('emptyCanvasHint').style.display = nodes.length <= 1 ? 'flex' : 'none';
+
+    const dotMap = { standby: 'slate', running: 'blue', review: 'amber', done: 'green' };
+    const zMap   = { standby: '+12dp', running: '+22dp', review: '+36dp', done: '+10dp' };
+
+    layer.innerHTML = nodes.map(n => {
+      const isGate = n.state === 'review';
+      const isWireTarget = wiringFromId && wiringFromId !== n.id;
+      const isFlipped = flippedNodeIds.has(n.id);
+      // Subtle cockpit inward yaw based on horizontal placement on canvas
+      const yawDeg = n.x < 240 ? '5deg' : (n.x > 520 ? '-5deg' : '0deg');
+
+      return `
+        <div class="g-node ${n.isOrch ? 'is-orch' : ''} ${n.isOrch && isOrchestratorThinking ? 'thinking' : ''} ${n.id === selectedNodeId ? 'selected' : ''} ${isWireTarget ? 'wire-target' : ''} ${isFlipped ? 'flipped' : ''}"
+             id="node-${n.id}"
+             data-state="${n.state}"
+             style="left:${n.x}px; top:${n.y}px; --card-yaw:${yawDeg};"
+             onmousedown="startNodeDrag(event, '${n.id}')"
+             onclick="onNodeClick(event, '${n.id}')">
+
+          <!-- Projected Soft Ground Shadow on z = 0 Glass Canvas -->
+          <div class="card-ground-shadow" aria-hidden="true"></div>
+
+          <!-- 3D Bot Perched Strictly Above Card Roof (Zero Text Overlap!) -->
+          <button type="button" class="node-3d-bot ${isGate ? 'approaching' : ''}"
+                  aria-label="Inspect ${n.nameEn} 3D agent"
+                  onclick="event.stopPropagation();selectNode('${n.id}', true)">
+            ${isGate ? '<div class="bot-beacon" aria-hidden="true"></div>' : ''}
+            <img src="bot_previews/${n.img}" alt="" aria-hidden="true" />
+            <div class="bot-halo" style="border-color:${n.color}77;" aria-hidden="true"></div>
+          </button>
+
+          <!-- Sculpted Top Bot-Dock Cradle (Option 3 Blender Preview) -->
+          <div class="bot-dock-cradle" aria-hidden="true"></div>
+
+          ${!n.isOrch ? `<button type="button" class="port in" aria-label="Connect incoming edge to ${n.nameEn}" onclick="event.stopPropagation();onPortClick('in', '${n.id}')"></button>` : ''}
+          <button type="button" class="port out ${wiringFromId === n.id ? 'wiring-source' : ''}" aria-label="Connect outgoing edge from ${n.nameEn}" onclick="event.stopPropagation();onPortClick('out', '${n.id}')"></button>
+
+          <!-- True 3D Extruded Card Chassis (Front + Thick Crystal Slices + Flippable Back Face) -->
+          <div class="card-3d-body">
+            <div class="slab-slice slab-s4" aria-hidden="true"></div>
+            <div class="slab-slice slab-s3" aria-hidden="true"></div>
+            <div class="slab-slice slab-s2" aria-hidden="true"></div>
+            <div class="slab-slice slab-s1" aria-hidden="true"></div>
+            <div class="dock-led-bar" aria-hidden="true"></div>
+
+            <div class="card-face-front">
+              <div class="node-top-row">
+                <span class="node-role"><span class="dot ${n.isOrch ? 'pink' : dotMap[n.state]}" aria-hidden="true"></span>${tr(n.roleEn, n.roleZh)}</span>
+                <div class="node-icon-actions">
+                  <button type="button" class="node-micro-btn" title="${tr('Flip 3D card to terminal back', '翻转 3D 卡片看背面终端')}" aria-label="Flip ${n.nameEn} card" onclick="event.stopPropagation();toggleCardFlip('${n.id}')">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+                  </button>
+                  ${n.isOrch
+                    ? `<span class="node-mono" style="color:var(--accent-pink);font-weight:700;padding-left:2px;">ROOT</span>`
+                    : `<button type="button" class="node-micro-btn danger" aria-label="Remove ${n.nameEn} from canvas" onclick="event.stopPropagation();removeAgentFromCanvas('${n.agentKey}')"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`}
+                </div>
+              </div>
+
+              <div class="node-title">${tr(n.nameEn, n.nameZh)}</div>
+              <div class="node-task">${tr(n.taskEn, n.taskZh)}</div>
+
+              ${n.prog > 0 ? `
+                <div class="node-prog ${n.isOrch ? 'pink' : isGate ? 'amber' : n.state === 'done' ? 'green' : ''}">
+                  <div style="width:${n.prog}%"></div>
+                </div>
+              ` : ''}
+
+              <div class="node-footer">
+                <span class="node-mono">${n.runtime} · ${n.isOrch ? '+24dp' : zMap[n.state]}</span>
+                <div>
+                  ${isGate ? `<button type="button" class="eye-btn xs green selected" style="color:var(--accent-green);" onclick="event.stopPropagation();approveNode('${n.id}')"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>${tr('Approve', '批准')}</button>` : ''}
+                  ${n.state === 'done' && !n.isOrch ? `<span style="color:var(--accent-green);font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:3px;"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>${tr('Done', '完成')}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Back Face of 3D Tile (Live Terminal / Diff Preview) -->
+            <div class="card-face-back">
+              <div class="node-top-row">
+                <span class="node-role"><span class="dot blue" aria-hidden="true"></span>${tr(n.nameEn, n.nameZh)} · PTY</span>
+                <button type="button" class="node-micro-btn" aria-label="Flip back to front" onclick="event.stopPropagation();toggleCardFlip('${n.id}')">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg>
+                </button>
+              </div>
+              <div class="back-term">${n.pty.map(l => `<div>${l}</div>`).join('')}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderEdges() {
+    const svg = document.getElementById('edgeSvg');
+    const labelsLayer = document.getElementById('edgeLabelsLayer');
+    const nodeMap = Object.fromEntries(nodes.map(n => [n.id, n]));
+    let svgHtml = '';
+    let labelsHtml = '';
+
+    edges.forEach((e, idx) => {
+      const a = nodeMap[e.from];
+      const b = nodeMap[e.to];
+      if (!a || !b) return;
+      const elA = document.getElementById('node-' + a.id);
+      const elB = document.getElementById('node-' + b.id);
+      const hA = elA ? elA.offsetHeight : 132;
+      const hB = elB ? elB.offsetHeight : 132;
+      const wA = elA ? elA.offsetWidth : 214;
+      const wB = elB ? elB.offsetWidth : 214;
+
+      let d, mx, my;
+      if (e.isLoop) {
+        const x1 = a.x + wA * 0.5, y1 = a.y;
+        const x2 = b.x + wB * 0.5, y2 = b.y;
+        const archY = Math.min(y1, y2) - 96;
+        d = `M ${x1} ${y1} C ${x1} ${archY}, ${x2} ${archY}, ${x2} ${y2}`;
+        mx = (x1 + x2) * 0.5;
+        my = archY + 22;
+      } else {
+        const x1 = a.x + wA, y1 = a.y + hA * 0.5;
+        const x2 = b.x,      y2 = b.y + hB * 0.5;
+        const dx = Math.max(44, Math.abs(x2 - x1) * 0.44);
+        d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        mx = 0.125 * x1 + 0.375 * (x1 + dx) + 0.375 * (x2 - dx) + 0.125 * x2;
+        my = 0.5 * (y1 + y2);
+      }
+
+      let baseCls = '', flowCls = '', pillCls = '';
+      if (e.isLoop) { baseCls = 'loop'; flowCls = 'violet'; pillCls = 'violet'; }
+      else if (e.kind === 'orch') { baseCls = 'orch'; flowCls = 'pink'; pillCls = 'pink'; }
+      else if (e.kind === 'review' || b.state === 'review') { baseCls = 'review'; flowCls = 'amber'; pillCls = 'amber'; }
+      else if (a.state === 'done' && b.state === 'done') { baseCls = 'done'; flowCls = 'green'; pillCls = 'green'; }
+
+      svgHtml += `<path class="edge-base ${baseCls}" d="${d}" />`;
+      svgHtml += `<path class="edge-flow ${flowCls}" d="${d}" style="animation-delay:${-idx * 0.28}s;" />`;
+      const lbl = tr(e.labelEn, e.labelZh);
+      if (lbl) labelsHtml += `<div class="edge-label-pill ${pillCls}" style="left:${mx}px;top:${my}px;">${lbl}</div>`;
+    });
+
+    svg.innerHTML = svgHtml;
+    labelsLayer.innerHTML = labelsHtml;
+  }
+
+  function animateBotLeapFromRect(imgSrc, fr, trRect, celebrate = false) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = document.createElement('img');
+    el.src = 'bot_previews/' + imgSrc;
+    el.className = 'flying-bot';
+    el.style.left = (fr.left + fr.width * 0.5 - 30) + 'px';
+    el.style.top  = (fr.top + fr.height * 0.5 - 30) + 'px';
+    el.style.transform = 'scale(1.04) rotate(0deg)';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.style.left = (trRect.left + trRect.width * 0.5 - 30) + 'px';
+        el.style.top  = (trRect.top - 56) + 'px';
+        el.style.transform = celebrate ? 'scale(1.22) rotate(360deg)' : 'scale(1.08) rotate(8deg)';
+      });
+    });
+    setTimeout(() => el.remove(), 580);
+  }
+  function animateBotLeap(imgSrc, fromId, toId, celebrate = false) {
+    const a = document.getElementById('node-' + fromId);
+    const b = document.getElementById('node-' + toId);
+    if (a && b) animateBotLeapFromRect(imgSrc, a.getBoundingClientRect(), b.getBoundingClientRect(), celebrate);
+  }
+
+  /* ── DRAGGING NODES & OPTIONAL MANUAL PORT OVERRIDE ── */
+  let dragNodeId = null, dragStartX = 0, dragStartY = 0, origX = 0, origY = 0, movedDuringDrag = false;
+  function startNodeDrag(ev, id) {
+    if (ev.target.closest('button')) return;
+    const n = nodes.find(x => x.id === id);
+    if (!n) return;
+    dragNodeId = id; dragStartX = ev.clientX; dragStartY = ev.clientY; origX = n.x; origY = n.y; movedDuringDrag = false;
+    document.getElementById('node-' + id)?.classList.add('dragging');
+  }
+  window.addEventListener('mousemove', ev => {
+    if (!dragNodeId) return;
+    const dx = (ev.clientX - dragStartX) / zoom;
+    const dy = (ev.clientY - dragStartY) / zoom;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) movedDuringDrag = true;
+    const n = nodes.find(x => x.id === dragNodeId);
+    if (!n) return;
+    n.x = Math.max(12, Math.min(820, Math.round(origX + dx)));
+    n.y = Math.max(84, Math.min(380, Math.round(origY + dy)));
+    const el = document.getElementById('node-' + dragNodeId);
+    if (el) { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; }
+    renderEdges();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!dragNodeId) return;
+    document.getElementById('node-' + dragNodeId)?.classList.remove('dragging');
+    dragNodeId = null;
+  });
+
+  function onNodeClick(ev, id) {
+    if (movedDuringDrag) return;
+    if (wiringFromId && wiringFromId !== id) {
+      edges.push({ id: 'em_' + Date.now(), from: wiringFromId, to: id, labelEn: 'manual', labelZh: '手动连线', kind: 'normal' });
+      wiringFromId = null;
+      renderAll();
+      return;
+    }
+    selectNode(id, false);
+  }
+  function onPortClick(kind, nodeId) {
+    if (kind === 'out') { wiringFromId = (wiringFromId === nodeId) ? null : nodeId; renderNodes(); }
+    else if (kind === 'in' && wiringFromId && wiringFromId !== nodeId) {
+      edges.push({ id: 'em_' + Date.now(), from: wiringFromId, to: nodeId, labelEn: 'manual', labelZh: '手动连线', kind: 'normal' });
+      wiringFromId = null;
+      renderAll();
+    }
+  }
+
+  /* ── RIGHT INSPECTOR ── */
+  function selectNode(id, from3DBot = false) {
+    selectedNodeId = id;
+    if (!wingOpen) toggleWing();
+    renderNodes();
+    renderInspector();
+    if (from3DBot) toast(tr('Inspecting 3D agent node', '正在检视该 3D 代理节点'));
+  }
+  function setInspectorTab(tab) { inspectorTab = tab; renderInspector(); }
+
+  function renderInspector() {
+    const n = nodes.find(x => x.id === selectedNodeId) || nodes[0];
+    document.getElementById('inspBotImg').src = 'bot_previews/' + n.img;
+    document.getElementById('inspTitle').textContent = tr(n.nameEn, n.nameZh);
+    document.getElementById('inspSub').textContent = `${tr(n.roleEn, n.roleZh)} · ${n.runtime}`;
+
+    const badge = document.getElementById('inspBadge');
+    const bMap = n.isOrch
+      ? ['pink', tr('Orchestrator', '调度核心')]
+      : ({ standby: ['slate', tr('Chosen', '已选待连线')], running: ['blue', tr('Active', '执行中')], review: ['amber', tr('Gate', '审批门控')], done: ['green', tr('Done', '已完成')] }[n.state]);
+    badge.className = 'pill-badge ' + bMap[0];
+    badge.textContent = bMap[1];
+
+    document.querySelectorAll('[data-itab]').forEach(b => {
+      const sel = b.dataset.itab === inspectorTab;
+      b.classList.toggle('selected', sel);
+      b.setAttribute('aria-selected', String(sel));
+    });
+
+    const body = document.getElementById('inspBody');
+    if (inspectorTab === 'spec3d') {
+      const spec = CARD_3D_SPECS[card3DMode];
+      const lines = tr(spec.sdkEn, spec.sdkZh);
+      body.innerHTML = `
+        <div class="diff-card">
+          <div class="diff-head"><span>ACTIVE 3D CARD ENGINE</span><span style="color:var(--accent-blue);">${card3DMode.toUpperCase()}</span></div>
+          ${lines.map(l => {
+            const [kind, ...rest] = l.split(':');
+            return `<div class="d-line ${kind}">${rest.join(':')}</div>`;
+          }).join('')}
+        </div>
+        <div class="diff-card">
+          <div class="diff-head"><span>DEPTH STACK (ZERO TEXT OVERLAP)</span><span>PICO 6.3</span></div>
+          <div class="d-line blue">+4dp  3D optical fibers & photon dots (behind cards)</div>
+          <div class="d-line ctx">+10..36dp  3D Agent Cards (front Compose panel)</div>
+          <div class="d-line add">+Roof  3D Bots perched strictly above top border</div>
+        </div>
+      `;
+    } else if (inspectorTab === 'plan') {
+      const conEdges = edges.filter(e => e.from === n.id || e.to === n.id);
+      body.innerHTML = `
+        <div class="diff-card">
+          <div class="diff-head"><span>ORCHESTRATOR PLAN</span><span style="color:var(--accent-pink);">${edges.length} links</span></div>
+          <div class="d-line ctx">${tr(lastReasoningEn, lastReasoningZh)}</div>
+        </div>
+        <div class="diff-card">
+          <div class="diff-head"><span>NODE CONNECTIONS</span><span>${conEdges.length}</span></div>
+          ${conEdges.length
+            ? conEdges.map(e => `<div class="d-line ${e.isLoop ? 'hunk' : 'blue'}">${e.from.replace('n_', '')} --[${tr(e.labelEn, e.labelZh)}]--> ${e.to.replace('n_', '')}</div>`).join('')
+            : `<div class="d-line ctx">${tr('No links yet. Click "Link & Run" so Orchestrator connects your team.', '尚未连线。点击「自动连线并运行」由调度核心决定连线。')}</div>`}
+        </div>
+      `;
+    } else {
+      body.innerHTML = n.pty.map(l => `<div>${l}</div>`).join('');
+    }
+
+    const actions = document.getElementById('inspActions');
+    actions.innerHTML = `
+      ${n.state === 'review' ? `<button type="button" class="eye-btn sm green selected" style="color:var(--accent-green);" onclick="approveNode('${n.id}')"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>${tr('Approve & Ship', '批准并交付')}</button>` : ''}
+      <button type="button" class="eye-btn sm blue" onclick="toggleCardFlip('${n.id}')">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg>
+        ${tr('Flip This Card', '翻转该卡片')}
+      </button>
+      <span style="flex:1;"></span>
+      <button type="button" class="eye-btn sm pink" onclick="orchestratorAutoLink(false)">
+        ${tr('Re-Link', '重新连线')}
+      </button>
+    `;
+  }
+
+  function updateStatusHeader() {
+    const teamCount = nodes.filter(n => !n.isOrch).length;
+    document.getElementById('graphStatsBadge').textContent = tr(
+      `1 Orchestrator · ${teamCount} Agents · ${edges.length} Links`,
+      `1 调度核心 · ${teamCount} 代理 · ${edges.length} 连线`
+    );
+    document.getElementById('wsSubSpatial').textContent = tr(`${teamCount} agents`, `${teamCount} 位代理`);
+
+    const pill = document.getElementById('orchBrainPill');
+    const txt  = document.getElementById('orchBrainText');
+    pill.classList.toggle('thinking', isOrchestratorThinking);
+    if (isOrchestratorThinking) {
+      txt.textContent = tr('Orchestrator planning optimal links for your chosen agents…', '调度核心正在为你选择的代理规划最优连线…');
+    } else if (edges.length > 0) {
+      txt.textContent = tr(lastReasoningEn, lastReasoningZh);
+    } else {
+      txt.textContent = tr(
+        `Orchestrator ready (${teamCount} chosen) — give a goal to link them automatically.`,
+        `调度核心就绪（已选 ${teamCount} 位代理）— 输入目标即可自动连线。`
+      );
+    }
+  }
+
+  function selectWorkspace(wsKey) {
+    ['spatial', 'herdr', 'gliff'].forEach(k => document.getElementById('ws-' + k)?.setAttribute('aria-current', String(k === wsKey)));
+    const names = { spatial: 'spatial-agents', herdr: 'herdr-core', gliff: 'gliff-space' };
+    document.getElementById('wsHeaderTitle').textContent = names[wsKey];
+    toast(tr(`Switched workspace to ${names[wsKey]}`, `已切换工作空间至 ${names[wsKey]}`));
+  }
+
+  function adjustZoom(delta) {
+    zoom = Math.max(0.75, Math.min(1.22, +(zoom + delta).toFixed(2)));
+    document.getElementById('graphCamera').style.transform = `scale(${zoom})`;
+    document.getElementById('zoomLabel').textContent = Math.round(zoom * 100) + '%';
+  }
+  function fitView() { zoom = 1.0; adjustZoom(0); }
+  function toggleWing() {
+    wingOpen = !wingOpen;
+    document.getElementById('cockpit3d').classList.toggle('wing-closed', !wingOpen);
+    document.getElementById('btnWingToggle').setAttribute('aria-expanded', String(wingOpen));
+  }
+  function toggleLang() {
+    lang = lang === 'en' ? 'zh' : 'en';
+    document.querySelectorAll('[data-en][data-zh]').forEach(el => {
+      el.textContent = lang === 'zh' ? el.dataset.zh : el.dataset.en;
+    });
+    updateModeBanner();
+    renderAll();
+    toast(lang === 'zh' ? '已切换为简体中文' : 'Switched to English');
+  }
+
+  function renderAll() {
+    renderRoster();
+    renderNodes();
+    renderEdges();
+    renderInspector();
+    updateStatusHeader();
+  }
+
+  document.querySelectorAll('[data-env-btn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.body.dataset.env = btn.dataset.envBtn;
+      document.querySelectorAll('[data-env-btn]').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+  window.addEventListener('resize', renderEdges);
+
+  // Seed 3 user-chosen agents & immediately show the linked 3D Graph in Stereo 18° + Acrylic Slab mode!
+  addAgentToCanvas('hermes', 296, 108, true);
+  addAgentToCanvas('claude', 296, 304, true);
+  addAgentToCanvas('codex',  588, 198, true);
+  orchestratorAutoLink(true);
+  updateModeBanner();
+  selectedNodeId = 'n_orch';
+  renderAll();
+</script>
+</body>
+</html>

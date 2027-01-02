@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PICO OS 6.3 Cloud Crystal day-theme palette -->
+    <color name="bg_window">#EDF3FA</color>
+    <color name="bg_topbar">#E6F4F8FD</color>
+    <color name="bg_surface">#F7FAFF</color>
+    <color name="border_subtle">#C8D9EE</color>
+    <color name="accent">#3377FF</color>
+    <color name="accent_active">#2563EB</color>
+    <color name="text_primary">#1C1E21</color>
+    <color name="text_secondary">#B31C1E21</color>
+    <color name="status_connected">#16A34A</color>
+    <color name="status_connecting">#D97706</color>
+    <color name="status_error">#EF4444</color>
+    <color name="status_idle">#64748B</color>
+</resources>
